@@ -99,6 +99,7 @@
             <option value="7">Lv 7: The Ancient Root System</option>
             <option value="8">Lv 8: The Grand Herbarium</option>
           </select>
+          <button id="btn-level-menu" type="button" class="btn btn-menu">Levels</button>
           <button id="btn-start" type="button" class="btn btn-start">Start Game</button>
           <button id="btn-restart" type="button" class="btn btn-restart">Restart</button>
         </div>
@@ -115,6 +116,90 @@
         >
           Your browser does not support the HTML5 Canvas element required to run Herbarium Archimedes.
         </canvas>
+
+        <!-- Main Menu Overlay -->
+        <section id="main-menu-overlay" class="stage-overlay main-menu-overlay" aria-label="Main Menu">
+          <div class="main-menu-card">
+            <div class="menu-crest" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+                <circle cx="32" cy="32" r="29" stroke="#d8ad5e" stroke-width="1.8" stroke-dasharray="5 4" />
+                <circle cx="32" cy="32" r="23" fill="#0d231a" stroke="#7ec89b" stroke-width="1.6" />
+                <path d="M32 14C23 24 23 40 32 50C41 40 41 24 32 14Z" fill="#5eb37e" fill-opacity="0.32" stroke="#9fe2b6" stroke-width="1.6" />
+                <path d="M32 18V46" stroke="#d8ad5e" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </div>
+            <span class="menu-eyebrow">G0689 • Botanical Clockwork Puzzle</span>
+            <h2 class="menu-title">Herbarium Archimedes</h2>
+            <p class="menu-subtitle">
+              Guide the conservatory explorer, rotate brass Archimedes mechanisms, lift pure water parcels to upper cisterns, and restore all eight botanical wings.
+            </p>
+            <div id="main-menu-progress" class="menu-progress-pill">1 / 8 Unlocked • 0 / 8 Completed</div>
+            <div class="main-menu-actions">
+              <button id="btn-main-play" type="button" class="btn btn-start btn-menu-lg">Play Level 1</button>
+              <button id="btn-main-levels" type="button" class="btn btn-brass-outline btn-menu-lg">Level Selection</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Selection Menu Overlay -->
+        <section id="level-select-overlay" class="stage-overlay level-select-overlay is-hidden" aria-label="Level Selection Menu" hidden>
+          <div class="level-select-shell">
+            <div class="level-select-header">
+              <div class="level-select-heading">
+                <span class="menu-eyebrow">Conservatory Atlas • 8 Stages</span>
+                <h2 class="level-select-title">Select a Botanical Wing</h2>
+              </div>
+              <div class="level-select-header-right">
+                <span id="level-menu-progress" class="menu-progress-pill">1 / 8 Unlocked • 0 / 8 Cleared</span>
+                <button id="btn-back-main-menu" type="button" class="btn btn-brass-outline">Back to Main Menu</button>
+              </div>
+            </div>
+
+            <div class="level-select-body">
+              <div id="level-grid" class="level-grid" role="list" aria-label="All Eight Levels"></div>
+
+              <aside id="level-preview-panel" class="level-preview-panel" aria-label="Selected Level Preview">
+                <div class="preview-canvas-wrap">
+                  <canvas id="level-preview-canvas" class="level-preview-canvas" width="380" height="156"></canvas>
+                  <span id="preview-status-chip" class="preview-status-chip is-unlocked">Unlocked</span>
+                </div>
+
+                <div class="preview-meta">
+                  <div class="preview-badges">
+                    <span id="preview-code-badge" class="preview-code-badge">Level I</span>
+                    <span id="preview-difficulty" class="difficulty-badge diff-easy">Easy</span>
+                  </div>
+                  <h3 id="preview-title" class="preview-title">The First Lift</h3>
+                  <p id="preview-specimen" class="preview-specimen">Specimen: Ginkgo biloba</p>
+                  <p id="preview-description" class="preview-description">
+                    Learn Archimedes wheel rotation in a calm glasshouse and deliver a water parcel to the upper cistern.
+                  </p>
+                </div>
+
+                <div class="preview-specs">
+                  <div class="spec-chip">
+                    <span class="spec-label">Targets</span>
+                    <span id="preview-targets" class="spec-value">1 Cistern • 1 Parcel</span>
+                  </div>
+                  <div class="spec-chip">
+                    <span class="spec-label">Hazards</span>
+                    <span id="preview-hazards" class="spec-value">Stable • Tutorial</span>
+                  </div>
+                  <div class="spec-chip">
+                    <span class="spec-label">Timer</span>
+                    <span id="preview-timer" class="spec-value">Untimed</span>
+                  </div>
+                </div>
+
+                <p id="preview-unlock-hint" class="preview-unlock-hint">Unlocked and ready to play.</p>
+
+                <div class="preview-actions">
+                  <button id="btn-menu-play" type="button" class="btn btn-start btn-play-selected">Play Level 1</button>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 

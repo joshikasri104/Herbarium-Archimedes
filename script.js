@@ -72,7 +72,10 @@
       cisternTargets: { 'cistern-funnel': 1 },
       splitLanes: false,
       enableUnstableTiles: false,
-      enableSporeHazards: false
+      enableSporeHazards: false,
+      hazardsSummary: 'Stable • Tutorial',
+      previewDescription: 'Learn Archimedes wheel rotation in a calm sunlit glasshouse and lift one pure water parcel into the upper cistern.',
+      previewTheme: { skyTop: '#0d2b20', skyBottom: '#1c4d39', accent: '#6fd398', motif: 'tutorial' }
     },
     {
       id: 2,
@@ -90,6 +93,9 @@
       splitLanes: true,
       enableUnstableTiles: true,
       enableSporeHazards: true,
+      hazardsSummary: '2s Tiles • Spores',
+      previewDescription: 'Coordinate twin West & East water lanes before the timer expires while crossing 2-second unstable tiles and spore cycles.',
+      previewTheme: { skyTop: '#102920', skyBottom: '#23523d', accent: '#f2cf83', motif: 'split' },
       sporeConfig: {
         calmDuration: 5.5,
         warningDuration: 2.2,
@@ -116,6 +122,9 @@
       rotatingHazards: true,
       enableUnstableTiles: true,
       enableSporeHazards: true,
+      hazardsSummary: 'Moving Spores • Gates',
+      previewDescription: 'Weave between drifting spore clouds, rotating sluice gates, and sanctuary canopies inside a dense mist-filled conservatory.',
+      previewTheme: { skyTop: '#161b2f', skyBottom: '#1f4438', accent: '#c985ff', motif: 'spores' },
       sporeConfig: {
         calmDuration: 2.0,
         warningDuration: 1.8,
@@ -140,6 +149,9 @@
       aqueductMode: true,
       enableUnstableTiles: true,
       enableSporeHazards: true,
+      hazardsSummary: '3-Step Order • Bridges',
+      previewDescription: 'Traverse fractured masonry spans and temporary spirit bridges while activating three Archimedes mechanisms in strict order.',
+      previewTheme: { skyTop: '#192229', skyBottom: '#2d4542', accent: '#e4a26b', motif: 'aqueduct' },
       sporeConfig: {
         calmDuration: 1.5,
         warningDuration: 1.4,
@@ -165,6 +177,9 @@
       frozenMode: true,
       enableUnstableTiles: true,
       enableSporeHazards: true,
+      hazardsSummary: 'Ice Friction • Frost Wheels',
+      previewDescription: 'Master slippery glacier platforms, shatter frosted Archimedes mechanisms, and fill twin cisterns under brisk spore waves.',
+      previewTheme: { skyTop: '#0d2233', skyBottom: '#1c4d66', accent: '#8be6ff', motif: 'frozen' },
       sporeConfig: {
         calmDuration: 1.1,
         warningDuration: 1.0,
@@ -191,6 +206,9 @@
       hiddenMode: true,
       enableUnstableTiles: true,
       enableSporeHazards: true,
+      hazardsSummary: 'Runes • Doors • Lifts',
+      previewDescription: 'Uncover concealed alcoves, trigger glowing rune switches to part vault doors, and unlock hidden Archimedes wheels.',
+      previewTheme: { skyTop: '#0b1824', skyBottom: '#183834', accent: '#62e0b6', motif: 'hidden' },
       sporeConfig: {
         calmDuration: 1.2,
         warningDuration: 1.2,
@@ -219,6 +237,9 @@
       grandMode: false,
       enableUnstableTiles: true,
       enableSporeHazards: true,
+      hazardsSummary: 'Coupled Roots • Orbits',
+      previewDescription: 'Descend beneath the conservatory to align sympathetically coupled root gears amid orbital and figure-8 spore streams.',
+      previewTheme: { skyTop: '#1a120c', skyBottom: '#2d2417', accent: '#d8ad5e', motif: 'roots' },
       sporeConfig: {
         calmDuration: 1.0,
         warningDuration: 1.1,
@@ -247,6 +268,9 @@
       grandMode: true,
       enableUnstableTiles: true,
       enableSporeHazards: true,
+      hazardsSummary: '2-Stage • 4 Wheels',
+      previewDescription: 'Harmonize all four interconnected Imperial Dome wheels across a multi-stage finale to awaken the Tree of Life.',
+      previewTheme: { skyTop: '#0d2219', skyBottom: '#244b33', accent: '#f2cf83', motif: 'grand' },
       sporeConfig: {
         calmDuration: 1.0,
         warningDuration: 1.0,
@@ -877,13 +901,16 @@
   /** Central runtime state */
   const gameState = {
     initialized: false,
-    phase: 'IDLE', // 'IDLE' | 'PLAYING'
+    phase: 'IDLE', // 'IDLE' | 'PLAYING' | 'COMPLETED' | 'LOST'
+    screenMode: 'MAIN_MENU', // 'MAIN_MENU' | 'LEVEL_SELECT' | 'GAMEPLAY'
+    menuPreviewLevelId: 1,
     canvas: null,
     ctx: null,
     stageEl: null,
     hud: {
       levelEl: null,
       levelSelectEl: null,
+      levelMenuBtn: null,
       timerEl: null,
       timerPillEl: null,
       waterEl: null,
@@ -894,6 +921,28 @@
       scoreEl: null,
       startBtn: null,
       restartBtn: null
+    },
+    menuEls: {
+      mainMenuOverlay: null,
+      mainMenuProgress: null,
+      mainPlayBtn: null,
+      mainLevelsBtn: null,
+      levelSelectOverlay: null,
+      levelMenuProgress: null,
+      backMainMenuBtn: null,
+      levelGrid: null,
+      previewCanvas: null,
+      previewStatusChip: null,
+      previewCodeBadge: null,
+      previewDifficulty: null,
+      previewTitle: null,
+      previewSpecimen: null,
+      previewDescription: null,
+      previewTargets: null,
+      previewHazards: null,
+      previewTimer: null,
+      previewUnlockHint: null,
+      menuPlayBtn: null
     },
     viewport: {
       width: 1280,
@@ -1047,7 +1096,10 @@
         enableUnstableTiles: bp.enableUnstableTiles !== false,
         enableSporeHazards: bp.enableSporeHazards !== false,
         sporeConfig: bp.sporeConfig ? Object.assign({}, bp.sporeConfig) : null,
-        unlocked: index <= 7,
+        hazardsSummary: bp.hazardsSummary || 'Botanical Hazards',
+        previewDescription: bp.previewDescription || '',
+        previewTheme: bp.previewTheme ? Object.assign({}, bp.previewTheme) : null,
+        unlocked: index === 0,
         completed: false
       };
     });
@@ -2508,6 +2560,481 @@
   }
 
   /**
+   * Map a difficulty string to a CSS tier class.
+   * @param {string} difficulty
+   * @returns {string}
+   */
+  function getDifficultyClass(difficulty) {
+    const key = String(difficulty || '').toLowerCase();
+    if (key === 'easy') return 'diff-easy';
+    if (key === 'easy to medium') return 'diff-easy-medium';
+    if (key === 'medium') return 'diff-medium';
+    if (key === 'medium to hard') return 'diff-medium-hard';
+    if (key === 'hard') return 'diff-hard';
+    if (key === 'very hard') return 'diff-very-hard';
+    return 'diff-final';
+  }
+
+  /**
+   * Toggle visibility of a stage overlay element safely across real & mocked DOMs.
+   * @param {HTMLElement|null} el
+   * @param {boolean} visible
+   */
+  function setOverlayVisible(el, visible) {
+    if (!el) return;
+    el.hidden = !visible;
+    if (el.classList && typeof el.classList.toggle === 'function') {
+      el.classList.toggle('is-hidden', !visible);
+    }
+  }
+
+  /**
+   * Draw a miniature brass Archimedes wheel inside a level preview canvas.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} cx
+   * @param {number} cy
+   * @param {number} r
+   * @param {string} spokeColor
+   */
+  function drawPreviewWheel(ctx, cx, cy, r, spokeColor) {
+    ctx.strokeStyle = spokeColor;
+    ctx.lineWidth = Math.max(1.2, r * 0.14);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#0c2017';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(2.5, r * 0.28), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /**
+   * Paint a unique miniature botanical diorama preview for any of the 8 conservatory levels.
+   * @param {HTMLCanvasElement|null} canvasEl
+   * @param {Object} level
+   * @param {boolean} isLarge
+   */
+  function renderLevelPreviewCanvas(canvasEl, level, isLarge) {
+    if (!canvasEl || typeof canvasEl.getContext !== 'function' || !level) {
+      return;
+    }
+    const ctx = canvasEl.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvasEl.width || (isLarge ? 380 : 176);
+    const h = canvasEl.height || (isLarge ? 156 : 64);
+    const theme = level.previewTheme || { skyTop: '#0d261d', skyBottom: '#1c4a37', accent: '#6fd398', motif: 'tutorial' };
+    const locked = !level.unlocked;
+
+    ctx.save();
+    ctx.clearRect(0, 0, w, h);
+
+    // Conservatory skylight gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, theme.skyTop);
+    bg.addColorStop(1, theme.skyBottom);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle glass dome ribs
+    ctx.strokeStyle = 'rgba(218, 248, 236, 0.14)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 4; i += 1) {
+      const gx = (w / 5) * i;
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx + (i - 2.5) * 4, h * 0.84);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.88, Math.min(w * 0.44, h * 0.82), Math.PI, Math.PI * 2);
+    ctx.stroke();
+
+    // Floor terrace
+    ctx.fillStyle = theme.motif === 'frozen' ? '#1c4459' : theme.motif === 'roots' ? '#24180f' : '#142d21';
+    ctx.fillRect(0, h * 0.82, w, h * 0.18);
+
+    // Per-level bespoke diorama motif
+    const m = theme.motif;
+    if (m === 'tutorial') {
+      drawPreviewWheel(ctx, w * 0.5, h * 0.54, h * 0.24, '#d8ad5e');
+      ctx.fillStyle = 'rgba(125, 228, 250, 0.72)';
+      ctx.beginPath();
+      ctx.arc(w * 0.72, h * 0.34, h * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#7de4fa';
+      ctx.strokeRect(w * 0.65, h * 0.26, w * 0.14, h * 0.15);
+    } else if (m === 'split') {
+      drawPreviewWheel(ctx, w * 0.5, h * 0.54, h * 0.22, '#d8ad5e');
+      ctx.strokeStyle = '#7de4fa';
+      ctx.strokeRect(w * 0.16, h * 0.28, w * 0.12, h * 0.14);
+      ctx.strokeRect(w * 0.72, h * 0.28, w * 0.12, h * 0.14);
+      // Unstable floor slabs
+      ctx.fillStyle = '#e09d4a';
+      ctx.fillRect(w * 0.3, h * 0.7, w * 0.12, 4);
+      ctx.fillRect(w * 0.58, h * 0.7, w * 0.12, 4);
+    } else if (m === 'spores') {
+      drawPreviewWheel(ctx, w * 0.38, h * 0.56, h * 0.18, '#d8ad5e');
+      drawPreviewWheel(ctx, w * 0.64, h * 0.52, h * 0.16, '#9fe2b6');
+      ctx.fillStyle = 'rgba(196, 118, 255, 0.42)';
+      for (let s = 0; s < 4; s += 1) {
+        ctx.beginPath();
+        ctx.arc(w * (0.2 + s * 0.2), h * (0.3 + (s % 2) * 0.18), h * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#6fd398';
+      ctx.strokeRect(w * 0.45, h * 0.68, w * 0.14, h * 0.14);
+    } else if (m === 'aqueduct') {
+      // Stone aqueduct arches + 3 ordered wheels
+      ctx.fillStyle = '#334d42';
+      ctx.fillRect(w * 0.1, h * 0.68, w * 0.18, h * 0.14);
+      ctx.fillRect(w * 0.41, h * 0.68, w * 0.18, h * 0.14);
+      ctx.fillRect(w * 0.72, h * 0.68, w * 0.18, h * 0.14);
+      ctx.strokeStyle = '#7de4fa';
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.28, h * 0.7);
+      ctx.lineTo(w * 0.41, h * 0.7);
+      ctx.moveTo(w * 0.59, h * 0.7);
+      ctx.lineTo(w * 0.72, h * 0.7);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawPreviewWheel(ctx, w * 0.24, h * 0.48, h * 0.14, '#e4a26b');
+      drawPreviewWheel(ctx, w * 0.5, h * 0.42, h * 0.16, '#f2cf83');
+      drawPreviewWheel(ctx, w * 0.76, h * 0.48, h * 0.14, '#6fd398');
+    } else if (m === 'frozen') {
+      ctx.fillStyle = 'rgba(155, 232, 255, 0.28)';
+      ctx.fillRect(w * 0.18, h * 0.64, w * 0.22, 5);
+      ctx.fillRect(w * 0.6, h * 0.64, w * 0.22, 5);
+      // Crystal spikes
+      ctx.fillStyle = '#9fe7ff';
+      for (let ic = 0; ic < 3; ic += 1) {
+        const ix = w * (0.28 + ic * 0.22);
+        ctx.beginPath();
+        ctx.moveTo(ix - 5, h * 0.82);
+        ctx.lineTo(ix, h * 0.58);
+        ctx.lineTo(ix + 5, h * 0.82);
+        ctx.closePath();
+        ctx.fill();
+      }
+      drawPreviewWheel(ctx, w * 0.34, h * 0.46, h * 0.17, '#a8ecff');
+      drawPreviewWheel(ctx, w * 0.66, h * 0.46, h * 0.17, '#a8ecff');
+    } else if (m === 'hidden') {
+      // Vault doors & glowing rune sigils
+      ctx.fillStyle = '#18302d';
+      ctx.fillRect(w * 0.16, h * 0.34, 8, h * 0.48);
+      ctx.fillRect(w * 0.82, h * 0.34, 8, h * 0.48);
+      ctx.fillStyle = '#62e0b6';
+      ctx.beginPath();
+      ctx.arc(w * 0.32, h * 0.75, 4, 0, Math.PI * 2);
+      ctx.arc(w * 0.68, h * 0.75, 4, 0, Math.PI * 2);
+      ctx.fill();
+      drawPreviewWheel(ctx, w * 0.26, h * 0.5, h * 0.14, '#62e0b6');
+      drawPreviewWheel(ctx, w * 0.5, h * 0.4, h * 0.17, '#d8ad5e');
+      drawPreviewWheel(ctx, w * 0.74, h * 0.5, h * 0.14, '#62e0b6');
+    } else if (m === 'roots') {
+      // Twisting golden roots + coupled 3-wheel linkage
+      ctx.strokeStyle = '#9e743c';
+      ctx.lineWidth = isLarge ? 3 : 2;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.08, h * 0.2);
+      ctx.lineTo(w * 0.28, h * 0.68);
+      ctx.lineTo(w * 0.5, h * 0.42);
+      ctx.lineTo(w * 0.72, h * 0.68);
+      ctx.lineTo(w * 0.92, h * 0.22);
+      ctx.stroke();
+      drawPreviewWheel(ctx, w * 0.24, h * 0.52, h * 0.15, '#d8ad5e');
+      drawPreviewWheel(ctx, w * 0.5, h * 0.44, h * 0.2, '#f2cf83');
+      drawPreviewWheel(ctx, w * 0.76, h * 0.52, h * 0.15, '#d8ad5e');
+    } else {
+      // Grand Herbarium: radiant Tree of Life + 4 coupled wheels
+      ctx.strokeStyle = 'rgba(242, 207, 131, 0.55)';
+      ctx.lineWidth = isLarge ? 3 : 2;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5, h * 0.82);
+      ctx.lineTo(w * 0.5, h * 0.26);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(111, 211, 152, 0.28)';
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.28, h * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      drawPreviewWheel(ctx, w * 0.18, h * 0.56, h * 0.13, '#f2cf83');
+      drawPreviewWheel(ctx, w * 0.38, h * 0.4, h * 0.14, '#7de4fa');
+      drawPreviewWheel(ctx, w * 0.62, h * 0.4, h * 0.14, '#7de4fa');
+      drawPreviewWheel(ctx, w * 0.82, h * 0.56, h * 0.13, '#f2cf83');
+    }
+
+    // Completed emerald glow border or Locked frosted veil
+    if (locked) {
+      ctx.fillStyle = 'rgba(6, 12, 10, 0.58)';
+      ctx.fillRect(0, 0, w, h);
+      if (isLarge) {
+        const cx = w * 0.5;
+        const cy = h * 0.52;
+        ctx.fillStyle = 'rgba(10, 22, 16, 0.9)';
+        ctx.strokeStyle = '#d8ad5e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f2cf83';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+        ctx.fillText('LOCKED', cx, cy + 4);
+      }
+    } else if (level.completed && isLarge) {
+      ctx.fillStyle = 'rgba(111, 211, 152, 0.14)';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Build or update all 8 level cards inside the Level Selection grid.
+   */
+  function renderLevelSelectionGrid() {
+    const grid = gameState.menuEls.levelGrid;
+    if (!grid || typeof document.createElement !== 'function') {
+      return;
+    }
+
+    grid.innerHTML = '';
+    for (let i = 0; i < gameState.levels.length; i += 1) {
+      const lvl = gameState.levels[i];
+      const isSelected = lvl.id === gameState.menuPreviewLevelId;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'level-card' +
+        (isSelected ? ' is-selected' : '') +
+        (lvl.unlocked ? ' is-unlocked' : ' is-locked') +
+        (lvl.completed ? ' is-completed' : '');
+      card.setAttribute('role', 'listitem');
+      card.setAttribute('data-level-id', String(lvl.id));
+      card.setAttribute(
+        'aria-label',
+        'Level ' + lvl.id + ': ' + lvl.title + ' — ' + lvl.difficulty + (lvl.unlocked ? '' : ' (Locked)')
+      );
+
+      const canvasWrap = document.createElement('div');
+      canvasWrap.className = 'level-card-canvas-wrap';
+      const thumb = document.createElement('canvas');
+      thumb.className = 'level-card-canvas';
+      thumb.width = 176;
+      thumb.height = 68;
+      renderLevelPreviewCanvas(thumb, lvl, false);
+      canvasWrap.appendChild(thumb);
+
+      const statusChip = document.createElement('span');
+      statusChip.className = 'level-card-lock-chip' +
+        (lvl.completed ? ' is-cleared' : lvl.unlocked ? ' is-open' : '');
+      statusChip.textContent = lvl.completed ? '✓ Cleared' : lvl.unlocked ? 'Open' : '🔒 Locked';
+      canvasWrap.appendChild(statusChip);
+
+      const topRow = document.createElement('div');
+      topRow.className = 'level-card-top-row';
+      const numEl = document.createElement('span');
+      numEl.className = 'level-card-num';
+      numEl.textContent = 'Lv ' + lvl.id + ' • ' + lvl.code;
+      const diffEl = document.createElement('span');
+      diffEl.className = 'difficulty-badge ' + getDifficultyClass(lvl.difficulty);
+      diffEl.textContent = lvl.difficulty;
+      topRow.appendChild(numEl);
+      topRow.appendChild(diffEl);
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'level-card-title';
+      titleEl.textContent = lvl.title;
+
+      const specEl = document.createElement('div');
+      specEl.className = 'level-card-specimen';
+      specEl.textContent = lvl.specimen;
+
+      card.appendChild(canvasWrap);
+      card.appendChild(topRow);
+      card.appendChild(titleEl);
+      card.appendChild(specEl);
+
+      card.addEventListener('click', (function (targetId) {
+        return function () {
+          previewMenuLevel(targetId);
+        };
+      })(lvl.id));
+
+      grid.appendChild(card);
+    }
+  }
+
+  /**
+   * Populate the Selected-Level Preview panel for gameState.menuPreviewLevelId.
+   */
+  function renderSelectedLevelPreview() {
+    const m = gameState.menuEls;
+    const lvl = gameState.levels.find(function (item) {
+      return item.id === gameState.menuPreviewLevelId;
+    }) || gameState.levels[0];
+    if (!lvl) return;
+
+    renderLevelPreviewCanvas(m.previewCanvas, lvl, true);
+
+    if (m.previewStatusChip) {
+      m.previewStatusChip.textContent = lvl.completed ? 'Completed' : lvl.unlocked ? 'Unlocked' : 'Locked';
+      if (m.previewStatusChip.classList) {
+        m.previewStatusChip.classList.toggle('is-locked', !lvl.unlocked);
+        m.previewStatusChip.classList.toggle('is-completed', Boolean(lvl.completed));
+        m.previewStatusChip.classList.toggle('is-unlocked', Boolean(lvl.unlocked && !lvl.completed));
+      }
+    }
+    if (m.previewCodeBadge) {
+      m.previewCodeBadge.textContent = 'Level ' + lvl.code + ' (' + lvl.id + ' / 8)';
+    }
+    if (m.previewDifficulty) {
+      m.previewDifficulty.textContent = lvl.difficulty;
+      m.previewDifficulty.className = 'difficulty-badge ' + getDifficultyClass(lvl.difficulty);
+    }
+    if (m.previewTitle) {
+      m.previewTitle.textContent = lvl.title;
+    }
+    if (m.previewSpecimen) {
+      m.previewSpecimen.textContent = 'Specimen: ' + lvl.specimen;
+    }
+    if (m.previewDescription) {
+      m.previewDescription.textContent = lvl.previewDescription || '';
+    }
+    if (m.previewTargets) {
+      const cisternCount = Array.isArray(lvl.cisternIds) ? lvl.cisternIds.length : 1;
+      m.previewTargets.textContent = String(cisternCount) + (cisternCount === 1 ? ' Cistern' : ' Cisterns') +
+        ' • ' + String(lvl.maxParcels) + (lvl.maxParcels === 1 ? ' Parcel' : ' Parcels');
+    }
+    if (m.previewHazards) {
+      m.previewHazards.textContent = lvl.hazardsSummary || 'Botanical Hazards';
+    }
+    if (m.previewTimer) {
+      m.previewTimer.textContent = lvl.timeLimit > 0 ? formatTimer(lvl.timeLimit) : 'Untimed';
+    }
+    if (m.previewUnlockHint) {
+      m.previewUnlockHint.textContent = lvl.completed
+        ? 'Conservatory mastered! Replay anytime.'
+        : lvl.unlocked
+          ? 'Unlocked and ready for water restoration.'
+          : 'Locked: Complete Level ' + String(lvl.id - 1) + ' (' + (gameState.levels[lvl.id - 2] ? gameState.levels[lvl.id - 2].title : '') + ') to unlock.';
+      if (m.previewUnlockHint.classList) {
+        m.previewUnlockHint.classList.toggle('is-locked', !lvl.unlocked);
+      }
+    }
+    if (m.menuPlayBtn) {
+      m.menuPlayBtn.disabled = !lvl.unlocked;
+      m.menuPlayBtn.textContent = lvl.unlocked
+        ? 'Play Level ' + String(lvl.id)
+        : 'Locked (Complete Lv ' + String(lvl.id - 1) + ')';
+    }
+  }
+
+  /**
+   * Synchronize Main Menu & Level Selection Menu visibility and progression readouts.
+   */
+  function syncMenuUI() {
+    const m = gameState.menuEls;
+    const unlockedCount = gameState.levels.filter(function (l) { return l.unlocked; }).length;
+    const completedCount = gameState.levels.filter(function (l) { return l.completed; }).length;
+    const activeLvl = gameState.levels[gameState.activeLevelIndex] || gameState.levels[0];
+
+    setOverlayVisible(m.mainMenuOverlay, gameState.screenMode === 'MAIN_MENU');
+    setOverlayVisible(m.levelSelectOverlay, gameState.screenMode === 'LEVEL_SELECT');
+
+    const summary = String(unlockedCount) + ' / ' + String(gameState.levels.length) +
+      ' Unlocked • ' + String(completedCount) + ' / ' + String(gameState.levels.length) + ' Completed';
+    if (m.mainMenuProgress) {
+      m.mainMenuProgress.textContent = summary;
+    }
+    if (m.levelMenuProgress) {
+      m.levelMenuProgress.textContent = summary;
+    }
+    if (m.mainPlayBtn && activeLvl) {
+      m.mainPlayBtn.textContent = activeLvl.completed
+        ? 'Replay Level ' + String(activeLvl.id)
+        : 'Play Level ' + String(activeLvl.id);
+    }
+
+    renderLevelSelectionGrid();
+    renderSelectedLevelPreview();
+  }
+
+  /**
+   * Select a level in the Level Selection Menu to inspect in the preview panel.
+   * @param {number} levelId
+   * @returns {boolean}
+   */
+  function previewMenuLevel(levelId) {
+    const lvl = gameState.levels.find(function (item) {
+      return item.id === Number(levelId);
+    });
+    if (!lvl) {
+      return false;
+    }
+    gameState.menuPreviewLevelId = lvl.id;
+    syncMenuUI();
+    return true;
+  }
+
+  /**
+   * Open the Main Menu overlay safely, pausing active timers/inputs cleanly.
+   */
+  function openMainMenu() {
+    gameState.keys.left = false;
+    gameState.keys.right = false;
+    gameState.keys.jumpHeld = false;
+    if (gameState.phase === 'PLAYING') {
+      gameState.phase = 'IDLE';
+    }
+    gameState.screenMode = 'MAIN_MENU';
+    syncHud();
+  }
+
+  /**
+   * Open the Level Selection Menu overlay, optionally focusing a specific level preview.
+   * @param {number=} previewId
+   */
+  function openLevelSelect(previewId) {
+    gameState.keys.left = false;
+    gameState.keys.right = false;
+    gameState.keys.jumpHeld = false;
+    if (gameState.phase === 'PLAYING') {
+      gameState.phase = 'IDLE';
+    }
+    const activeLvl = gameState.levels[gameState.activeLevelIndex];
+    if (typeof previewId === 'number' && previewId >= 1 && previewId <= gameState.levels.length) {
+      gameState.menuPreviewLevelId = previewId;
+    } else if (activeLvl) {
+      gameState.menuPreviewLevelId = activeLvl.id;
+    }
+    gameState.screenMode = 'LEVEL_SELECT';
+    syncHud();
+  }
+
+  /**
+   * Launch the currently previewed level from the Level Selection Menu if unlocked.
+   * @returns {boolean}
+   */
+  function playSelectedMenuLevel() {
+    if (!selectLevel(gameState.menuPreviewLevelId)) {
+      return false;
+    }
+    startGame();
+    return true;
+  }
+
+  /**
    * Synchronize HUD DOM readouts and button states with current gameState.
    */
   function syncHud() {
@@ -2518,6 +3045,18 @@
       hud.levelEl.textContent = String(level.id);
     }
     if (hud.levelSelectEl && level) {
+      if (hud.levelSelectEl.options && hud.levelSelectEl.options.length > 0) {
+        for (let i = 0; i < hud.levelSelectEl.options.length; i += 1) {
+          const opt = hud.levelSelectEl.options[i];
+          const lvl = gameState.levels.find(function (item) {
+            return String(item.id) === String(opt.value);
+          });
+          if (lvl) {
+            opt.disabled = !lvl.unlocked;
+            opt.textContent = 'Lv ' + lvl.id + ': ' + lvl.title + (lvl.unlocked ? '' : ' (Locked)');
+          }
+        }
+      }
       hud.levelSelectEl.value = String(level.id);
     }
     if (hud.timerEl) {
@@ -2556,6 +3095,7 @@
       hud.startBtn.disabled =
         gameState.phase === 'PLAYING' || gameState.levelCompleted || gameState.levelLost;
     }
+    syncMenuUI();
   }
 
   /**
@@ -2658,6 +3198,7 @@
       return false;
     }
     gameState.activeLevelIndex = idx;
+    gameState.menuPreviewLevelId = gameState.levels[idx].id;
     resetLevelState();
     return true;
   }
@@ -2672,6 +3213,8 @@
       return false;
     }
     gameState.activeLevelIndex = nextIdx;
+    gameState.menuPreviewLevelId = gameState.levels[nextIdx].id;
+    gameState.screenMode = 'GAMEPLAY';
     resetLevelState();
     return true;
   }
@@ -2680,7 +3223,9 @@
    * Start gameplay for the active level.
    */
   function startGame() {
+    gameState.screenMode = 'GAMEPLAY';
     if (gameState.phase === 'PLAYING' || gameState.levelCompleted || gameState.levelLost) {
+      syncHud();
       return;
     }
     gameState.phase = 'PLAYING';
@@ -2819,6 +3364,13 @@
     const key = event.key;
     const code = event.code;
 
+    if (gameState.screenMode !== 'GAMEPLAY') {
+      if (key === 'Escape' && isDown && gameState.screenMode === 'LEVEL_SELECT') {
+        openMainMenu();
+      }
+      return;
+    }
+
     if (key === 'ArrowLeft' || key === 'a' || key === 'A' || code === 'KeyA') {
       gameState.keys.left = isDown;
       if (key === 'ArrowLeft') {
@@ -2871,6 +3423,44 @@
 
     if (gameState.hud.restartBtn) {
       gameState.hud.restartBtn.addEventListener('click', restartGame);
+    }
+
+    if (gameState.hud.levelMenuBtn) {
+      gameState.hud.levelMenuBtn.addEventListener('click', function () {
+        if (gameState.screenMode === 'LEVEL_SELECT') {
+          startGame();
+        } else {
+          openLevelSelect();
+        }
+      });
+    }
+
+    if (gameState.menuEls.mainPlayBtn) {
+      gameState.menuEls.mainPlayBtn.addEventListener('click', function () {
+        const rec = gameState.levels.find(function (l) { return l.unlocked && !l.completed; }) ||
+          gameState.levels[gameState.activeLevelIndex] ||
+          gameState.levels[0];
+        if (rec && selectLevel(rec.id)) {
+          startGame();
+        }
+      });
+    }
+
+    if (gameState.menuEls.mainLevelsBtn) {
+      gameState.menuEls.mainLevelsBtn.addEventListener('click', function () {
+        const rec = gameState.levels.find(function (l) { return l.unlocked && !l.completed; }) ||
+          gameState.levels[gameState.activeLevelIndex] ||
+          gameState.levels[0];
+        openLevelSelect(rec ? rec.id : 1);
+      });
+    }
+
+    if (gameState.menuEls.backMainMenuBtn) {
+      gameState.menuEls.backMainMenuBtn.addEventListener('click', openMainMenu);
+    }
+
+    if (gameState.menuEls.menuPlayBtn) {
+      gameState.menuEls.menuPlayBtn.addEventListener('click', playSelectedMenuLevel);
     }
 
     if (gameState.hud.levelSelectEl) {
@@ -2939,6 +3529,9 @@
       });
 
       gameState.canvas.addEventListener('pointerdown', function (event) {
+        if (gameState.screenMode !== 'GAMEPLAY') {
+          return;
+        }
         const pt = clientToWorld(event);
         if (!pt) {
           return;
@@ -8435,6 +9028,7 @@
     gameState.hud = {
       levelEl: document.getElementById('hud-level'),
       levelSelectEl: document.getElementById('hud-level-select'),
+      levelMenuBtn: document.getElementById('btn-level-menu'),
       timerEl: document.getElementById('hud-timer'),
       timerPillEl: document.getElementById('hud-timer-pill'),
       waterEl: document.getElementById('hud-water'),
@@ -8446,10 +9040,34 @@
       startBtn: document.getElementById('btn-start'),
       restartBtn: document.getElementById('btn-restart')
     };
+    gameState.menuEls = {
+      mainMenuOverlay: document.getElementById('main-menu-overlay'),
+      mainMenuProgress: document.getElementById('main-menu-progress'),
+      mainPlayBtn: document.getElementById('btn-main-play'),
+      mainLevelsBtn: document.getElementById('btn-main-levels'),
+      levelSelectOverlay: document.getElementById('level-select-overlay'),
+      levelMenuProgress: document.getElementById('level-menu-progress'),
+      backMainMenuBtn: document.getElementById('btn-back-main-menu'),
+      levelGrid: document.getElementById('level-grid'),
+      previewCanvas: document.getElementById('level-preview-canvas'),
+      previewStatusChip: document.getElementById('preview-status-chip'),
+      previewCodeBadge: document.getElementById('preview-code-badge'),
+      previewDifficulty: document.getElementById('preview-difficulty'),
+      previewTitle: document.getElementById('preview-title'),
+      previewSpecimen: document.getElementById('preview-specimen'),
+      previewDescription: document.getElementById('preview-description'),
+      previewTargets: document.getElementById('preview-targets'),
+      previewHazards: document.getElementById('preview-hazards'),
+      previewTimer: document.getElementById('preview-timer'),
+      previewUnlockHint: document.getElementById('preview-unlock-hint'),
+      menuPlayBtn: document.getElementById('btn-menu-play')
+    };
 
     gameState.levels = createInitialLevels();
     gameState.spores = createSpores();
     gameState.initialized = true;
+    gameState.screenMode = 'MAIN_MENU';
+    gameState.menuPreviewLevelId = 1;
 
     resetLevelState();
     configureCanvasResolution();
@@ -8467,15 +9085,34 @@
     restartGame: restartGame,
     selectLevel: selectLevel,
     nextLevel: nextLevel,
+    openMainMenu: openMainMenu,
+    openLevelSelect: openLevelSelect,
+    previewLevel: previewMenuLevel,
+    playSelectedLevel: playSelectedMenuLevel,
     selectMechanism: selectMechanism,
     getStateSnapshot: function () {
       const level = gameState.levels[gameState.activeLevelIndex];
       return {
         initialized: gameState.initialized,
         phase: gameState.phase,
+        screenMode: gameState.screenMode,
+        menuPreviewLevelId: gameState.menuPreviewLevelId,
         level: level ? level.id : 1,
         levelTitle: level ? level.title : '',
         difficulty: level ? level.difficulty : 'Normal',
+        levels: gameState.levels.map(function (lvl) {
+          return {
+            id: lvl.id,
+            code: lvl.code,
+            title: lvl.title,
+            specimen: lvl.specimen,
+            difficulty: lvl.difficulty,
+            unlocked: lvl.unlocked,
+            completed: lvl.completed,
+            hazardsSummary: lvl.hazardsSummary,
+            previewDescription: lvl.previewDescription
+          };
+        }),
         isTutorial: Boolean(level && level.isTutorial),
         splitLanes: Boolean(level && level.splitLanes),
         aqueductMode: Boolean(level && level.aqueductMode),
