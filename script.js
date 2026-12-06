@@ -153,6 +153,35 @@
     { id: 'unstable-high-east', x: 874, y: 352, width: 88, height: 16 }
   ]);
 
+  /** Spore contamination hazard states, timing, safe zones, and cloud paths */
+  const SPORE_CYCLE_STATES = Object.freeze({
+    CALM: 'CALM',
+    WARNING: 'WARNING',
+    ACTIVE: 'ACTIVE'
+  });
+
+  const CONTAMINATION_CONFIG = Object.freeze({
+    calmDuration: 2.4,
+    warningDuration: 2.0,
+    activeDuration: 6.5,
+    maxContamination: 100,
+    exposureRate: 32,
+    safePurifyRate: 12,
+    openAirDecayRate: 4
+  });
+
+  const SAFE_ZONES = Object.freeze([
+    { id: 'safe-west',   label: 'SAFE ZONE', x: 24,   y: 404, width: 82,  height: 102 },
+    { id: 'safe-center', label: 'SAFE ZONE', x: 564,  y: 428, width: 152, height: 78 },
+    { id: 'safe-east',   label: 'SAFE ZONE', x: 1174, y: 404, width: 82,  height: 102 }
+  ]);
+
+  const SPORE_CLOUD_SPECS = Object.freeze([
+    { id: 'spore-west',   pathType: 'patrolX', centerX: 330, centerY: 468, ampX: 185, ampY: 14, speed: 0.95, phase: 0.0,     radius: 38 },
+    { id: 'spore-east',   pathType: 'patrolX', centerX: 950, centerY: 468, ampX: 185, ampY: 14, speed: 0.95, phase: Math.PI, radius: 38 },
+    { id: 'spore-canopy', pathType: 'figure8', centerX: 640, centerY: 358, ampX: 295, ampY: 36, speed: 0.72, phase: 0.4,     radius: 34 }
+  ]);
+
   /** Calibration and alignment constants for the Archimedes mechanism */
   const MECHANISM_LIMITS = Object.freeze({
     minAngle: -Math.PI,
@@ -291,6 +320,9 @@
       timerEl: null,
       waterEl: null,
       targetEl: null,
+      contamEl: null,
+      contamBarEl: null,
+      contamPillEl: null,
       scoreEl: null,
       startBtn: null,
       restartBtn: null
@@ -313,7 +345,15 @@
     targetParcels: 6,
     maxWater: 6,
     levelCompleted: false,
+    levelLost: false,
     completionBonus: 100,
+    contamination: 0,
+    sporeCycleState: SPORE_CYCLE_STATES.CALM,
+    sporeCycleTimer: CONTAMINATION_CONFIG.calmDuration,
+    sporeTime: 0,
+    sporeClouds: [],
+    playerInSporeZone: false,
+    playerInSafeZone: false,
     waterDeliveryState: DELIVERY_STATES.WAITING,
     deliveryTimer: 0,
     lastDeliveredLabel: '',
@@ -756,6 +796,200 @@
   }
 
   /**
+   * Compute deterministic position along a spore cloud's defined path at time t.
+   * @param {Object} spec
+   * @param {number} t
+   * @returns {{x: number, y: number}}
+   */
+  function getSporeCloudPosition(spec, t) {
+    const theta = t * spec.speed + spec.phase;
+    if (spec.pathType === 'figure8') {
+      return {
+        x: spec.centerX + Math.sin(theta) * spec.ampX,
+        y: spec.centerY + Math.sin(theta * 2) * spec.ampY
+      };
+    }
+    return {
+      x: spec.centerX + Math.sin(theta) * spec.ampX,
+      y: spec.centerY + Math.cos(theta * 2) * spec.ampY
+    };
+  }
+
+  /**
+   * Create the floating spore cloud hazard objects along their defined paths.
+   * @returns {Array<Object>}
+   */
+  function createSporeClouds() {
+    return SPORE_CLOUD_SPECS.map(function (spec) {
+      const pos = getSporeCloudPosition(spec, 0);
+      return {
+        id: spec.id,
+        spec: spec,
+        x: pos.x,
+        y: pos.y,
+        radius: spec.radius,
+        active: false,
+        warning: false
+      };
+    });
+  }
+
+  /**
+   * Reset all spore clouds, contamination meter, cycle state, and lose state.
+   */
+  function resetContaminationSystem() {
+    gameState.contamination = 0;
+    gameState.levelLost = false;
+    gameState.sporeCycleState = SPORE_CYCLE_STATES.CALM;
+    gameState.sporeCycleTimer = CONTAMINATION_CONFIG.calmDuration;
+    gameState.sporeTime = 0;
+    gameState.playerInSporeZone = false;
+    gameState.playerInSafeZone = false;
+    gameState.sporeClouds = createSporeClouds();
+  }
+
+  /**
+   * Check whether a circle overlaps an axis-aligned rectangle.
+   * @param {number} cx
+   * @param {number} cy
+   * @param {number} r
+   * @param {{left: number, right: number, top: number, bottom: number}} rect
+   * @returns {boolean}
+   */
+  function circleIntersectsRect(cx, cy, r, rect) {
+    const closestX = Math.max(rect.left, Math.min(cx, rect.right));
+    const closestY = Math.max(rect.top, Math.min(cy, rect.bottom));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy <= r * r;
+  }
+
+  /**
+   * Check whether the explorer's center/feet lie inside any Safe Zone sanctuary.
+   * @returns {boolean}
+   */
+  function isPlayerInSafeZone() {
+    const bounds = getPlayerBounds();
+    const centerX = (bounds.left + bounds.right) * 0.5;
+    const centerY = (bounds.top + bounds.bottom) * 0.5;
+
+    for (let i = 0; i < SAFE_ZONES.length; i += 1) {
+      const sz = SAFE_ZONES[i];
+      if (
+        centerX >= sz.x &&
+        centerX <= sz.x + sz.width &&
+        centerY >= sz.y &&
+        centerY <= sz.y + sz.height
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Trigger the lose condition when spore contamination reaches 100%.
+   */
+  function triggerLoseCondition() {
+    if (gameState.levelLost || gameState.levelCompleted) {
+      return;
+    }
+    gameState.contamination = CONTAMINATION_CONFIG.maxContamination;
+    gameState.levelLost = true;
+    gameState.phase = 'LOST';
+    selectMechanism(false);
+    syncHud();
+  }
+
+  /**
+   * Update spore cloud paths, contamination cycle warnings, safe-zone shielding,
+   * contamination meter accumulation/purification, and lose condition.
+   * @param {number} dt
+   */
+  function updateContaminationSystem(dt) {
+    gameState.sporeTime += dt;
+
+    // Move all spore clouds smoothly along their defined parametric paths
+    for (let i = 0; i < gameState.sporeClouds.length; i += 1) {
+      const cloud = gameState.sporeClouds[i];
+      const pos = getSporeCloudPosition(cloud.spec, gameState.sporeTime);
+      cloud.x = pos.x;
+      cloud.y = pos.y;
+    }
+
+    if (gameState.phase !== 'PLAYING' || gameState.levelCompleted || gameState.levelLost) {
+      gameState.playerInSafeZone = isPlayerInSafeZone();
+      gameState.playerInSporeZone = false;
+      return;
+    }
+
+    // Advance contamination cycle state machine (CALM -> WARNING -> ACTIVE -> CALM)
+    gameState.sporeCycleTimer -= dt;
+    if (gameState.sporeCycleTimer <= 0) {
+      if (gameState.sporeCycleState === SPORE_CYCLE_STATES.CALM) {
+        gameState.sporeCycleState = SPORE_CYCLE_STATES.WARNING;
+        gameState.sporeCycleTimer = CONTAMINATION_CONFIG.warningDuration;
+      } else if (gameState.sporeCycleState === SPORE_CYCLE_STATES.WARNING) {
+        gameState.sporeCycleState = SPORE_CYCLE_STATES.ACTIVE;
+        gameState.sporeCycleTimer = CONTAMINATION_CONFIG.activeDuration;
+      } else {
+        gameState.sporeCycleState = SPORE_CYCLE_STATES.CALM;
+        gameState.sporeCycleTimer = CONTAMINATION_CONFIG.calmDuration;
+      }
+    }
+
+    const isWarning = gameState.sporeCycleState === SPORE_CYCLE_STATES.WARNING;
+    const isActive = gameState.sporeCycleState === SPORE_CYCLE_STATES.ACTIVE;
+
+    for (let i = 0; i < gameState.sporeClouds.length; i += 1) {
+      gameState.sporeClouds[i].warning = isWarning;
+      gameState.sporeClouds[i].active = isActive;
+    }
+
+    const playerBounds = getPlayerBounds();
+    const inSafe = isPlayerInSafeZone();
+    gameState.playerInSafeZone = inSafe;
+
+    let touchingSpore = false;
+    if (isActive && !inSafe) {
+      for (let i = 0; i < gameState.sporeClouds.length; i += 1) {
+        const cloud = gameState.sporeClouds[i];
+        if (circleIntersectsRect(cloud.x, cloud.y, cloud.radius, playerBounds)) {
+          touchingSpore = true;
+          break;
+        }
+      }
+    }
+    gameState.playerInSporeZone = touchingSpore;
+
+    const prevInt = Math.round(gameState.contamination);
+    if (touchingSpore) {
+      gameState.contamination = Math.min(
+        CONTAMINATION_CONFIG.maxContamination,
+        gameState.contamination + CONTAMINATION_CONFIG.exposureRate * dt
+      );
+      if (gameState.contamination >= CONTAMINATION_CONFIG.maxContamination) {
+        triggerLoseCondition();
+        return;
+      }
+    } else if (inSafe) {
+      gameState.contamination = Math.max(
+        0,
+        gameState.contamination - CONTAMINATION_CONFIG.safePurifyRate * dt
+      );
+    } else {
+      gameState.contamination = Math.max(
+        0,
+        gameState.contamination - CONTAMINATION_CONFIG.openAirDecayRate * dt
+      );
+    }
+
+    if (Math.round(gameState.contamination) !== prevInt) {
+      syncHud();
+    }
+  }
+
+  /**
    * Reset all water parcels, collection points, and delivery tracking.
    */
   function resetWaterSystem() {
@@ -826,11 +1060,22 @@
       hud.targetEl.textContent =
         String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels);
     }
+    const contamPct = Math.round(gameState.contamination);
+    if (hud.contamEl) {
+      hud.contamEl.textContent = String(contamPct) + '%';
+    }
+    if (hud.contamBarEl) {
+      hud.contamBarEl.style.width = String(contamPct) + '%';
+    }
+    if (hud.contamPillEl && hud.contamPillEl.classList) {
+      hud.contamPillEl.classList.toggle('is-danger', contamPct >= 75);
+    }
     if (hud.scoreEl) {
       hud.scoreEl.textContent = String(gameState.score);
     }
     if (hud.startBtn) {
-      hud.startBtn.disabled = gameState.phase === 'PLAYING' || gameState.levelCompleted;
+      hud.startBtn.disabled =
+        gameState.phase === 'PLAYING' || gameState.levelCompleted || gameState.levelLost;
     }
   }
 
@@ -914,6 +1159,7 @@
     resetMechanism();
     resetWaterSystem();
     resetUnstableTiles();
+    resetContaminationSystem();
     syncHud();
   }
 
@@ -921,10 +1167,13 @@
    * Start gameplay for the active level.
    */
   function startGame() {
-    if (gameState.phase === 'PLAYING' || gameState.levelCompleted) {
+    if (gameState.phase === 'PLAYING' || gameState.levelCompleted || gameState.levelLost) {
       return;
     }
     gameState.phase = 'PLAYING';
+    if (gameState.sporeCycleState === SPORE_CYCLE_STATES.CALM && gameState.sporeCycleTimer > 1.2) {
+      gameState.sporeCycleTimer = 1.2;
+    }
     syncHud();
     if (gameState.canvas && typeof gameState.canvas.focus === 'function') {
       gameState.canvas.focus();
@@ -1159,7 +1408,7 @@
         }
 
         const mech = gameState.mechanism;
-        if (!gameState.levelCompleted && isPointOnMechanism(pt.x, pt.y)) {
+        if (!gameState.levelCompleted && !gameState.levelLost && isPointOnMechanism(pt.x, pt.y)) {
           selectMechanism(true);
           mech.isDragging = true;
           mech.dragLastPointerAngle = Math.atan2(pt.y - mech.pivotY, pt.x - mech.pivotX);
@@ -1179,6 +1428,11 @@
     const p = gameState.player;
     const keys = gameState.keys;
     const halfW = p.width / 2;
+
+    if (gameState.levelLost) {
+      p.vx = 0;
+      return;
+    }
 
     // 1. Horizontal velocity (routed to explorer when mechanism is not selected)
     const moveDir = gameState.mechanism.selected
@@ -1849,6 +2103,7 @@
     updatePlayer(dt);
     updateUnstableTiles(dt);
     updateMechanism(dt);
+    updateContaminationSystem(dt);
 
     for (let i = 0; i < gameState.spores.length; i += 1) {
       const sp = gameState.spores[i];
@@ -3605,6 +3860,267 @@
   }
 
   /**
+   * Render Safe Zones where the explorer is shielded from spore contamination.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderSafeZones(ctx) {
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+    for (let i = 0; i < SAFE_ZONES.length; i += 1) {
+      const sz = SAFE_ZONES[i];
+      const pulse = 0.5 + 0.5 * Math.sin(gameState.animationTime * 2.5 + i);
+
+      // Soft emerald sanctuary dome gradient
+      const domeGrad = ctx.createLinearGradient(0, sz.y, 0, sz.y + sz.height);
+      domeGrad.addColorStop(0, 'rgba(111, 211, 152, 0.04)');
+      domeGrad.addColorStop(1, 'rgba(111, 211, 152, 0.16)');
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      traceRoundedRect(ctx, sz.x, sz.y, sz.width, sz.height, 14);
+      ctx.fill();
+
+      // Dotted clean-air barrier rim
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = 'rgba(111, 211, 152, ' + (0.35 + pulse * 0.25) + ')';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      traceRoundedRect(ctx, sz.x, sz.y, sz.width, sz.height, 14);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Micro safe zone badge
+      ctx.textAlign = 'center';
+      ctx.fillStyle = pal.emerald;
+      ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+      ctx.fillText(sz.label, sz.x + sz.width / 2, sz.y + 13);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Render floating spore clouds along their defined paths, pre-surge warning
+   * indicators, and active toxic contamination zones.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderSporeClouds(ctx) {
+    ctx.save();
+
+    // 1. Subtle dotted trajectory paths during WARNING & ACTIVE phases
+    if (gameState.sporeCycleState !== SPORE_CYCLE_STATES.CALM) {
+      const isWarn = gameState.sporeCycleState === SPORE_CYCLE_STATES.WARNING;
+      ctx.setLineDash([4, 7]);
+      ctx.strokeStyle = isWarn ? 'rgba(244, 176, 76, 0.3)' : 'rgba(201, 107, 255, 0.25)';
+      ctx.lineWidth = 1.2;
+
+      for (let c = 0; c < gameState.sporeClouds.length; c += 1) {
+        const spec = gameState.sporeClouds[c].spec;
+        ctx.beginPath();
+        for (let step = 0; step <= 32; step += 1) {
+          const sampleT = (step / 32) * ((Math.PI * 2) / spec.speed);
+          const pt = getSporeCloudPosition(spec, sampleT);
+          if (step === 0) {
+            ctx.moveTo(pt.x, pt.y);
+          } else {
+            ctx.lineTo(pt.x, pt.y);
+          }
+        }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    // 2. Render each spore cloud with smooth pulsing & warning/active effects
+    for (let i = 0; i < gameState.sporeClouds.length; i += 1) {
+      const cloud = gameState.sporeClouds[i];
+      const pulse = 0.5 + 0.5 * Math.sin(gameState.animationTime * 4.2 + i);
+      const isActive = cloud.active;
+      const isWarning = cloud.warning;
+
+      ctx.save();
+      ctx.translate(cloud.x, cloud.y);
+
+      // Contamination zone aura
+      const auraGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, cloud.radius);
+      if (isActive) {
+        auraGrad.addColorStop(0, 'rgba(220, 120, 255, 0.52)');
+        auraGrad.addColorStop(0.6, 'rgba(182, 72, 232, 0.26)');
+        auraGrad.addColorStop(1, 'rgba(182, 72, 232, 0)');
+      } else if (isWarning) {
+        auraGrad.addColorStop(0, 'rgba(244, 176, 76, 0.35)');
+        auraGrad.addColorStop(0.65, 'rgba(214, 108, 224, 0.16)');
+        auraGrad.addColorStop(1, 'rgba(214, 108, 224, 0)');
+      } else {
+        auraGrad.addColorStop(0, 'rgba(164, 198, 178, 0.2)');
+        auraGrad.addColorStop(1, 'rgba(164, 198, 178, 0)');
+      }
+
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, cloud.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Zone boundary ring (warning dashed ring or active hazard ring)
+      if (isWarning || isActive) {
+        ctx.strokeStyle = isActive
+          ? 'rgba(225, 132, 255, ' + (0.45 + pulse * 0.35) + ')'
+          : 'rgba(255, 196, 92, ' + (0.4 + pulse * 0.45) + ')';
+        ctx.lineWidth = isActive ? 1.8 : 1.5;
+        if (isWarning) {
+          ctx.setLineDash([5, 4]);
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, cloud.radius - 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Orbiting spore cluster puffs inside the cloud
+      const puffCount = 7;
+      for (let p = 0; p < puffCount; p += 1) {
+        const ang = (p / puffCount) * Math.PI * 2 + gameState.animationTime * (isActive ? 1.8 : 0.7);
+        const dist = (p % 2 === 0 ? 0.45 : 0.22) * cloud.radius;
+        const px = Math.cos(ang) * dist;
+        const py = Math.sin(ang) * dist * 0.72;
+        const pr = isActive ? 5.5 + (p % 3) * 1.8 : 3.5 + (p % 2) * 1.4;
+
+        ctx.fillStyle = isActive
+          ? 'rgba(232, 154, 255, 0.72)'
+          : isWarning
+            ? 'rgba(255, 198, 108, 0.6)'
+            : 'rgba(182, 226, 200, 0.38)';
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (isWarning) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffd480';
+        ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
+        ctx.fillText('SPORE WARNING', 0, -cloud.radius - 4);
+      }
+
+      ctx.restore();
+    }
+
+    // 3. Cycle alert banner near top center when WARNING or ACTIVE
+    if (
+      gameState.phase === 'PLAYING' &&
+      (gameState.sporeCycleState === SPORE_CYCLE_STATES.WARNING ||
+        gameState.sporeCycleState === SPORE_CYCLE_STATES.ACTIVE)
+    ) {
+      const isWarn = gameState.sporeCycleState === SPORE_CYCLE_STATES.WARNING;
+      const w = GAME_CONFIG.worldWidth;
+      ctx.fillStyle = isWarn ? 'rgba(62, 40, 14, 0.88)' : 'rgba(54, 18, 62, 0.88)';
+      ctx.strokeStyle = isWarn ? '#f4b04c' : '#d978ff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      traceRoundedRect(ctx, w / 2 - 148, 22, 296, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isWarn ? '#ffe09e' : '#f2c4ff';
+      ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+      const label = isWarn
+        ? 'SPORE SURGE IN ' + gameState.sporeCycleTimer.toFixed(1) + 's — SEEK SAFE ZONE'
+        : 'SPORE CONTAMINATION ACTIVE (' + Math.round(gameState.contamination) + '%)';
+      ctx.fillText(label, w / 2, 38);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Render lose condition summary overlay when spore contamination reaches 100%.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderGameOverOverlay(ctx) {
+    if (!gameState.levelLost) {
+      return;
+    }
+
+    const pal = GAME_CONFIG.palette;
+    const w = GAME_CONFIG.worldWidth;
+    const h = GAME_CONFIG.worldHeight;
+    const cardW = 480;
+    const cardH = 228;
+    const cardX = (w - cardW) / 2;
+    const cardY = (h - cardH) / 2 - 12;
+
+    ctx.save();
+
+    ctx.fillStyle = 'rgba(18, 6, 16, 0.66)';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = 'rgba(26, 12, 24, 0.96)';
+    ctx.strokeStyle = '#ff6b7a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(217, 120, 255, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    traceRoundedRect(ctx, cardX + 8, cardY + 8, cardW - 16, cardH - 16, 12);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff8a95';
+    ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+    ctx.fillText('HAZARD LIMIT REACHED', w / 2, cardY + 38);
+
+    ctx.fillStyle = pal.parchment;
+    ctx.font = 'bold 27px Georgia, serif';
+    ctx.fillText('Contamination Critical', w / 2, cardY + 74);
+
+    ctx.fillStyle = '#e5b3ff';
+    ctx.font = 'italic 15px Georgia, serif';
+    ctx.fillText(
+      'Spore levels reached 100% — shelter in Safe Zones during surges',
+      w / 2,
+      cardY + 104
+    );
+
+    const stats = [
+      { label: 'TIME', val: formatTimer(gameState.elapsedSeconds) },
+      { label: 'DELIVERED', val: String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels) },
+      { label: 'SPORES', val: '100%' }
+    ];
+    const pillW = 126;
+    const pillGap = 16;
+    const startX = w / 2 - (stats.length * pillW + (stats.length - 1) * pillGap) / 2;
+    for (let i = 0; i < stats.length; i += 1) {
+      const px = startX + i * (pillW + pillGap);
+      const py = cardY + 124;
+      ctx.fillStyle = 'rgba(40, 18, 36, 0.9)';
+      ctx.strokeStyle = 'rgba(255, 107, 122, 0.45)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, py, pillW, 52, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#d4a6c8';
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(stats[i].label, px + pillW / 2, py + 20);
+
+      ctx.fillStyle = i === 2 ? '#ff7a88' : pal.parchment;
+      ctx.font = 'bold 16px "Trebuchet MS", sans-serif';
+      ctx.fillText(stats[i].val, px + pillW / 2, py + 41);
+    }
+
+    ctx.fillStyle = pal.sageMuted;
+    ctx.font = '13px "Trebuchet MS", sans-serif';
+    ctx.fillText('Press "Restart" in the top bar to purify and retry', w / 2, cardY + 204);
+
+    ctx.restore();
+  }
+
+  /**
    * Render guidance caption cleanly on the central stone bridge below the mechanism.
    * @param {CanvasRenderingContext2D} ctx
    */
@@ -4176,12 +4692,15 @@
     renderHydroVessel(ctx);
     renderArchimedesMechanism(ctx);
     renderSpecimenPlaque(ctx);
+    renderSafeZones(ctx);
     renderConservatoryPlatforms(ctx);
     renderUnstableTiles(ctx);
     renderPlayer(ctx);
+    renderSporeClouds(ctx);
     renderFooterPrompt(ctx);
     renderForegroundLayer(ctx);
     renderLevelCompletionOverlay(ctx);
+    renderGameOverOverlay(ctx);
 
     ctx.restore();
   }
@@ -4232,6 +4751,9 @@
       timerEl: document.getElementById('hud-timer'),
       waterEl: document.getElementById('hud-water'),
       targetEl: document.getElementById('hud-target'),
+      contamEl: document.getElementById('hud-contam'),
+      contamBarEl: document.getElementById('hud-contam-bar'),
+      contamPillEl: document.getElementById('hud-contam-pill'),
       scoreEl: document.getElementById('hud-score'),
       startBtn: document.getElementById('btn-start'),
       restartBtn: document.getElementById('btn-restart')
@@ -4268,6 +4790,24 @@
         deliveredCount: gameState.deliveredCount,
         targetParcels: gameState.targetParcels,
         levelCompleted: gameState.levelCompleted,
+        levelLost: gameState.levelLost,
+        contamination: Math.round(gameState.contamination * 100) / 100,
+        sporeCycleState: gameState.sporeCycleState,
+        playerInSafeZone: gameState.playerInSafeZone,
+        playerInSporeZone: gameState.playerInSporeZone,
+        safeZones: SAFE_ZONES.map(function (sz) {
+          return { id: sz.id, x: sz.x, y: sz.y, width: sz.width, height: sz.height };
+        }),
+        sporeClouds: gameState.sporeClouds.map(function (c) {
+          return {
+            id: c.id,
+            x: Math.round(c.x * 100) / 100,
+            y: Math.round(c.y * 100) / 100,
+            radius: c.radius,
+            warning: c.warning,
+            active: c.active
+          };
+        }),
         waterDeliveryState: gameState.waterDeliveryState,
         waterParcels: gameState.waterParcels.map(function (p) {
           return {

@@ -185,6 +185,54 @@ body {
   color: var(--emerald-glow);
 }
 
+.hud-contam {
+  border-color: rgba(196, 118, 255, 0.32);
+  min-width: clamp(78px, 8vw, 108px);
+}
+
+.hud-contam .hud-icon {
+  color: #c985ff;
+}
+
+.contam-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.hud-contam .hud-value {
+  color: #ddb3ff;
+}
+
+.contam-track {
+  margin-top: 3px;
+  width: clamp(54px, 5.5vw, 76px);
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(10, 14, 18, 0.85);
+  border: 1px solid rgba(196, 118, 255, 0.25);
+  overflow: hidden;
+}
+
+.contam-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9d63ff 0%, #f06292 65%, #ff5252 100%);
+  transition: width 0.12s linear;
+}
+
+.hud-contam.is-danger {
+  border-color: rgba(255, 92, 92, 0.72);
+  box-shadow: 0 0 12px rgba(255, 82, 82, 0.35);
+}
+
+.hud-contam.is-danger .hud-value,
+.hud-contam.is-danger .hud-icon {
+  color: #ff7a7a;
+}
+
 .hud-meta {
   display: flex;
   flex-direction: column;
