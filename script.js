@@ -75,6 +75,8 @@
       enableSporeHazards: false,
       hazardsSummary: 'Stable • Tutorial',
       previewDescription: 'Learn Archimedes wheel rotation in a calm sunlit glasshouse and lift one pure water parcel into the upper cistern.',
+      completionMessage: 'Tutorial complete! You mastered Archimedes wheel rotation and lifted the water parcel into the upper cistern.',
+      failureObjectiveMessage: 'The tutorial cistern objective was not completed.',
       previewTheme: { skyTop: '#0d2b20', skyBottom: '#1c4d39', accent: '#6fd398', motif: 'tutorial' }
     },
     {
@@ -95,6 +97,8 @@
       enableSporeHazards: true,
       hazardsSummary: '2s Tiles • Spores',
       previewDescription: 'Coordinate twin West & East water lanes before the timer expires while crossing 2-second unstable tiles and spore cycles.',
+      completionMessage: 'Split Conservatory balanced! Both the West Siphon and East Cistern were filled in time.',
+      failureObjectiveMessage: 'Failed Objective: Both West and East conservatory cisterns were not filled before time ran out.',
       previewTheme: { skyTop: '#102920', skyBottom: '#23523d', accent: '#f2cf83', motif: 'split' },
       sporeConfig: {
         calmDuration: 5.5,
@@ -124,6 +128,8 @@
       enableSporeHazards: true,
       hazardsSummary: 'Moving Spores • Gates',
       previewDescription: 'Weave between drifting spore clouds, rotating sluice gates, and sanctuary canopies inside a dense mist-filled conservatory.',
+      completionMessage: 'Spore Garden purified! Every water parcel passed safely through rotating sluice gates and drifting spores.',
+      failureObjectiveMessage: 'Failed Objective: The Spore Garden cisterns remained incomplete before the conservatory sealed.',
       previewTheme: { skyTop: '#161b2f', skyBottom: '#1f4438', accent: '#c985ff', motif: 'spores' },
       sporeConfig: {
         calmDuration: 2.0,
@@ -151,6 +157,8 @@
       enableSporeHazards: true,
       hazardsSummary: '3-Step Order • Bridges',
       previewDescription: 'Traverse fractured masonry spans and temporary spirit bridges while activating three Archimedes mechanisms in strict order.',
+      completionMessage: 'The Broken Aqueduct flows anew! All three ordered mechanisms repaired the span and filled every basin.',
+      failureObjectiveMessage: 'Failed Objective: The three sequential aqueduct mechanisms and basins were not completed in time.',
       previewTheme: { skyTop: '#192229', skyBottom: '#2d4542', accent: '#e4a26b', motif: 'aqueduct' },
       sporeConfig: {
         calmDuration: 1.5,
@@ -179,6 +187,8 @@
       enableSporeHazards: true,
       hazardsSummary: 'Ice Friction • Frost Wheels',
       previewDescription: 'Master slippery glacier platforms, shatter frosted Archimedes mechanisms, and fill twin cisterns under brisk spore waves.',
+      completionMessage: 'Frozen Herbarium thawed! Both ice-sealed wheels broke free and replenished the glacial cisterns.',
+      failureObjectiveMessage: 'Failed Objective: The frostbound mechanisms and glacial cistern targets froze over before completion.',
       previewTheme: { skyTop: '#0d2233', skyBottom: '#1c4d66', accent: '#8be6ff', motif: 'frozen' },
       sporeConfig: {
         calmDuration: 1.1,
@@ -208,6 +218,8 @@
       enableSporeHazards: true,
       hazardsSummary: 'Runes • Doors • Lifts',
       previewDescription: 'Uncover concealed alcoves, trigger glowing rune switches to part vault doors, and unlock hidden Archimedes wheels.',
+      completionMessage: 'The Hidden Greenhouse uncovered! Every secret vault unsealed and all three annex cisterns filled.',
+      failureObjectiveMessage: 'Failed Objective: Hidden vault doors and secret cisterns remained incomplete when time expired.',
       previewTheme: { skyTop: '#0b1824', skyBottom: '#183834', accent: '#62e0b6', motif: 'hidden' },
       sporeConfig: {
         calmDuration: 1.2,
@@ -239,6 +251,8 @@
       enableSporeHazards: true,
       hazardsSummary: 'Coupled Roots • Orbits',
       previewDescription: 'Descend beneath the conservatory to align sympathetically coupled root gears amid orbital and figure-8 spore streams.',
+      completionMessage: 'The Ancient Root System harmonized! All coupled root gears aligned and nourished the subterranean cisterns.',
+      failureObjectiveMessage: 'Failed Objective: The coupled subterranean root mechanisms were not harmonized before time ran out.',
       previewTheme: { skyTop: '#1a120c', skyBottom: '#2d2417', accent: '#d8ad5e', motif: 'roots' },
       sporeConfig: {
         calmDuration: 1.0,
@@ -270,6 +284,8 @@
       enableSporeHazards: true,
       hazardsSummary: '2-Stage • 4 Wheels',
       previewDescription: 'Harmonize all four interconnected Imperial Dome wheels across a multi-stage finale to awaken the Tree of Life.',
+      completionMessage: 'Grand Herbarium restored! All four interconnected Imperial Cisterns bloom beneath the awakened Tree of Life.',
+      failureObjectiveMessage: 'Failed Objective: The multi-stage Imperial Dome restoration was not finished in time.',
       previewTheme: { skyTop: '#0d2219', skyBottom: '#244b33', accent: '#f2cf83', motif: 'grand' },
       sporeConfig: {
         calmDuration: 1.0,
@@ -944,6 +960,29 @@
       previewUnlockHint: null,
       menuPlayBtn: null
     },
+    resultEls: {
+      victoryOverlay: null,
+      victoryEyebrow: null,
+      victoryTitle: null,
+      victoryMessage: null,
+      victoryUnlockNotice: null,
+      victoryStatTime: null,
+      victoryStatDelivered: null,
+      victoryStatScore: null,
+      victoryStatCleared: null,
+      victoryNextBtn: null,
+      victoryRetryBtn: null,
+      victoryMenuBtn: null,
+      gameoverOverlay: null,
+      gameoverEyebrow: null,
+      gameoverTitle: null,
+      gameoverMessage: null,
+      gameoverStatTime: null,
+      gameoverStatDelivered: null,
+      gameoverStatContam: null,
+      gameoverRetryBtn: null,
+      gameoverMenuBtn: null
+    },
     viewport: {
       width: 1280,
       height: 620,
@@ -953,6 +992,7 @@
       offsetY: 0
     },
     levels: [],
+    completedLevelIds: [],
     activeLevelIndex: 0,
     elapsedSeconds: 0,
     timeLimit: 0,
@@ -965,6 +1005,7 @@
     levelCompleted: false,
     levelLost: false,
     loseReason: '',
+    loseMessage: '',
     completionBonus: 100,
     contamination: 0,
     sporeCycleState: SPORE_CYCLE_STATES.CALM,
@@ -1098,6 +1139,8 @@
         sporeConfig: bp.sporeConfig ? Object.assign({}, bp.sporeConfig) : null,
         hazardsSummary: bp.hazardsSummary || 'Botanical Hazards',
         previewDescription: bp.previewDescription || '',
+        completionMessage: bp.completionMessage || '',
+        failureObjectiveMessage: bp.failureObjectiveMessage || '',
         previewTheme: bp.previewTheme ? Object.assign({}, bp.previewTheme) : null,
         unlocked: index === 0,
         completed: false
@@ -2367,16 +2410,23 @@
    * Trigger the lose condition when spore contamination reaches 100%.
    */
   /**
-   * Trigger the lose condition when spore contamination reaches 100% or the level timer expires.
-   * @param {'CONTAMINATION'|'TIME_UP'} [reason]
+   * Trigger a lose condition for spore contamination, timer expiry, or failed objectives.
+   * @param {'CONTAMINATION'|'TIME_UP'|'OBJECTIVE_FAILED'} [reason]
+   * @param {string} [customMessage]
    */
-  function triggerLoseCondition(reason) {
+  function triggerLoseCondition(reason, customMessage) {
     if (gameState.levelLost || gameState.levelCompleted) {
       return;
     }
+    const level = gameState.levels[gameState.activeLevelIndex];
     gameState.loseReason = reason || 'CONTAMINATION';
     if (gameState.loseReason === 'CONTAMINATION') {
       gameState.contamination = CONTAMINATION_CONFIG.maxContamination;
+      gameState.loseMessage = customMessage || 'Spore contamination reached 100% — shelter inside clean-air Safe Zones during surges.';
+    } else if (gameState.loseReason === 'OBJECTIVE_FAILED') {
+      gameState.loseMessage = customMessage || (level && level.failureObjectiveMessage) || 'Level objectives failed before completion.';
+    } else {
+      gameState.loseMessage = customMessage || (level && level.failureObjectiveMessage) || 'The conservatory timer expired before all cisterns were filled.';
     }
     gameState.levelLost = true;
     gameState.phase = 'LOST';
@@ -2941,13 +2991,111 @@
   }
 
   /**
+   * Synchronize Victory & Game Over DOM modal overlays with current game state.
+   */
+  function syncResultOverlays() {
+    const r = gameState.resultEls;
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const nextLvl = gameState.levels[gameState.activeLevelIndex + 1];
+    const completedCount = gameState.levels.filter(function (l) { return l.completed; }).length;
+    const isGameplay = gameState.screenMode === 'GAMEPLAY';
+
+    setOverlayVisible(r.victoryOverlay, Boolean(isGameplay && gameState.levelCompleted));
+    setOverlayVisible(r.gameoverOverlay, Boolean(isGameplay && gameState.levelLost));
+
+    if (isGameplay && gameState.levelCompleted && level) {
+      const isGrand = Boolean(level.grandMode);
+      const isTutorial = Boolean(level.isTutorial);
+      if (r.victoryEyebrow) {
+        r.victoryEyebrow.textContent = isGrand
+          ? 'FINAL VICTORY • ALL 8 CONSERVATORIES MASTERED'
+          : isTutorial
+            ? 'TUTORIAL COMPLETE • LEVEL ' + String(level.id) + ' CLEARED'
+            : 'CONSERVATORY MILESTONE ACHIEVED';
+      }
+      if (r.victoryTitle) {
+        r.victoryTitle.textContent = isGrand
+          ? 'Grand Herbarium Restored!'
+          : 'Level ' + String(level.id) + ' Complete: ' + level.title;
+      }
+      if (r.victoryMessage) {
+        r.victoryMessage.textContent = level.completionMessage ||
+          'All required water parcels delivered to the upper cisterns.';
+      }
+      if (r.victoryUnlockNotice) {
+        if (nextLvl && nextLvl.unlocked) {
+          r.victoryUnlockNotice.textContent = 'Next Level Unlocked: Level ' + String(nextLvl.id) + ' — ' + nextLvl.title;
+          if (r.victoryUnlockNotice.classList) r.victoryUnlockNotice.classList.toggle('is-hidden', false);
+        } else {
+          r.victoryUnlockNotice.textContent = 'All 8 Conservatory Wings Unlocked & Restored!';
+          if (r.victoryUnlockNotice.classList) r.victoryUnlockNotice.classList.toggle('is-hidden', false);
+        }
+      }
+      if (r.victoryStatTime) r.victoryStatTime.textContent = formatTimer(gameState.elapsedSeconds);
+      if (r.victoryStatDelivered) {
+        r.victoryStatDelivered.textContent = String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels);
+      }
+      if (r.victoryStatScore) r.victoryStatScore.textContent = String(gameState.score);
+      if (r.victoryStatCleared) {
+        r.victoryStatCleared.textContent = String(completedCount) + ' / ' + String(gameState.levels.length);
+      }
+      if (r.victoryNextBtn) {
+        const canAdvance = Boolean(nextLvl && nextLvl.unlocked);
+        r.victoryNextBtn.hidden = !canAdvance;
+        r.victoryNextBtn.disabled = !canAdvance;
+        r.victoryNextBtn.textContent = canAdvance
+          ? 'Next Level (' + String(nextLvl.id) + ')'
+          : 'Next Level';
+      }
+    } else if (r.victoryNextBtn) {
+      r.victoryNextBtn.disabled = true;
+    }
+
+    if (isGameplay && gameState.levelLost) {
+      const isContam = gameState.loseReason === 'CONTAMINATION';
+      const isObjFail = gameState.loseReason === 'OBJECTIVE_FAILED';
+      if (r.gameoverEyebrow) {
+        r.gameoverEyebrow.textContent = isContam
+          ? 'HAZARD LIMIT REACHED'
+          : isObjFail
+            ? 'OBJECTIVE FAILED'
+            : 'CONSERVATORY TIMER EXPIRED • OBJECTIVE FAILED';
+      }
+      if (r.gameoverTitle) {
+        r.gameoverTitle.textContent = isContam
+          ? 'Contamination Critical'
+          : isObjFail
+            ? 'Objective Failed'
+            : "Time's Up!";
+      }
+      if (r.gameoverMessage) {
+        r.gameoverMessage.textContent = gameState.loseMessage ||
+          (isContam
+            ? 'Spore levels reached 100% — shelter inside Safe Zones during surges.'
+            : 'Failed to complete the conservatory targets in time.');
+      }
+      if (r.gameoverStatTime) {
+        r.gameoverStatTime.textContent = gameState.timeLimit > 0 ? '00:00' : formatTimer(gameState.elapsedSeconds);
+      }
+      if (r.gameoverStatDelivered) {
+        r.gameoverStatDelivered.textContent = String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels);
+      }
+      if (r.gameoverStatContam) {
+        r.gameoverStatContam.textContent = String(Math.round(gameState.contamination)) + '%';
+      }
+    }
+  }
+
+  /**
    * Synchronize Main Menu & Level Selection Menu visibility and progression readouts.
    */
   function syncMenuUI() {
     const m = gameState.menuEls;
     const unlockedCount = gameState.levels.filter(function (l) { return l.unlocked; }).length;
     const completedCount = gameState.levels.filter(function (l) { return l.completed; }).length;
-    const activeLvl = gameState.levels[gameState.activeLevelIndex] || gameState.levels[0];
+    const recLvl = gameState.levels.find(function (l) { return l.unlocked && !l.completed; }) ||
+      gameState.levels[gameState.activeLevelIndex] ||
+      gameState.levels[0];
 
     setOverlayVisible(m.mainMenuOverlay, gameState.screenMode === 'MAIN_MENU');
     setOverlayVisible(m.levelSelectOverlay, gameState.screenMode === 'LEVEL_SELECT');
@@ -2960,14 +3108,15 @@
     if (m.levelMenuProgress) {
       m.levelMenuProgress.textContent = summary;
     }
-    if (m.mainPlayBtn && activeLvl) {
-      m.mainPlayBtn.textContent = activeLvl.completed
-        ? 'Replay Level ' + String(activeLvl.id)
-        : 'Play Level ' + String(activeLvl.id);
+    if (m.mainPlayBtn && recLvl) {
+      m.mainPlayBtn.textContent = recLvl.completed
+        ? 'Replay Level ' + String(recLvl.id)
+        : 'Play Level ' + String(recLvl.id);
     }
 
     renderLevelSelectionGrid();
     renderSelectedLevelPreview();
+    syncResultOverlays();
   }
 
   /**
@@ -3169,6 +3318,7 @@
   function resetLevelState() {
     const level = gameState.levels[gameState.activeLevelIndex];
     gameState.phase = 'IDLE';
+    gameState.loseMessage = '';
     gameState.elapsedSeconds = 0;
     gameState.timeLimit = level && typeof level.timeLimit === 'number' ? level.timeLimit : 0;
     gameState.maxWater = level ? level.water : 6;
@@ -3204,12 +3354,19 @@
   }
 
   /**
-   * Advance to the next unlocked conservatory level if one exists.
+   * Advance to the next unlocked conservatory level only after completing the current one,
+   * preventing accidental level skipping.
    * @returns {boolean}
    */
   function nextLevel() {
+    const currentLvl = gameState.levels[gameState.activeLevelIndex];
     const nextIdx = gameState.activeLevelIndex + 1;
-    if (nextIdx >= gameState.levels.length || !gameState.levels[nextIdx].unlocked) {
+    if (
+      !currentLvl ||
+      (!currentLvl.completed && !gameState.levelCompleted) ||
+      nextIdx >= gameState.levels.length ||
+      !gameState.levels[nextIdx].unlocked
+    ) {
       return false;
     }
     gameState.activeLevelIndex = nextIdx;
@@ -3217,6 +3374,14 @@
     gameState.screenMode = 'GAMEPLAY';
     resetLevelState();
     return true;
+  }
+
+  /**
+   * Reset and immediately start the current level (Retry action from Victory/Game Over).
+   */
+  function retryCurrentLevel() {
+    resetLevelState();
+    startGame();
   }
 
   /**
@@ -3461,6 +3626,26 @@
 
     if (gameState.menuEls.menuPlayBtn) {
       gameState.menuEls.menuPlayBtn.addEventListener('click', playSelectedMenuLevel);
+    }
+
+    if (gameState.resultEls.victoryNextBtn) {
+      gameState.resultEls.victoryNextBtn.addEventListener('click', function () {
+        if (nextLevel()) {
+          startGame();
+        }
+      });
+    }
+    if (gameState.resultEls.victoryRetryBtn) {
+      gameState.resultEls.victoryRetryBtn.addEventListener('click', retryCurrentLevel);
+    }
+    if (gameState.resultEls.victoryMenuBtn) {
+      gameState.resultEls.victoryMenuBtn.addEventListener('click', openMainMenu);
+    }
+    if (gameState.resultEls.gameoverRetryBtn) {
+      gameState.resultEls.gameoverRetryBtn.addEventListener('click', retryCurrentLevel);
+    }
+    if (gameState.resultEls.gameoverMenuBtn) {
+      gameState.resultEls.gameoverMenuBtn.addEventListener('click', openMainMenu);
     }
 
     if (gameState.hud.levelSelectEl) {
@@ -3838,10 +4023,55 @@
   }
 
   /**
-   * Mark the active level as completed when all required water parcels are delivered.
+   * Evaluate individual level-specific victory objectives for the active level.
+   * @param {Object} level
+   * @returns {boolean}
+   */
+  function checkLevelVictoryCondition(level) {
+    if (!level || gameState.waterCollectionPoints.length === 0) {
+      return false;
+    }
+    const allCisternsFilled = gameState.waterCollectionPoints.every(function (point) {
+      return point.collectedCount >= point.targetCount;
+    });
+    if (!allCisternsFilled || gameState.deliveredCount < gameState.targetParcels) {
+      return false;
+    }
+
+    const mechList = gameState.mechanisms && gameState.mechanisms.length > 0
+      ? gameState.mechanisms
+      : [gameState.mechanism];
+
+    if (level.aqueductMode) {
+      return (
+        mechList.every(function (m) { return Boolean(m.activated); }) &&
+        gameState.brokenChannels.every(function (ch) { return Boolean(ch.repaired); })
+      );
+    }
+    if (level.frozenMode) {
+      return mechList.every(function (m) { return !m.frozen; });
+    }
+    if (level.hiddenMode) {
+      return mechList.every(function (m) { return Boolean(m.unlocked) && !m.hidden; });
+    }
+    if (level.rootMode) {
+      return mechList.every(function (m) { return Boolean(m.activated); });
+    }
+    if (level.grandMode) {
+      return (
+        gameState.grandStage >= 2 &&
+        mechList.every(function (m) { return Boolean(m.activated); })
+      );
+    }
+    return true;
+  }
+
+  /**
+   * Mark the active level as completed when its individual victory condition is met,
+   * tracking completion and unlocking the next sequential level.
    */
   function completeCurrentLevel() {
-    if (gameState.levelCompleted) {
+    if (gameState.levelCompleted || gameState.levelLost) {
       return;
     }
 
@@ -3852,6 +4082,9 @@
 
     if (level) {
       level.completed = true;
+      if (gameState.completedLevelIds.indexOf(level.id) === -1) {
+        gameState.completedLevelIds.push(level.id);
+      }
       if (level.grandMode) {
         gameState.grandStage = 3;
         gameState.restorationActive = true;
@@ -3869,9 +4102,9 @@
         }
       }
     }
-    const nextLevel = gameState.levels[gameState.activeLevelIndex + 1];
-    if (nextLevel) {
-      nextLevel.unlocked = true;
+    const nextLvl = gameState.levels[gameState.activeLevelIndex + 1];
+    if (nextLvl) {
+      nextLvl.unlocked = true;
     }
 
     selectMechanism(false);
@@ -4017,7 +4250,7 @@
         return point.collectedCount >= point.targetCount;
       });
 
-    if (!gameState.levelCompleted && allCisternsFilled && gameState.deliveredCount >= gameState.targetParcels) {
+    if (!gameState.levelCompleted && !gameState.levelLost && checkLevelVictoryCondition(level)) {
       completeCurrentLevel();
     } else {
       syncHud();
@@ -8202,11 +8435,16 @@
     ctx.stroke();
 
     const isTimeout = gameState.loseReason === 'TIME_UP';
+    const isObjectiveFailed = gameState.loseReason === 'OBJECTIVE_FAILED';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ff8a95';
     ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
     ctx.fillText(
-      isTimeout ? 'CONSERVATORY TIMER EXPIRED' : 'HAZARD LIMIT REACHED',
+      isTimeout
+        ? 'CONSERVATORY TIMER EXPIRED'
+        : isObjectiveFailed
+          ? 'OBJECTIVE FAILED'
+          : 'HAZARD LIMIT REACHED',
       w / 2,
       cardY + 38
     );
@@ -8214,7 +8452,7 @@
     ctx.fillStyle = pal.parchment;
     ctx.font = 'bold 27px Georgia, serif';
     ctx.fillText(
-      isTimeout ? "Time's Up!" : 'Contamination Critical',
+      isTimeout ? "Time's Up!" : isObjectiveFailed ? 'Objective Failed' : 'Contamination Critical',
       w / 2,
       cardY + 74
     );
@@ -8222,9 +8460,10 @@
     ctx.fillStyle = '#e5b3ff';
     ctx.font = 'italic 15px Georgia, serif';
     ctx.fillText(
-      isTimeout
-        ? 'The split cisterns were not filled before dusk — try aligning faster!'
-        : 'Spore levels reached 100% — shelter in Safe Zones during surges',
+      gameState.loseMessage ||
+        (isTimeout
+          ? 'The conservatory targets were not filled before dusk — retry to refine your route!'
+          : 'Spore levels reached 100% — shelter in Safe Zones during surges'),
       w / 2,
       cardY + 104
     );
@@ -9062,8 +9301,32 @@
       previewUnlockHint: document.getElementById('preview-unlock-hint'),
       menuPlayBtn: document.getElementById('btn-menu-play')
     };
+    gameState.resultEls = {
+      victoryOverlay: document.getElementById('victory-overlay'),
+      victoryEyebrow: document.getElementById('victory-eyebrow'),
+      victoryTitle: document.getElementById('victory-title'),
+      victoryMessage: document.getElementById('victory-message'),
+      victoryUnlockNotice: document.getElementById('victory-unlock-notice'),
+      victoryStatTime: document.getElementById('victory-stat-time'),
+      victoryStatDelivered: document.getElementById('victory-stat-delivered'),
+      victoryStatScore: document.getElementById('victory-stat-score'),
+      victoryStatCleared: document.getElementById('victory-stat-cleared'),
+      victoryNextBtn: document.getElementById('btn-victory-next'),
+      victoryRetryBtn: document.getElementById('btn-victory-retry'),
+      victoryMenuBtn: document.getElementById('btn-victory-menu'),
+      gameoverOverlay: document.getElementById('gameover-overlay'),
+      gameoverEyebrow: document.getElementById('gameover-eyebrow'),
+      gameoverTitle: document.getElementById('gameover-title'),
+      gameoverMessage: document.getElementById('gameover-message'),
+      gameoverStatTime: document.getElementById('gameover-stat-time'),
+      gameoverStatDelivered: document.getElementById('gameover-stat-delivered'),
+      gameoverStatContam: document.getElementById('gameover-stat-contam'),
+      gameoverRetryBtn: document.getElementById('btn-gameover-retry'),
+      gameoverMenuBtn: document.getElementById('btn-gameover-menu')
+    };
 
     gameState.levels = createInitialLevels();
+    gameState.completedLevelIds = [];
     gameState.spores = createSpores();
     gameState.initialized = true;
     gameState.screenMode = 'MAIN_MENU';
@@ -9083,6 +9346,10 @@
     initGame: initGame,
     startGame: startGame,
     restartGame: restartGame,
+    retryLevel: retryCurrentLevel,
+    failObjective: function (message) {
+      triggerLoseCondition('OBJECTIVE_FAILED', message);
+    },
     selectLevel: selectLevel,
     nextLevel: nextLevel,
     openMainMenu: openMainMenu,
@@ -9100,6 +9367,9 @@
         level: level ? level.id : 1,
         levelTitle: level ? level.title : '',
         difficulty: level ? level.difficulty : 'Normal',
+        completedLevels: gameState.completedLevelIds.slice(),
+        completedCount: gameState.levels.filter(function (l) { return l.completed; }).length,
+        unlockedCount: gameState.levels.filter(function (l) { return l.unlocked; }).length,
         levels: gameState.levels.map(function (lvl) {
           return {
             id: lvl.id,
@@ -9141,6 +9411,7 @@
         levelCompleted: gameState.levelCompleted,
         levelLost: gameState.levelLost,
         loseReason: gameState.loseReason,
+        loseMessage: gameState.loseMessage,
         contamination: Math.round(gameState.contamination * 100) / 100,
         sporeCycleState: gameState.sporeCycleState,
         playerInSafeZone: gameState.playerInSafeZone,

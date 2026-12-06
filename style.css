@@ -891,6 +891,171 @@ body {
   font-size: 0.9rem;
 }
 
+/* Victory & Game Over Modal Overlays */
+.result-overlay {
+  z-index: 5;
+  background: radial-gradient(circle at 50% 44%, rgba(6, 18, 13, 0.52) 0%, rgba(4, 10, 8, 0.78) 100%);
+  backdrop-filter: blur(3px);
+}
+
+.gameover-overlay {
+  background: radial-gradient(circle at 50% 44%, rgba(30, 8, 18, 0.62) 0%, rgba(12, 4, 8, 0.86) 100%);
+}
+
+.result-card {
+  width: min(520px, 92%);
+  padding: clamp(1.2rem, 2.2vw, 1.85rem) clamp(1.25rem, 2.5vw, 2rem);
+  border-radius: 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.76),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.victory-card {
+  border: 2px solid rgba(242, 207, 131, 0.75);
+  background: linear-gradient(180deg, rgba(11, 33, 23, 0.96) 0%, rgba(7, 20, 14, 0.98) 100%);
+}
+
+.gameover-card {
+  border: 2px solid rgba(255, 107, 122, 0.72);
+  background: linear-gradient(180deg, rgba(32, 12, 22, 0.96) 0%, rgba(18, 7, 13, 0.98) 100%);
+}
+
+.result-emblem {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.45rem;
+}
+
+.victory-emblem {
+  color: var(--gold-bright);
+  border: 1.5px solid rgba(242, 207, 131, 0.62);
+  background: radial-gradient(circle, rgba(111, 211, 152, 0.22) 0%, rgba(10, 28, 20, 0.95) 75%);
+  box-shadow: 0 0 22px rgba(111, 211, 152, 0.28);
+}
+
+.gameover-emblem {
+  color: #ff808e;
+  border: 1.5px solid rgba(255, 107, 122, 0.62);
+  background: radial-gradient(circle, rgba(255, 92, 114, 0.22) 0%, rgba(28, 10, 18, 0.95) 75%);
+  box-shadow: 0 0 22px rgba(255, 92, 114, 0.28);
+}
+
+.gameover-eyebrow {
+  color: #ff99a4;
+}
+
+.result-title {
+  font-size: clamp(1.38rem, 2.2vw, 1.85rem);
+  color: var(--parchment);
+  letter-spacing: 0.02em;
+}
+
+.result-message {
+  max-width: 44ch;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: clamp(0.78rem, 0.96vw, 0.88rem);
+  line-height: 1.45;
+  color: var(--sage-muted);
+}
+
+.gameover-card .result-message {
+  color: #e4bfd8;
+}
+
+.result-unlock-pill {
+  padding: 0.3rem 0.82rem;
+  border-radius: 999px;
+  border: 1px solid rgba(111, 211, 152, 0.45);
+  background: rgba(15, 42, 29, 0.9);
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--emerald-glow);
+}
+
+.result-unlock-pill.is-hidden {
+  display: none;
+}
+
+.result-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.15rem;
+}
+
+.result-stat {
+  padding: 0.45rem 0.55rem;
+  border-radius: 9px;
+  border: 1px solid rgba(216, 173, 94, 0.3);
+  background: rgba(12, 32, 23, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.gameover-card .result-stat {
+  border-color: rgba(255, 107, 122, 0.35);
+  background: rgba(42, 16, 30, 0.88);
+}
+
+.result-stat-label {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sage-muted);
+}
+
+.result-stat-value {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--parchment);
+}
+
+.result-actions {
+  margin-top: 0.28rem;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.btn-result-cta {
+  padding: 0.56rem 1.25rem;
+  font-size: 0.88rem;
+}
+
+.btn-danger-cta {
+  border: 1px solid rgba(255, 138, 149, 0.65);
+  background: linear-gradient(180deg, #b83d4f 0%, #862635 100%);
+  color: #fff6f7;
+  box-shadow:
+    0 4px 14px rgba(184, 61, 79, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.btn-danger-cta:hover:not(:disabled) {
+  filter: brightness(1.12);
+  box-shadow:
+    0 6px 18px rgba(255, 107, 122, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
 .noscript-notice {
   margin-top: 0.85rem;
   padding: 0.7rem 1.1rem;

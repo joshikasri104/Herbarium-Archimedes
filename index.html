@@ -200,6 +200,72 @@
             </div>
           </div>
         </section>
+
+        <!-- Victory Overlay -->
+        <section id="victory-overlay" class="stage-overlay result-overlay victory-overlay is-hidden" aria-label="Level Victory Screen" hidden>
+          <div class="result-card victory-card">
+            <div class="result-emblem victory-emblem" aria-hidden="true">✦</div>
+            <span id="victory-eyebrow" class="menu-eyebrow">Conservatory Milestone Achieved</span>
+            <h2 id="victory-title" class="result-title">Level 1 Complete!</h2>
+            <p id="victory-message" class="result-message">
+              All required water parcels delivered cleanly to the upper cisterns.
+            </p>
+            <div id="victory-unlock-notice" class="result-unlock-pill">Next Wing Unlocked: Level 2 — Split Conservatory</div>
+            <div class="result-stats">
+              <div class="result-stat">
+                <span class="result-stat-label">Time</span>
+                <span id="victory-stat-time" class="result-stat-value">00:00</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat-label">Delivered</span>
+                <span id="victory-stat-delivered" class="result-stat-value">1 / 1</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat-label">Score</span>
+                <span id="victory-stat-score" class="result-stat-value">125</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat-label">Cleared</span>
+                <span id="victory-stat-cleared" class="result-stat-value">1 / 8</span>
+              </div>
+            </div>
+            <div class="result-actions">
+              <button id="btn-victory-next" type="button" class="btn btn-start btn-result-cta">Next Level</button>
+              <button id="btn-victory-retry" type="button" class="btn btn-restart">Retry</button>
+              <button id="btn-victory-menu" type="button" class="btn btn-brass-outline">Main Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over Overlay -->
+        <section id="gameover-overlay" class="stage-overlay result-overlay gameover-overlay is-hidden" aria-label="Game Over Screen" hidden>
+          <div class="result-card gameover-card">
+            <div class="result-emblem gameover-emblem" aria-hidden="true">☣</div>
+            <span id="gameover-eyebrow" class="menu-eyebrow gameover-eyebrow">Hazard Limit Reached</span>
+            <h2 id="gameover-title" class="result-title">Contamination Critical</h2>
+            <p id="gameover-message" class="result-message">
+              Spore levels reached 100% — shelter inside clean-air Safe Zones during surges.
+            </p>
+            <div class="result-stats">
+              <div class="result-stat">
+                <span class="result-stat-label">Time</span>
+                <span id="gameover-stat-time" class="result-stat-value">00:00</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat-label">Delivered</span>
+                <span id="gameover-stat-delivered" class="result-stat-value">0 / 1</span>
+              </div>
+              <div class="result-stat">
+                <span class="result-stat-label">Spores</span>
+                <span id="gameover-stat-contam" class="result-stat-value">100%</span>
+              </div>
+            </div>
+            <div class="result-actions">
+              <button id="btn-gameover-retry" type="button" class="btn btn-danger-cta btn-result-cta">Retry</button>
+              <button id="btn-gameover-menu" type="button" class="btn btn-brass-outline">Main Menu</button>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 
