@@ -160,13 +160,17 @@
     DELIVERED: 'DELIVERED'
   });
 
-  /** Physics parameters prepared for Phase 9 water-lifting physics */
+  /** Physics parameters for Phase 9 water-lifting physics */
   const PARCEL_PHYSICS = Object.freeze({
     gravity: 420,
     approachSpeed: 96,
     transitDuration: 0.38,
     parcelRadius: 11,
     bucketRadius: 17,
+    channelMinR: 104,
+    channelMaxR: 128,
+    radialGravityAccel: 520,
+    radialDamping: 7.5,
     sumpSpawnX: 564,
     sumpSpawnY: 416,
     intakeX: 640,
@@ -174,9 +178,18 @@
     liftThresholdY: 386
   });
 
+  /** Solid mechanical colliders that water parcels and droplets cannot pass through */
+  const MECHANISM_SOLIDS = Object.freeze([
+    { id: 'central-axle',  type: 'circle', x: 640, y: 274, radius: 36 },
+    { id: 'counter-gear',  type: 'circle', x: 584, y: 322, radius: 26 },
+    { id: 'sump-wall-l',   type: 'rect',   x: 542, y: 412, width: 12,  height: 54 },
+    { id: 'sump-wall-r',   type: 'rect',   x: 726, y: 412, width: 12,  height: 54 },
+    { id: 'pedestal-dais', type: 'rect',   x: 472, y: 466, width: 336, height: 40 }
+  ]);
+
   /**
    * Separate WaterParcel game object with independent position, velocity,
-   * collision bounds, state, and Phase 9 water-lifting physics metadata.
+   * collision bounds, radial lifting physics, and Phase 9 metadata.
    */
   class WaterParcel {
     constructor(id, x, y) {
@@ -189,6 +202,9 @@
       this.volume = 1;
       this.state = PARCEL_STATES.IDLE;
       this.attachedArmIndex = null;
+      this.radialPos = PARCEL_PHYSICS.channelMaxR;
+      this.radialVel = 0;
+      this.sloshAngle = 0;
       this.targetPointId = null;
       this.transitProgress = 0;
       this.transitStart = { x: x, y: y };
@@ -276,6 +292,8 @@
     nextParcelId: 1,
     waterParcels: [],
     waterCollectionPoints: [],
+    liftFeedbacks: [],
+    solidCollisionsResolved: 0,
     score: 0,
     tiles: [],
     ripples: [],
@@ -431,7 +449,7 @@
   }
 
   /**
-   * Create the separate WaterCollectionPoint objects inside the conservatory.
+   * Create the separate upper WaterCollectionPoint objects inside the conservatory.
    * @returns {Array<WaterCollectionPoint>}
    */
   function createWaterCollectionPoints() {
@@ -439,18 +457,81 @@
       new WaterCollectionPoint({
         id: 'cistern-funnel',
         label: 'Cistern Funnel',
-        x: 784,
-        y: 244,
+        x: 776,
+        y: 238,
         radius: 30
       }),
       new WaterCollectionPoint({
         id: 'left-siphon',
         label: 'Hydro Siphon',
-        x: 502,
-        y: 274,
-        radius: 28
+        x: 512,
+        y: 224,
+        radius: 30
       })
     ];
+  }
+
+  /**
+   * Resolve circle-vs-circle and circle-vs-rect collisions against solid mechanical
+   * structures so water parcels and droplets never pass through solid parts.
+   * @param {{x: number, y: number, vx: number, vy: number, radius: number}} body
+   * @returns {boolean}
+   */
+  function resolveSolidMechanicalCollisions(body) {
+    let collided = false;
+    const r = body.radius || 3;
+
+    for (let i = 0; i < MECHANISM_SOLIDS.length; i += 1) {
+      const solid = MECHANISM_SOLIDS[i];
+      if (solid.type === 'circle') {
+        const dx = body.x - solid.x;
+        const dy = body.y - solid.y;
+        const minDist = solid.radius + r;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < minDist * minDist) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          body.x = solid.x + nx * minDist;
+          body.y = solid.y + ny * minDist;
+
+          const vn = body.vx * nx + body.vy * ny;
+          if (vn < 0) {
+            body.vx -= 1.35 * vn * nx;
+            body.vy -= 1.35 * vn * ny;
+          }
+          collided = true;
+        }
+      } else if (solid.type === 'rect') {
+        const closestX = Math.max(solid.x, Math.min(body.x, solid.x + solid.width));
+        const closestY = Math.max(solid.y, Math.min(body.y, solid.y + solid.height));
+        const dx = body.x - closestX;
+        const dy = body.y - closestY;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < r * r) {
+          const dist = Math.sqrt(distSq);
+          if (dist > 0.0001) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            body.x = closestX + nx * r;
+            body.y = closestY + ny * r;
+            const vn = body.vx * nx + body.vy * ny;
+            if (vn < 0) {
+              body.vx -= 1.3 * vn * nx;
+              body.vy -= 1.3 * vn * ny;
+            }
+          } else {
+            body.y = solid.y - r;
+            if (body.vy > 0) {
+              body.vy = 0;
+            }
+          }
+          collided = true;
+        }
+      }
+    }
+
+    return collided;
   }
 
   /**
@@ -491,6 +572,8 @@
     gameState.nextParcelId = 1;
     gameState.waterCollectionPoints = createWaterCollectionPoints();
     gameState.waterParcels = [spawnWaterParcel(true)];
+    gameState.liftFeedbacks = [];
+    gameState.solidCollisionsResolved = 0;
   }
 
   /**
@@ -505,8 +588,8 @@
     const dy = wy - mech.pivotY;
     const onWheel = Math.hypot(dx, dy) <= mech.armRadius + 28;
     const onAngleBadge = wx >= mech.pivotX - 130 && wx <= mech.pivotX + 130 && wy >= 92 && wy <= 126;
-    const onContainer = wx >= 752 && wx <= 854 && wy >= 230 && wy <= 390;
-    const onLeftSiphon = wx >= 470 && wx <= 532 && wy >= 242 && wy <= 318;
+    const onContainer = wx >= 748 && wx <= 854 && wy >= 224 && wy <= 390;
+    const onLeftSiphon = wx >= 476 && wx <= 544 && wy >= 196 && wy <= 284;
     return onWheel || onAngleBadge || onContainer || onLeftSiphon;
   }
 
@@ -1084,8 +1167,8 @@
   }
 
   /**
-   * Complete delivery of a WaterParcel into a WaterCollectionPoint,
-   * updating collected water tracking, delivery state, HUD, and score.
+   * Complete delivery of a WaterParcel into an upper WaterCollectionPoint,
+   * updating collected water tracking, delivery state, HUD, score, and visual feedback.
    * @param {WaterParcel} parcel
    * @param {WaterCollectionPoint} cp
    */
@@ -1110,28 +1193,50 @@
       mech.containerFill = Math.min(0.95, mech.containerFill + 0.14);
     }
 
+    let feedbackText = '+' + String(parcel.volume) + ' WATER LIFTED';
     if (gameState.phase === 'PLAYING') {
-      gameState.score += GAME_CONFIG.pointsPerBloom * parcel.volume;
+      const gained = GAME_CONFIG.pointsPerBloom * parcel.volume;
+      gameState.score += gained;
+      feedbackText = '+' + String(parcel.volume) + ' WATER  •  +' + String(gained);
     }
 
-    gameState.ripples.push({ x: cp.x, y: cp.y, radius: 10, alpha: 0.9 });
+    // Dual visual feedback rings + floating celebration banner
+    gameState.ripples.push({ x: cp.x, y: cp.y, radius: 10, alpha: 0.95 });
+    gameState.ripples.push({ x: cp.x, y: cp.y, radius: 22, alpha: 0.7 });
+    gameState.liftFeedbacks.push({
+      x: cp.x,
+      y: cp.y - 18,
+      text: feedbackText,
+      alpha: 1
+    });
+
     syncHud();
   }
 
   /**
-   * Update all WaterParcel and WaterCollectionPoint objects, handle bucket/collection
-   * collision detection, smooth movement animations, and Phase 9 physics tracking.
+   * Update all WaterParcel and WaterCollectionPoint objects using Phase 9
+   * angle-coupled water-lifting physics, solid mechanical collision checks,
+   * and smooth upper collection delivery.
    * @param {number} dt
    */
   function updateWaterParcels(dt) {
     const mech = gameState.mechanism;
     const step = (Math.PI * 2) / mech.armCount;
 
-    // Decay collection point reception pulse & delivery banner timer
+    // Decay collection point reception pulse, delivery timer, and floating lift feedback
     for (let c = 0; c < gameState.waterCollectionPoints.length; c += 1) {
       const cp = gameState.waterCollectionPoints[c];
       if (cp.pulse > 0) {
         cp.pulse = Math.max(0, cp.pulse - dt * 2.2);
+      }
+    }
+
+    for (let f = gameState.liftFeedbacks.length - 1; f >= 0; f -= 1) {
+      const fb = gameState.liftFeedbacks[f];
+      fb.y -= dt * 26;
+      fb.alpha -= dt * 0.72;
+      if (fb.alpha <= 0) {
+        gameState.liftFeedbacks.splice(f, 1);
       }
     }
 
@@ -1144,16 +1249,10 @@
 
     // Ensure an IDLE parcel is available at the sump intake if none is waiting
     let hasIdleParcel = false;
-    let carryingCount = 0;
-    let transitingCount = 0;
     for (let i = 0; i < gameState.waterParcels.length; i += 1) {
-      const p = gameState.waterParcels[i];
-      if (p.state === PARCEL_STATES.IDLE) {
+      if (gameState.waterParcels[i].state === PARCEL_STATES.IDLE) {
         hasIdleParcel = true;
-      } else if (p.state === PARCEL_STATES.SCOOPED || p.state === PARCEL_STATES.LIFTING) {
-        carryingCount += 1;
-      } else if (p.state === PARCEL_STATES.TRANSIT) {
-        transitingCount += 1;
+        break;
       }
     }
 
@@ -1163,7 +1262,7 @@
 
     mech.parcelAvailable = hasIdleParcel;
 
-    // Precompute arm tip bucket positions and collision circles
+    // Precompute arm angles and tip bucket positions
     const armTips = [];
     for (let a = 0; a < mech.arms.length; a += 1) {
       const armAngle = normalizeAngle(mech.angle + a * step);
@@ -1197,7 +1296,11 @@
         parcel.vy = (targetY - parcel.y) * 8;
         parcel.y += parcel.vy * dt;
 
-        // Basic circle collision between IDLE water parcel and empty mechanism buckets
+        if (resolveSolidMechanicalCollisions(parcel)) {
+          gameState.solidCollisionsResolved += 1;
+        }
+
+        // Circle collision between IDLE water parcel and empty mechanism buckets
         const parcelCircle = parcel.getCollisionCircle();
         for (let a = 0; a < armTips.length; a += 1) {
           const tip = armTips[a];
@@ -1211,6 +1314,9 @@
             tip.arm.fill = 1;
             parcel.state = PARCEL_STATES.SCOOPED;
             parcel.attachedArmIndex = a;
+            parcel.radialPos = PARCEL_PHYSICS.channelMaxR;
+            parcel.radialVel = 0;
+            parcel.sloshAngle = 0;
             parcel.trail = [];
             if (gameState.deliveryTimer <= 0) {
               gameState.waterDeliveryState = DELIVERY_STATES.CARRYING;
@@ -1238,18 +1344,53 @@
           continue;
         }
 
+        // Phase 9 Angle-Coupled Radial & Slosh Physics along the Archimedes arm chamber:
+        // Gravity projection along the arm axis (g * sin(armAngle)) shifts water inward
+        // in the upper hemisphere and settles outward against the solid bucket wall below.
+        const gravityAlongArm = Math.sin(tip.angle) * PARCEL_PHYSICS.radialGravityAccel;
+        const centrifugalPush = Math.min(35, Math.abs(mech.angularVelocity) * 14);
+        parcel.radialVel += (gravityAlongArm + centrifugalPush) * dt;
+        parcel.radialVel *= Math.exp(-PARCEL_PHYSICS.radialDamping * dt);
+        parcel.radialPos += parcel.radialVel * dt;
+
+        // Solid mechanical containment inside [channelMinR, channelMaxR]
+        if (parcel.radialPos < PARCEL_PHYSICS.channelMinR) {
+          parcel.radialPos = PARCEL_PHYSICS.channelMinR;
+          if (parcel.radialVel < 0) {
+            parcel.radialVel = 0;
+            gameState.solidCollisionsResolved += 1;
+          }
+        } else if (parcel.radialPos > PARCEL_PHYSICS.channelMaxR) {
+          parcel.radialPos = PARCEL_PHYSICS.channelMaxR;
+          if (parcel.radialVel > 0) {
+            parcel.radialVel = 0;
+          }
+        }
+
+        // Tangential slosh lag coupled to rotation velocity
+        const targetSlosh = Math.max(-0.22, Math.min(0.22, -mech.angularVelocity * 0.09));
+        parcel.sloshAngle += (targetSlosh - parcel.sloshAngle) * Math.min(1, dt * 10);
+
         const prevX = parcel.x;
         const prevY = parcel.y;
-        parcel.x = tip.x;
-        parcel.y = tip.y + 6;
+        const effectiveAngle = tip.angle + parcel.sloshAngle * 0.15;
+        parcel.x = mech.pivotX + Math.cos(effectiveAngle) * parcel.radialPos;
+        parcel.y = mech.pivotY + Math.sin(effectiveAngle) * parcel.radialPos + 5;
         parcel.vx = dt > 0 ? (parcel.x - prevX) / dt : 0;
         parcel.vy = dt > 0 ? (parcel.y - prevY) / dt : 0;
         parcel.liftHeight = Math.max(0, PARCEL_PHYSICS.sumpSpawnY - parcel.y);
         parcel.angularMoment = mech.angularVelocity;
 
-        // Transition into LIFTING once raised out of the lower sump (Phase 9 hook)
+        // Prevent passing through solid central axle / counter-gear even under extreme slosh
+        if (resolveSolidMechanicalCollisions(parcel)) {
+          gameState.solidCollisionsResolved += 1;
+        }
+
+        // Transition into LIFTING once raised out of the lower sump
         if (parcel.y < PARCEL_PHYSICS.liftThresholdY) {
           parcel.state = PARCEL_STATES.LIFTING;
+        } else {
+          parcel.state = PARCEL_STATES.SCOOPED;
         }
 
         parcel.trail.push({ x: parcel.x, y: parcel.y });
@@ -1257,7 +1398,7 @@
           parcel.trail.shift();
         }
 
-        // Collision detection against all WaterCollectionPoints
+        // Collision detection against upper WaterCollectionPoints
         const parcelCircle = parcel.getCollisionCircle();
         for (let c = 0; c < gameState.waterCollectionPoints.length; c += 1) {
           const cp = gameState.waterCollectionPoints[c];
@@ -1265,7 +1406,7 @@
             mech.pourAligned = true;
             tip.arm.hasParcel = false;
             tip.arm.fill = 0;
-            tip.arm.bucketTilt = 1.12;
+            tip.arm.bucketTilt = cp.x >= tip.x ? 1.12 : -1.12;
             parcel.state = PARCEL_STATES.TRANSIT;
             parcel.attachedArmIndex = null;
             parcel.targetPointId = cp.id;
@@ -1399,7 +1540,7 @@
     // Gentle outflow from the collection container into the conservatory aqueduct
     mech.containerFill = Math.max(0.28, mech.containerFill - dt * 0.025);
 
-    // Update falling splash water droplets
+    // Update falling splash water droplets with solid mechanical collisions
     for (let i = mech.waterDrops.length - 1; i >= 0; i -= 1) {
       const drop = mech.waterDrops[i];
       drop.vy += PARCEL_PHYSICS.gravity * dt;
@@ -1407,7 +1548,9 @@
       drop.y += drop.vy * dt;
       drop.alpha -= dt * 1.35;
 
-      const hitFunnel = drop.x >= 764 && drop.x <= 838 && drop.y >= 260 && drop.vy > 0;
+      resolveSolidMechanicalCollisions(drop);
+
+      const hitFunnel = drop.x >= 756 && drop.x <= 838 && drop.y >= 252 && drop.vy > 0;
       const hitSump = drop.y >= 426 && drop.vy > 0;
       if (hitFunnel || hitSump || drop.alpha <= 0) {
         mech.waterDrops.splice(i, 1);
@@ -2305,10 +2448,10 @@
   function renderWaterCollectionContainer(ctx) {
     const mech = gameState.mechanism;
     const pal = GAME_CONFIG.palette;
-    const tankX = 774;
-    const tankY = 266;
+    const tankX = 770;
+    const tankY = 258;
     const tankW = 64;
-    const tankH = 110;
+    const tankH = 114;
 
     ctx.save();
 
@@ -2342,8 +2485,8 @@
     ctx.strokeStyle = mech.pourAligned ? pal.emerald : pal.brassBright;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(752, 236);
-    ctx.lineTo(824, 236);
+    ctx.moveTo(744, 226);
+    ctx.lineTo(818, 226);
     ctx.lineTo(tankX + tankW - 10, tankY);
     ctx.lineTo(tankX + 10, tankY);
     ctx.closePath();
@@ -2419,7 +2562,7 @@
   }
 
   /**
-   * Render the Left Brass Botanical Hydro Siphon (WaterCollectionPoint #2 at 180 deg).
+   * Render the Upper-Left Brass Botanical Hydro Siphon (WaterCollectionPoint #2 at -155 deg).
    * Feeds collected water visually toward the Hydro-Vessel.
    * @param {CanvasRenderingContext2D} ctx
    */
@@ -2428,8 +2571,8 @@
     const cp = gameState.waterCollectionPoints.find(function (pt) {
       return pt.id === 'left-siphon';
     });
-    const cx = cp ? cp.x : 502;
-    const cy = cp ? cp.y : 274;
+    const cx = cp ? cp.x : 512;
+    const cy = cp ? cp.y : 224;
     const pulse = cp ? cp.pulse : 0;
 
     ctx.save();
@@ -2438,23 +2581,23 @@
     ctx.strokeStyle = pal.ironHighlight;
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(cx - 8, cy + 20);
-    ctx.lineTo(cx - 12, 466);
+    ctx.moveTo(cx - 12, cy + 20);
+    ctx.lineTo(cx - 20, 466);
     ctx.stroke();
 
     // Copper siphon tube curving toward lower left aqueduct
     ctx.strokeStyle = pal.brassDark;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(cx - 8, cy + 20);
-    ctx.quadraticCurveTo(cx - 42, cy + 56, cx - 32, 424);
+    ctx.moveTo(cx - 12, cy + 20);
+    ctx.quadraticCurveTo(cx - 46, cy + 72, cx - 38, 424);
     ctx.stroke();
 
     ctx.strokeStyle = pal.brass;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(cx - 8, cy + 20);
-    ctx.quadraticCurveTo(cx - 42, cy + 56, cx - 32, 424);
+    ctx.moveTo(cx - 12, cy + 20);
+    ctx.quadraticCurveTo(cx - 46, cy + 72, cx - 38, 424);
     ctx.stroke();
 
     // Brass lotus catch-cup
@@ -2462,8 +2605,8 @@
     ctx.strokeStyle = pulse > 0.1 ? pal.emerald : pal.brassBright;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(cx - 24, cy - 12);
-    ctx.lineTo(cx + 22, cy - 12);
+    ctx.moveTo(cx - 24, cy - 10);
+    ctx.lineTo(cx + 22, cy - 10);
     ctx.lineTo(cx + 12, cy + 20);
     ctx.lineTo(cx - 16, cy + 20);
     ctx.closePath();
@@ -2473,7 +2616,7 @@
     // Shimmering aqua pool inside siphon cup
     ctx.fillStyle = pal.aquaMid;
     ctx.beginPath();
-    ctx.ellipse(cx - 1, cy - 10, 18, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - 1, cy - 8, 18, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Mini count readout
@@ -2481,17 +2624,17 @@
     ctx.strokeStyle = pal.brassSoft;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    traceRoundedRect(ctx, cx - 30, cy + 26, 56, 26, 6);
+    traceRoundedRect(ctx, cx - 32, cy + 26, 56, 26, 6);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = pal.brass;
     ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
-    ctx.fillText('SIPHON', cx - 2, cy + 37);
+    ctx.fillText('SIPHON', cx - 4, cy + 37);
     ctx.fillStyle = pal.aqua;
     ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
-    ctx.fillText(String(cp ? cp.collectedCount : 0), cx - 2, cy + 49);
+    ctx.fillText(String(cp ? cp.collectedCount : 0), cx - 4, cy + 49);
 
     ctx.restore();
   }
@@ -2904,6 +3047,20 @@
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+
+    // Floating visual feedback when water is successfully lifted
+    for (let f = 0; f < gameState.liftFeedbacks.length; f += 1) {
+      const fb = gameState.liftFeedbacks[f];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fb.alpha);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#07140d';
+      ctx.fillText(fb.text, fb.x + 1, fb.y + 1);
+      ctx.fillStyle = pal.emerald;
+      ctx.fillText(fb.text, fb.x, fb.y);
+      ctx.restore();
+    }
 
     ctx.restore();
   }
@@ -3511,11 +3668,14 @@
             state: p.state,
             x: Math.round(p.x * 100) / 100,
             y: Math.round(p.y * 100) / 100,
+            radialPos: Math.round(p.radialPos * 100) / 100,
             liftHeight: Math.round(p.liftHeight * 100) / 100,
             attachedArmIndex: p.attachedArmIndex,
             targetPointId: p.targetPointId
           };
         }),
+        solidCollisionsResolved: gameState.solidCollisionsResolved,
+        liftFeedbackCount: gameState.liftFeedbacks.length,
         waterCollectionPoints: gameState.waterCollectionPoints.map(function (cp) {
           return {
             id: cp.id,
