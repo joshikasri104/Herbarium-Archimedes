@@ -97,6 +97,42 @@
     ]
   });
 
+  /** Playable character states and physics constants */
+  const PLAYER_STATES = Object.freeze({
+    IDLE: 'IDLE',
+    WALK: 'WALK',
+    JUMP: 'JUMP'
+  });
+
+  const PLAYER_CONFIG = Object.freeze({
+    width: 30,
+    height: 48,
+    spawnX: 362,
+    spawnY: 506,
+    moveSpeed: 245,
+    groundAccel: 1850,
+    groundDecel: 2100,
+    airAccel: 1350,
+    airDecel: 450,
+    gravity: 1280,
+    maxFallSpeed: 680,
+    jumpVelocity: -505,
+    coyoteDuration: 0.09,
+    jumpBufferDuration: 0.1
+  });
+
+  /**
+   * Solid and one-way stone conservatory platforms with collision boundaries.
+   * Each platform's `y` defines its exact walkable top surface.
+   */
+  const CONSERVATORY_PLATFORMS = Object.freeze([
+    { id: 'main-terrace',    x: 18,   y: 506, width: 1244, height: 114, oneWay: false, visibleLedge: false },
+    { id: 'ledge-left',      x: 24,   y: 444, width: 52,   height: 14,  oneWay: true,  visibleLedge: true },
+    { id: 'plat-left-gap',   x: 314,  y: 430, width: 96,   height: 16,  oneWay: true,  visibleLedge: true },
+    { id: 'plat-right-gap',  x: 870,  y: 430, width: 96,   height: 16,  oneWay: true,  visibleLedge: true },
+    { id: 'ledge-right',     x: 1204, y: 444, width: 52,   height: 14,  oneWay: true,  visibleLedge: true }
+  ]);
+
   /** Central runtime state */
   const gameState = {
     initialized: false,
@@ -129,8 +165,33 @@
     score: 0,
     tiles: [],
     ripples: [],
+    dustPuffs: [],
     spores: [],
     hoveredTile: null,
+    keys: {
+      left: false,
+      right: false,
+      jumpHeld: false
+    },
+    player: {
+      x: PLAYER_CONFIG.spawnX,
+      y: PLAYER_CONFIG.spawnY,
+      vx: 0,
+      vy: 0,
+      width: PLAYER_CONFIG.width,
+      height: PLAYER_CONFIG.height,
+      facing: 1,
+      state: PLAYER_STATES.IDLE,
+      onGround: true,
+      walkCycle: 0,
+      animTime: 0,
+      blinkTimer: 2.4,
+      isBlinking: false,
+      scaleX: 1,
+      scaleY: 1,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0
+    },
     lastTimestamp: 0,
     animationFrameId: null
   };
@@ -274,6 +335,70 @@
   }
 
   /**
+   * Compute the axis-aligned collision bounding box for the explorer.
+   * Anchor is bottom-center (x, y) so platform snapping is exact.
+   * @returns {{left: number, right: number, top: number, bottom: number, width: number, height: number}}
+   */
+  function getPlayerBounds() {
+    const p = gameState.player;
+    const halfW = p.width / 2;
+    return {
+      left: p.x - halfW,
+      right: p.x + halfW,
+      top: p.y - p.height,
+      bottom: p.y,
+      width: p.width,
+      height: p.height
+    };
+  }
+
+  /**
+   * Reset the botanical explorer to the starting conservatory terrace position.
+   */
+  function resetPlayer() {
+    const p = gameState.player;
+    p.x = PLAYER_CONFIG.spawnX;
+    p.y = PLAYER_CONFIG.spawnY;
+    p.vx = 0;
+    p.vy = 0;
+    p.facing = 1;
+    p.state = PLAYER_STATES.IDLE;
+    p.onGround = true;
+    p.walkCycle = 0;
+    p.animTime = 0;
+    p.blinkTimer = 2.4;
+    p.isBlinking = false;
+    p.scaleX = 1;
+    p.scaleY = 1;
+    p.coyoteTimer = 0;
+    p.jumpBufferTimer = 0;
+    gameState.dustPuffs = [];
+    gameState.keys.left = false;
+    gameState.keys.right = false;
+    gameState.keys.jumpHeld = false;
+  }
+
+  /**
+   * Spawn small mossy dust puffs on jump takeoff or platform landing.
+   * @param {number} x
+   * @param {number} y
+   * @param {number} count
+   */
+  function spawnDustPuffs(x, y, count) {
+    for (let i = 0; i < count; i += 1) {
+      const spread = (i - (count - 1) / 2) * 28;
+      gameState.dustPuffs.push({
+        x: x + (i - 1) * 4,
+        y: y - 2,
+        vx: spread,
+        vy: -18 - (i % 2) * 14,
+        radius: 3.2 + (i % 2) * 1.4,
+        alpha: 0.7
+      });
+    }
+  }
+
+  /**
    * Reset Level 1 state and return to ready/idle state.
    */
   function resetLevelState() {
@@ -286,6 +411,7 @@
     gameState.tiles = level ? createGridTiles(level) : [];
     gameState.ripples = [];
     gameState.hoveredTile = null;
+    resetPlayer();
     syncHud();
   }
 
@@ -417,7 +543,44 @@
   }
 
   /**
-   * Attach DOM, canvas, and resize listeners.
+   * Handle keyboard press/release for the botanical explorer.
+   * @param {KeyboardEvent} event
+   * @param {boolean} isDown
+   */
+  function handleKeyInput(event, isDown) {
+    const key = event.key;
+    const code = event.code;
+
+    if (key === 'ArrowLeft' || key === 'a' || key === 'A' || code === 'KeyA') {
+      gameState.keys.left = isDown;
+      if (key === 'ArrowLeft') {
+        event.preventDefault();
+      }
+    } else if (key === 'ArrowRight' || key === 'd' || key === 'D' || code === 'KeyD') {
+      gameState.keys.right = isDown;
+      if (key === 'ArrowRight') {
+        event.preventDefault();
+      }
+    } else if (
+      key === 'ArrowUp' ||
+      key === 'w' ||
+      key === 'W' ||
+      key === ' ' ||
+      code === 'Space' ||
+      code === 'KeyW'
+    ) {
+      if (isDown && !gameState.keys.jumpHeld) {
+        gameState.player.jumpBufferTimer = PLAYER_CONFIG.jumpBufferDuration;
+      }
+      gameState.keys.jumpHeld = isDown;
+      if (key === 'ArrowUp' || key === ' ' || code === 'Space') {
+        event.preventDefault();
+      }
+    }
+  }
+
+  /**
+   * Attach DOM, canvas, keyboard, and resize listeners.
    */
   function bindEvents() {
     window.addEventListener('resize', configureCanvasResolution);
@@ -434,6 +597,20 @@
     if (gameState.hud.restartBtn) {
       gameState.hud.restartBtn.addEventListener('click', restartGame);
     }
+
+    window.addEventListener('keydown', function (event) {
+      handleKeyInput(event, true);
+    });
+
+    window.addEventListener('keyup', function (event) {
+      handleKeyInput(event, false);
+    });
+
+    window.addEventListener('blur', function () {
+      gameState.keys.left = false;
+      gameState.keys.right = false;
+      gameState.keys.jumpHeld = false;
+    });
 
     if (gameState.canvas) {
       gameState.canvas.addEventListener('pointermove', function (event) {
@@ -457,7 +634,155 @@
   }
 
   /**
-   * Update timer, particle drift, tile bloom animations, and water ripples.
+   * Update explorer physics, platform collisions, state machine, and animation timers.
+   * @param {number} dt
+   */
+  function updatePlayer(dt) {
+    const p = gameState.player;
+    const keys = gameState.keys;
+    const halfW = p.width / 2;
+
+    // 1. Horizontal movement with smooth acceleration & deceleration
+    const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const accel = p.onGround ? PLAYER_CONFIG.groundAccel : PLAYER_CONFIG.airAccel;
+    const decel = p.onGround ? PLAYER_CONFIG.groundDecel : PLAYER_CONFIG.airDecel;
+
+    if (moveDir !== 0) {
+      p.facing = moveDir;
+      p.vx += moveDir * accel * dt;
+      if (Math.abs(p.vx) > PLAYER_CONFIG.moveSpeed) {
+        p.vx = moveDir * PLAYER_CONFIG.moveSpeed;
+      }
+    } else if (p.vx !== 0) {
+      const drop = decel * dt;
+      if (Math.abs(p.vx) <= drop) {
+        p.vx = 0;
+      } else {
+        p.vx -= Math.sign(p.vx) * drop;
+      }
+    }
+
+    // 2. Coyote time & buffered jump trigger
+    if (p.onGround) {
+      p.coyoteTimer = PLAYER_CONFIG.coyoteDuration;
+    } else {
+      p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+    }
+
+    if (p.jumpBufferTimer > 0) {
+      p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
+    }
+
+    if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
+      p.vy = PLAYER_CONFIG.jumpVelocity;
+      p.onGround = false;
+      p.coyoteTimer = 0;
+      p.jumpBufferTimer = 0;
+      p.scaleX = 0.88;
+      p.scaleY = 1.14;
+      spawnDustPuffs(p.x, p.y, 4);
+    }
+
+    // 3. Apply gravity & integrate position
+    p.vy = Math.min(PLAYER_CONFIG.maxFallSpeed, p.vy + PLAYER_CONFIG.gravity * dt);
+
+    const prevBottom = p.y;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    // 4. World horizontal boundary collisions (inside conservatory walls)
+    const minX = 24 + halfW;
+    const maxX = GAME_CONFIG.worldWidth - 24 - halfW;
+    if (p.x < minX) {
+      p.x = minX;
+      p.vx = 0;
+    } else if (p.x > maxX) {
+      p.x = maxX;
+      p.vx = 0;
+    }
+
+    // 5. Platform collision resolution (AABB overlap + top-surface snapping)
+    const wasOnGround = p.onGround;
+    p.onGround = false;
+    const bounds = getPlayerBounds();
+
+    for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
+      const plat = CONSERVATORY_PLATFORMS[i];
+      const overlapsX = bounds.right > plat.x + 2 && bounds.left < plat.x + plat.width - 2;
+      if (!overlapsX) {
+        continue;
+      }
+
+      const crossedTop = prevBottom <= plat.y + 4 && p.y >= plat.y;
+      if (p.vy >= 0 && crossedTop) {
+        p.y = plat.y;
+        p.vy = 0;
+        p.onGround = true;
+        break;
+      }
+
+      if (!plat.oneWay && p.y > plat.y) {
+        p.y = plat.y;
+        p.vy = 0;
+        p.onGround = true;
+        break;
+      }
+    }
+
+    if (!wasOnGround && p.onGround) {
+      p.scaleX = 1.14;
+      p.scaleY = 0.88;
+      spawnDustPuffs(p.x, p.y, 5);
+    }
+
+    // 6. State machine transitions (IDLE, WALK, JUMP)
+    if (!p.onGround) {
+      p.state = PLAYER_STATES.JUMP;
+    } else if (Math.abs(p.vx) >= 8) {
+      p.state = PLAYER_STATES.WALK;
+    } else {
+      p.state = PLAYER_STATES.IDLE;
+    }
+
+    // 7. Smooth procedural animation timers & squash/stretch recovery
+    p.animTime += dt;
+    if (p.state === PLAYER_STATES.WALK) {
+      p.walkCycle += Math.abs(p.vx) * dt * 0.055;
+    } else if (p.state === PLAYER_STATES.IDLE) {
+      p.walkCycle = 0;
+    }
+
+    const recoverRate = Math.min(1, dt * 14);
+    p.scaleX += (1 - p.scaleX) * recoverRate;
+    p.scaleY += (1 - p.scaleY) * recoverRate;
+
+    // Periodic idle eye blink
+    p.blinkTimer -= dt;
+    if (p.blinkTimer <= 0) {
+      if (p.isBlinking) {
+        p.isBlinking = false;
+        p.blinkTimer = 2.2 + ((p.animTime * 1.7) % 2.4);
+      } else {
+        p.isBlinking = true;
+        p.blinkTimer = 0.13;
+      }
+    }
+
+    // Update dust puff particles
+    for (let i = gameState.dustPuffs.length - 1; i >= 0; i -= 1) {
+      const puff = gameState.dustPuffs[i];
+      puff.x += puff.vx * dt;
+      puff.y += puff.vy * dt;
+      puff.radius += dt * 5;
+      puff.alpha -= dt * 1.85;
+      if (puff.alpha <= 0) {
+        gameState.dustPuffs.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Update timer, particle drift, explorer physics, tile blooms, and water ripples.
    * @param {number} dt
    */
   function update(dt) {
@@ -470,6 +795,8 @@
         syncHud();
       }
     }
+
+    updatePlayer(dt);
 
     for (let i = 0; i < gameState.spores.length; i += 1) {
       const sp = gameState.spores[i];
@@ -1428,15 +1755,333 @@
     ctx.save();
     ctx.textAlign = 'center';
     ctx.fillStyle = gameState.phase === 'IDLE' ? pal.brassBright : pal.parchment;
-    ctx.font = '12.5px "Trebuchet MS", sans-serif';
+    ctx.font = '12px "Trebuchet MS", sans-serif';
 
     const message =
       gameState.phase === 'IDLE'
-        ? 'Press "Start Game" to awaken Level 1 • Use "Restart" anytime'
-        : 'Tap mossy stone tiles to irrigate flora and earn score';
+        ? 'Move: A/D or Arrows • Jump: W/Up/Space • Press "Start Game" for Level 1'
+        : 'Move: A/D or Arrows • Jump: W/Up/Space • Tap mossy tiles to irrigate flora';
 
     ctx.fillText(message, w / 2, 567);
     ctx.restore();
+  }
+
+  /* ========================================================================
+     PLAYABLE CHARACTER — BOTANICAL CONSERVATORY EXPLORER
+     ======================================================================== */
+
+  /**
+   * Render elevated mossy stone platforms that the explorer can stand and jump onto.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderConservatoryPlatforms(ctx) {
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+    for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
+      const plat = CONSERVATORY_PLATFORMS[i];
+      if (!plat.visibleLedge) {
+        continue;
+      }
+
+      // Soft shadow beneath floating stone ledge
+      ctx.fillStyle = 'rgba(4, 12, 8, 0.48)';
+      ctx.beginPath();
+      traceRoundedRect(ctx, plat.x + 3, plat.y + 4, plat.width, plat.height + 2, 6);
+      ctx.fill();
+
+      // Carved limestone body
+      ctx.fillStyle = pal.stoneFace;
+      ctx.strokeStyle = pal.brassSoft;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      traceRoundedRect(ctx, plat.x, plat.y, plat.width, plat.height, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Walkable mossy top cap
+      ctx.fillStyle = pal.mossMid;
+      ctx.beginPath();
+      traceRoundedRect(ctx, plat.x + 1, plat.y, plat.width - 2, 5, 3);
+      ctx.fill();
+
+      ctx.fillStyle = pal.brass;
+      ctx.beginPath();
+      ctx.arc(plat.x + 7, plat.y + plat.height * 0.62, 1.8, 0, Math.PI * 2);
+      ctx.arc(plat.x + plat.width - 7, plat.y + plat.height * 0.62, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Find the top Y of the platform directly supporting or below the explorer for shadow projection.
+   * @returns {number}
+   */
+  function getShadowGroundY() {
+    const p = gameState.player;
+    const halfW = p.width / 2;
+    let closestY = PLAYER_CONFIG.spawnY;
+
+    for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
+      const plat = CONSERVATORY_PLATFORMS[i];
+      const overlaps = p.x + halfW > plat.x && p.x - halfW < plat.x + plat.width;
+      if (overlaps && plat.y >= p.y - 2 && plat.y < closestY) {
+        closestY = plat.y;
+      }
+    }
+    return closestY;
+  }
+
+  /**
+   * Render the animated 2D botanical conservatory explorer (IDLE, WALK, JUMP states).
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderPlayer(ctx) {
+    const p = gameState.player;
+    const pal = GAME_CONFIG.palette;
+    const groundY = getShadowGroundY();
+    const heightAbove = Math.max(0, groundY - p.y);
+    const shadowScale = Math.max(0.42, 1 - heightAbove / 180);
+
+    ctx.save();
+
+    // 1. Dust puffs from jump/landing
+    for (let i = 0; i < gameState.dustPuffs.length; i += 1) {
+      const puff = gameState.dustPuffs[i];
+      ctx.globalAlpha = Math.max(0, puff.alpha);
+      ctx.fillStyle = '#a8d6b8';
+      ctx.beginPath();
+      ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 2. Ground shadow projected onto nearest platform below
+    ctx.fillStyle = 'rgba(3, 10, 6, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, groundY + 1, 15 * shadowScale, 4.5 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Procedural pose offsets per state
+    const isWalking = p.state === PLAYER_STATES.WALK;
+    const isJumping = p.state === PLAYER_STATES.JUMP;
+
+    const idleBob = p.state === PLAYER_STATES.IDLE ? Math.sin(p.animTime * 2.8) * 1.4 : 0;
+    const walkBob = isWalking ? Math.abs(Math.sin(p.walkCycle)) * 2.4 : 0;
+    const bodyTilt = isWalking
+      ? 0.08
+      : isJumping
+        ? Math.max(-0.14, Math.min(0.14, p.vy * 0.00024))
+        : 0;
+
+    const legSwing = isWalking
+      ? Math.sin(p.walkCycle) * 0.65
+      : isJumping
+        ? (p.vy < 0 ? -0.45 : 0.28)
+        : 0;
+    const armSwing = isWalking ? -Math.sin(p.walkCycle) * 0.52 : isJumping ? -0.85 : Math.sin(p.animTime * 2.2) * 0.06;
+
+    // Anchor at feet (p.x, p.y) with squash-and-stretch + facing mirror
+    ctx.translate(p.x, p.y - walkBob);
+    ctx.scale(p.facing * p.scaleX, p.scaleY);
+    ctx.rotate(bodyTilt);
+
+    // Back leg
+    ctx.save();
+    ctx.translate(-3, -15);
+    ctx.rotate(-legSwing);
+    ctx.fillStyle = '#253b2f';
+    ctx.strokeStyle = '#091710';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, -3, 0, 6, 11, 3);
+    ctx.fill();
+    ctx.stroke();
+    // Back boot
+    ctx.fillStyle = '#5c3f26';
+    ctx.beginPath();
+    traceRoundedRect(ctx, -3, 9, 9, 5, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Herbarium leather & brass satchel behind cloak
+    ctx.save();
+    ctx.translate(-8, -22 + idleBob * 0.5);
+    ctx.fillStyle = '#6c492a';
+    ctx.strokeStyle = '#19110a';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    traceRoundedRect(ctx, -5, -4, 9, 11, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = pal.brass;
+    ctx.fillRect(-2, -1, 3, 2);
+    ctx.restore();
+
+    // Front leg
+    ctx.save();
+    ctx.translate(3, -15);
+    ctx.rotate(legSwing);
+    ctx.fillStyle = '#2f4d3d';
+    ctx.strokeStyle = '#091710';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, -3, 0, 6, 11, 3);
+    ctx.fill();
+    ctx.stroke();
+    // Front boot
+    ctx.fillStyle = '#755132';
+    ctx.beginPath();
+    traceRoundedRect(ctx, -3, 9, 9, 5, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Botanical explorer cloak / tunic
+    ctx.save();
+    ctx.translate(0, idleBob * 0.6);
+    const cloakFlare = isJumping ? (p.vy < 0 ? 1.5 : 3.5) : isWalking ? 1.5 : 0;
+    ctx.fillStyle = '#256644';
+    ctx.strokeStyle = '#0b2116';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-7, -29);
+    ctx.lineTo(7, -29);
+    ctx.lineTo(10 + cloakFlare, -13);
+    ctx.quadraticCurveTo(0, -10, -10 - cloakFlare, -13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Brass belt & cream collar scarf
+    ctx.fillStyle = pal.brass;
+    ctx.fillRect(-7, -20, 14, 2.5);
+
+    ctx.fillStyle = '#e5dcc5';
+    ctx.strokeStyle = '#183526';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    traceRoundedRect(ctx, -8, -31, 16, 5, 2.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Head & expressive face
+    ctx.fillStyle = '#f2dec2';
+    ctx.strokeStyle = '#182b20';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, -37, 8.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Eyes (blinking in idle)
+    if (p.isBlinking) {
+      ctx.strokeStyle = '#1b2b22';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(1.5, -36.5);
+      ctx.lineTo(4.8, -36.5);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#1b2b22';
+      ctx.beginPath();
+      ctx.arc(3.2, -36.8, 1.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(3.6, -37.3, 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Wide-brimmed mossy explorer hat with brass band & fern sprig
+    const hatSquash = isJumping ? (p.vy < 0 ? -1.2 : 1.2) : 0;
+    ctx.save();
+    ctx.translate(0, -42 + hatSquash);
+
+    // Hat crown
+    ctx.fillStyle = '#2d754e';
+    ctx.strokeStyle = '#0c2417';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-9, 1);
+    ctx.quadraticCurveTo(-8, -10, 0, -10);
+    ctx.quadraticCurveTo(8, -10, 9, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Brass hatband
+    ctx.fillStyle = pal.brass;
+    ctx.fillRect(-8.5, -2.2, 17, 2.4);
+
+    // Hat brim
+    ctx.fillStyle = '#388a5d';
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 14.5, 3.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Swaying botanical sprout tucked in hatband
+    const sprigSway = Math.sin(p.animTime * 4 + p.walkCycle) * 0.14 - p.vx * 0.0012;
+    ctx.save();
+    ctx.translate(-3, -3);
+    ctx.rotate(sprigSway);
+    ctx.strokeStyle = pal.emerald;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-2, -6, -4, -10);
+    ctx.stroke();
+
+    ctx.fillStyle = '#82e6a9';
+    ctx.beginPath();
+    ctx.ellipse(-6, -10, 3.6, 1.8, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(-1, -11, 3.2, 1.6, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore(); // end hat
+
+    // Front arm holding a miniature glowing botanical lantern
+    ctx.save();
+    ctx.translate(4, -27);
+    ctx.rotate(armSwing);
+    ctx.fillStyle = '#317c53';
+    ctx.strokeStyle = '#0c2417';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    traceRoundedRect(ctx, -2.5, 0, 5, 11, 2.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing brass botanical lantern at hand
+    ctx.translate(1.5, 11);
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 4);
+    ctx.stroke();
+
+    const glowPulse = 0.55 + 0.2 * Math.sin(p.animTime * 4);
+    ctx.fillStyle = 'rgba(125, 228, 250, ' + (glowPulse * 0.25) + ')';
+    ctx.beginPath();
+    ctx.arc(0, 7.5, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#b4f5ff';
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    traceRoundedRect(ctx, -3, 4, 6, 7, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore(); // end cloak & torso
+    ctx.restore(); // end player
   }
 
   /* ========================================================================
@@ -1522,6 +2167,8 @@
     renderHydroVessel(ctx);
     renderCentralBoard(ctx);
     renderSpecimenPlaque(ctx);
+    renderConservatoryPlatforms(ctx);
+    renderPlayer(ctx);
     renderFooterPrompt(ctx);
     renderForegroundLayer(ctx);
 
@@ -1605,7 +2252,14 @@
         timer: formatTimer(gameState.elapsedSeconds),
         waterCount: gameState.waterCount,
         score: gameState.score,
-        totalLevels: gameState.levels.length
+        totalLevels: gameState.levels.length,
+        playerState: gameState.player.state,
+        playerPosition: {
+          x: Math.round(gameState.player.x * 100) / 100,
+          y: Math.round(gameState.player.y * 100) / 100
+        },
+        playerOnGround: gameState.player.onGround,
+        playerBounds: getPlayerBounds()
       };
     }
   });
