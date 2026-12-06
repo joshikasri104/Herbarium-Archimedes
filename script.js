@@ -133,6 +133,16 @@
     { id: 'ledge-right',     x: 1204, y: 452, width: 52,   height: 54,  solid: true, visibleLedge: true }
   ]);
 
+  /** Calibration and alignment constants for the Archimedes mechanism */
+  const MECHANISM_LIMITS = Object.freeze({
+    minAngle: -Math.PI,
+    maxAngle: Math.PI,
+    keyRotateSpeed: 1.9,
+    intakeAngle: Math.PI / 2,
+    pourAngle: -0.35,
+    alignTolerance: 0.24
+  });
+
   /** Central runtime state */
   const gameState = {
     initialized: false,
@@ -198,10 +208,14 @@
       armRadius: 128,
       armCount: 6,
       angle: 0,
-      angularVelocity: 0.42,
-      idleSpeed: 0.42,
-      activeSpeed: 0.92,
-      crankBoost: 0,
+      targetAngle: 0,
+      angularVelocity: 0,
+      selected: false,
+      isDragging: false,
+      dragLastPointerAngle: 0,
+      parcelAvailable: true,
+      intakeAligned: false,
+      pourAligned: false,
       containerFill: 0.35,
       liftedCount: 0,
       hovered: false,
@@ -265,13 +279,21 @@
       arms.push({
         index: i,
         specimen: specimens[i % specimens.length],
-        fill: i >= 2 && i <= 4 ? 0.85 : 0,
-        bucketTilt: 0,
-        scooped: false,
-        poured: false
+        fill: 0,
+        hasParcel: false,
+        bucketTilt: 0
       });
     }
     return arms;
+  }
+
+  /**
+   * Clamp a mechanism target angle within [-180 deg, +180 deg] mechanical limits.
+   * @param {number} rad
+   * @returns {number}
+   */
+  function clampMechanismAngle(rad) {
+    return Math.max(MECHANISM_LIMITS.minAngle, Math.min(MECHANISM_LIMITS.maxAngle, rad));
   }
 
   /**
@@ -280,8 +302,13 @@
   function resetMechanism() {
     const mech = gameState.mechanism;
     mech.angle = 0;
-    mech.angularVelocity = mech.idleSpeed;
-    mech.crankBoost = 0;
+    mech.targetAngle = 0;
+    mech.angularVelocity = 0;
+    mech.selected = false;
+    mech.isDragging = false;
+    mech.parcelAvailable = true;
+    mech.intakeAligned = false;
+    mech.pourAligned = false;
     mech.containerFill = 0.35;
     mech.liftedCount = 0;
     mech.arms = createMechanismArms();
@@ -289,17 +316,14 @@
   }
 
   /**
-   * Give the central rotating axle a tactile mechanical crank boost.
+   * Select or deselect the central Archimedes mechanism for keyboard rotation.
+   * @param {boolean} isSelected
    */
-  function crankMechanism() {
-    const mech = gameState.mechanism;
-    mech.crankBoost = Math.min(1.55, mech.crankBoost + 0.72);
-    gameState.ripples.push({
-      x: mech.pivotX,
-      y: mech.pivotY,
-      radius: 16,
-      alpha: 0.85
-    });
+  function selectMechanism(isSelected) {
+    gameState.mechanism.selected = Boolean(isSelected);
+    if (!gameState.mechanism.selected) {
+      gameState.mechanism.isDragging = false;
+    }
   }
 
   /**
@@ -312,9 +336,10 @@
     const mech = gameState.mechanism;
     const dx = wx - mech.pivotX;
     const dy = wy - mech.pivotY;
-    const onWheel = Math.hypot(dx, dy) <= mech.armRadius + 26;
-    const onContainer = wx >= 746 && wx <= 854 && wy >= 174 && wy <= 338;
-    return onWheel || onContainer;
+    const onWheel = Math.hypot(dx, dy) <= mech.armRadius + 28;
+    const onAngleBadge = wx >= mech.pivotX - 130 && wx <= mech.pivotX + 130 && wy >= 92 && wy <= 126;
+    const onContainer = wx >= 752 && wx <= 854 && wy >= 230 && wy <= 390;
+    return onWheel || onAngleBadge || onContainer;
   }
 
   /**
@@ -603,15 +628,15 @@
       if (key === 'ArrowUp' || key === ' ' || code === 'Space') {
         event.preventDefault();
       }
-    } else if (key === 'e' || key === 'E' || code === 'KeyE') {
-      if (isDown) {
-        crankMechanism();
+    } else if (key === 'Escape') {
+      if (isDown && gameState.mechanism.selected) {
+        selectMechanism(false);
       }
     }
   }
 
   /**
-   * Attach DOM, canvas, keyboard, and resize listeners.
+   * Attach DOM, canvas, keyboard, mouse-drag, and resize listeners.
    */
   function bindEvents() {
     window.addEventListener('resize', configureCanvasResolution);
@@ -637,16 +662,33 @@
       handleKeyInput(event, false);
     });
 
+    window.addEventListener('pointerup', function () {
+      gameState.mechanism.isDragging = false;
+    });
+
+    window.addEventListener('pointercancel', function () {
+      gameState.mechanism.isDragging = false;
+    });
+
     window.addEventListener('blur', function () {
       gameState.keys.left = false;
       gameState.keys.right = false;
       gameState.keys.jumpHeld = false;
+      gameState.mechanism.isDragging = false;
     });
 
     if (gameState.canvas) {
       gameState.canvas.addEventListener('pointermove', function (event) {
         const pt = clientToWorld(event);
-        gameState.mechanism.hovered = pt ? isPointOnMechanism(pt.x, pt.y) : false;
+        const mech = gameState.mechanism;
+        mech.hovered = pt ? isPointOnMechanism(pt.x, pt.y) : false;
+
+        if (mech.isDragging && pt) {
+          const currAngle = Math.atan2(pt.y - mech.pivotY, pt.x - mech.pivotX);
+          const delta = normalizeAngle(currAngle - mech.dragLastPointerAngle);
+          mech.dragLastPointerAngle = currAngle;
+          mech.targetAngle = clampMechanismAngle(mech.targetAngle + delta);
+        }
       });
 
       gameState.canvas.addEventListener('pointerleave', function () {
@@ -658,8 +700,14 @@
         if (!pt) {
           return;
         }
+
+        const mech = gameState.mechanism;
         if (isPointOnMechanism(pt.x, pt.y)) {
-          crankMechanism();
+          selectMechanism(true);
+          mech.isDragging = true;
+          mech.dragLastPointerAngle = Math.atan2(pt.y - mech.pivotY, pt.x - mech.pivotX);
+        } else {
+          selectMechanism(false);
         }
       });
     }
@@ -675,8 +723,10 @@
     const keys = gameState.keys;
     const halfW = p.width / 2;
 
-    // 1. Horizontal velocity with smooth acceleration & deceleration
-    const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    // 1. Horizontal velocity (routed to explorer when mechanism is not selected)
+    const moveDir = gameState.mechanism.selected
+      ? 0
+      : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     const accel = p.onGround ? PLAYER_CONFIG.groundAccel : PLAYER_CONFIG.airAccel;
     const decel = p.onGround ? PLAYER_CONFIG.groundDecel : PLAYER_CONFIG.airDecel;
 
@@ -866,94 +916,104 @@
   }
 
   /**
-   * Update the Pressed-Flora Archimedes rotating water-lifting mechanism,
-   * cam-tilted buckets, pouring water droplets, and collection container level.
+   * Update interactive Archimedes rotation controls, smooth angle easing,
+   * mechanical angle limits [-180, +180], and water parcel scoop/pour alignment.
    * @param {number} dt
    */
   function updateMechanism(dt) {
     const mech = gameState.mechanism;
-    const baseSpeed = gameState.phase === 'PLAYING' ? mech.activeSpeed : mech.idleSpeed;
+    const keys = gameState.keys;
 
-    mech.crankBoost *= Math.exp(-dt * 1.45);
-    if (mech.crankBoost < 0.01) {
-      mech.crankBoost = 0;
+    // 1. Keyboard rotation when mechanism is selected (A/Left = counter-clockwise, D/Right = clockwise)
+    if (mech.selected && !mech.isDragging) {
+      const rotDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      if (rotDir !== 0) {
+        mech.targetAngle = clampMechanismAngle(
+          mech.targetAngle + rotDir * MECHANISM_LIMITS.keyRotateSpeed * dt
+        );
+      }
     }
 
-    // Subtle hydrodynamic drag pulse as each arm dips through the lower water sump
-    const dipTorque = Math.abs(Math.sin(mech.angle * 3)) * 0.06;
-    const targetVel = baseSpeed + mech.crankBoost - dipTorque;
-    mech.angularVelocity += (targetVel - mech.angularVelocity) * Math.min(1, dt * 6);
-    mech.angle = (mech.angle + mech.angularVelocity * dt) % (Math.PI * 2);
+    // 2. Smooth damped rotation animation toward targetAngle
+    const prevAngle = mech.angle;
+    const angleDiff = mech.targetAngle - mech.angle;
+    if (Math.abs(angleDiff) < 0.0005) {
+      mech.angle = mech.targetAngle;
+    } else {
+      mech.angle += angleDiff * Math.min(1, dt * 14);
+    }
+    mech.angularVelocity = dt > 0 ? (mech.angle - prevAngle) / dt : 0;
 
+    // 3. Evaluate arm alignments for picking up and pouring Water Parcels
     const step = (Math.PI * 2) / mech.armCount;
+    mech.intakeAligned = false;
+    mech.pourAligned = false;
+
     for (let i = 0; i < mech.arms.length; i += 1) {
       const arm = mech.arms[i];
       const armAngle = normalizeAngle(mech.angle + i * step);
       const tipX = mech.pivotX + Math.cos(armAngle) * mech.armRadius;
       const tipY = mech.pivotY + Math.sin(armAngle) * mech.armRadius;
 
-      // Bottom water sump scoop zone (around +PI/2 = +1.571 rad)
-      if (armAngle >= 1.18 && armAngle <= 1.96) {
-        arm.fill = Math.min(1, arm.fill + dt * 3.4);
-        arm.poured = false;
-        if (!arm.scooped) {
-          arm.scooped = true;
+      const intakeDelta = Math.abs(normalizeAngle(armAngle - MECHANISM_LIMITS.intakeAngle));
+      const pourDelta = Math.abs(normalizeAngle(armAngle - MECHANISM_LIMITS.pourAngle));
+
+      // Align empty arm at bottom intake gate (+90 deg) to lift a Water Parcel
+      if (intakeDelta <= MECHANISM_LIMITS.alignTolerance && !arm.hasParcel && mech.parcelAvailable) {
+        mech.intakeAligned = true;
+        arm.hasParcel = true;
+        arm.fill = 1;
+        mech.parcelAvailable = false;
+
+        gameState.ripples.push({ x: tipX, y: tipY + 12, radius: 8, alpha: 0.9 });
+        for (let d = -1; d <= 1; d += 2) {
           mech.waterDrops.push({
-            x: tipX - 6,
-            y: 416,
-            vx: -28,
+            x: tipX + d * 6,
+            y: 414,
+            vx: d * 28,
             vy: -55,
             radius: 2.4,
-            alpha: 0.75
-          });
-          mech.waterDrops.push({
-            x: tipX + 6,
-            y: 416,
-            vx: 26,
-            vy: -50,
-            radius: 2.2,
-            alpha: 0.75
+            alpha: 0.85
           });
         }
       }
 
-      // Upper-right discharge zone into Water Collection Container (-0.98 to -0.34 rad)
-      const inPourZone = armAngle >= -0.98 && armAngle <= -0.34;
-      const targetTilt = inPourZone && arm.fill > 0.05 ? 1.12 : Math.sin(mech.angle * 2 + i) * 0.05;
-      arm.bucketTilt += (targetTilt - arm.bucketTilt) * Math.min(1, dt * 10);
+      // Align parcel-bearing arm with upper-right Water Collection Container (-20 deg)
+      const isPouring = pourDelta <= MECHANISM_LIMITS.alignTolerance && arm.hasParcel;
+      const targetTilt = isPouring ? 1.12 : Math.sin(mech.angle * 2 + i) * 0.04;
+      arm.bucketTilt += (targetTilt - arm.bucketTilt) * Math.min(1, dt * 12);
 
-      if (inPourZone && arm.fill > 0.05) {
-        arm.fill = Math.max(0, arm.fill - dt * 2.2);
+      if (isPouring) {
+        mech.pourAligned = true;
+        arm.hasParcel = false;
+        arm.fill = 0;
+        mech.parcelAvailable = true;
+        mech.containerFill = Math.min(0.95, mech.containerFill + 0.14);
+        mech.liftedCount += 1;
 
-        // Emit water stream droplets curving into the collection funnel
-        if (mech.waterDrops.length < 48) {
+        // Pouring water stream droplets into collection funnel
+        for (let k = 0; k < 7; k += 1) {
           mech.waterDrops.push({
-            x: tipX + 10,
-            y: tipY + 6,
-            vx: 62 + (i % 3) * 12,
-            vy: 20,
-            radius: 2.6,
-            alpha: 0.92
+            x: tipX + 8 + k * 2,
+            y: tipY + 4 + k,
+            vx: 58 + k * 6,
+            vy: 15 + k * 8,
+            radius: 2.7,
+            alpha: 0.95
           });
         }
+        gameState.ripples.push({ x: 788, y: 248, radius: 10, alpha: 0.85 });
 
-        if (!arm.poured) {
-          arm.poured = true;
-          arm.scooped = false;
-          mech.containerFill = Math.min(0.94, mech.containerFill + 0.14);
-
-          if (gameState.phase === 'PLAYING') {
-            mech.liftedCount += 1;
-            gameState.waterCount = Math.min(gameState.maxWater, gameState.waterCount + 1);
-            gameState.score += GAME_CONFIG.pointsPerBloom;
-            syncHud();
-          }
+        if (gameState.phase === 'PLAYING') {
+          gameState.waterCount = Math.min(gameState.maxWater, gameState.waterCount + 1);
+          gameState.score += GAME_CONFIG.pointsPerBloom;
+          syncHud();
         }
       }
     }
 
     // Gentle outflow from the collection container into the conservatory aqueduct
-    mech.containerFill = Math.max(0.28, mech.containerFill - dt * 0.032);
+    mech.containerFill = Math.max(0.28, mech.containerFill - dt * 0.025);
 
     // Update falling water droplets
     for (let i = mech.waterDrops.length - 1; i >= 0; i -= 1) {
@@ -963,8 +1023,7 @@
       drop.y += drop.vy * dt;
       drop.alpha -= dt * 1.35;
 
-      // Splash absorption inside collection funnel or lower sump
-      const hitFunnel = drop.x >= 756 && drop.x <= 838 && drop.y >= 208 && drop.vy > 0;
+      const hitFunnel = drop.x >= 764 && drop.x <= 838 && drop.y >= 260 && drop.vy > 0;
       const hitSump = drop.y >= 426 && drop.vy > 0;
       if (hitFunnel || hitSump || drop.alpha <= 0) {
         mech.waterDrops.splice(i, 1);
@@ -1773,13 +1832,15 @@
 
   /**
    * Draw an articulated copper-and-brass water-lifting bucket hanging from an arm tip.
+   * Shows lifted aqua water and glowing Water Parcel orb when carrying one.
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} x
    * @param {number} y
    * @param {number} tilt
    * @param {number} fill
+   * @param {boolean} hasParcel
    */
-  function drawMechanismBucket(ctx, x, y, tilt, fill) {
+  function drawMechanismBucket(ctx, x, y, tilt, fill, hasParcel) {
     const pal = GAME_CONFIG.palette;
 
     ctx.save();
@@ -1792,6 +1853,22 @@
     ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
     ctx.fill();
 
+    // Glowing Water Parcel orb nestled in the bucket when carrying a parcel
+    if (hasParcel) {
+      ctx.fillStyle = 'rgba(125, 228, 250, 0.3)';
+      ctx.beginPath();
+      ctx.arc(0, 6, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = pal.aqua;
+      ctx.strokeStyle = pal.brassBright;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.arc(0, 6, 5.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
     // Bucket body hanging below wrist pin
     ctx.beginPath();
     ctx.moveTo(-11, 4);
@@ -1801,7 +1878,7 @@
     ctx.closePath();
 
     ctx.fillStyle = '#5a3d24';
-    ctx.strokeStyle = pal.brass;
+    ctx.strokeStyle = hasParcel ? pal.aqua : pal.brass;
     ctx.lineWidth = 1.6;
     ctx.fill();
     ctx.stroke();
@@ -1837,16 +1914,16 @@
   }
 
   /**
-   * Render the elevated glass-and-brass Water Collection Container fed by the wheel.
+   * Render the elevated glass-and-brass Water Collection Container aligned at -20 deg.
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderWaterCollectionContainer(ctx) {
     const mech = gameState.mechanism;
     const pal = GAME_CONFIG.palette;
-    const tankX = 770;
-    const tankY = 214;
-    const tankW = 66;
-    const tankH = 118;
+    const tankX = 774;
+    const tankY = 266;
+    const tankW = 64;
+    const tankH = 110;
 
     ctx.save();
 
@@ -1857,7 +1934,7 @@
     ctx.moveTo(tankX + tankW / 2, tankY + tankH);
     ctx.lineTo(tankX + tankW / 2, 468);
     ctx.moveTo(tankX + 8, tankY + tankH - 6);
-    ctx.lineTo(tankX - 24, 468);
+    ctx.lineTo(tankX - 28, 468);
     ctx.stroke();
 
     // Copper siphon outflow pipe curving from tank base into lower sump
@@ -1865,23 +1942,23 @@
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.moveTo(tankX + 10, tankY + tankH - 18);
-    ctx.quadraticCurveTo(tankX - 22, tankY + tankH - 12, tankX - 38, 422);
+    ctx.quadraticCurveTo(tankX - 22, tankY + tankH - 12, tankX - 42, 424);
     ctx.stroke();
 
     ctx.strokeStyle = pal.brass;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(tankX + 10, tankY + tankH - 19);
-    ctx.quadraticCurveTo(tankX - 22, tankY + tankH - 13, tankX - 38, 422);
+    ctx.quadraticCurveTo(tankX - 22, tankY + tankH - 13, tankX - 42, 424);
     ctx.stroke();
 
     // Flared brass catch-funnel at top of collection container
     ctx.fillStyle = '#5f471e';
-    ctx.strokeStyle = pal.brassBright;
+    ctx.strokeStyle = mech.pourAligned ? pal.emerald : pal.brassBright;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(744, 184);
-    ctx.lineTo(816, 184);
+    ctx.moveTo(752, 236);
+    ctx.lineTo(824, 236);
     ctx.lineTo(tankX + tankW - 10, tankY);
     ctx.lineTo(tankX + 10, tankY);
     ctx.closePath();
@@ -1958,8 +2035,8 @@
 
   /**
    * Render the central Pressed-Flora Archimedes Water-Lifting Mechanism:
-   * stone sump basin, A-frame supports, rotating axle, 6 botanical arms,
-   * cam-tilted buckets, and elevated water collection container.
+   * stone sump basin, selection/limit protractor, rotation angle readout,
+   * rotating axle, 6 botanical arms, water parcels, and collection container.
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderArchimedesMechanism(ctx) {
@@ -1968,28 +2045,51 @@
     const pal = GAME_CONFIG.palette;
     const cx = mech.pivotX;
     const cy = mech.pivotY;
+    const angleDeg = Math.round((mech.angle * 180) / Math.PI);
+    const atLimit =
+      Math.abs(mech.targetAngle - MECHANISM_LIMITS.minAngle) < 0.02 ||
+      Math.abs(mech.targetAngle - MECHANISM_LIMITS.maxAngle) < 0.02;
 
     ctx.save();
 
     // 1. Title banner above the central mechanism
     ctx.fillStyle = 'rgba(8, 22, 16, 0.88)';
-    ctx.strokeStyle = mech.hovered ? pal.brassBright : pal.brassSoft;
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = mech.selected ? pal.emerald : mech.hovered ? pal.brassBright : pal.brassSoft;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    traceRoundedRect(ctx, cx - 168, 56, 336, 32, 16);
+    traceRoundedRect(ctx, cx - 168, 52, 336, 30, 15);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = pal.parchment;
-    ctx.font = 'bold 15px Georgia, serif';
+    ctx.font = 'bold 14.5px Georgia, serif';
     ctx.fillText(
       'Level ' + (level ? level.id : 1) + ': Archimedes Pressed-Flora Lifter',
       cx,
-      77
+      72
     );
 
-    // 2. Central limestone dais & lower water sump basin
+    // 2. Rotation angle & selection readout badge directly below title
+    ctx.fillStyle = mech.selected ? 'rgba(14, 42, 30, 0.94)' : 'rgba(8, 22, 16, 0.9)';
+    ctx.strokeStyle = mech.selected ? pal.emerald : pal.brassSoft;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, cx - 122, 90, 244, 28, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    const angleLabel = (angleDeg > 0 ? '+' : '') + String(angleDeg) + '°';
+    const modeLabel = mech.selected
+      ? atLimit
+        ? 'LIMIT'
+        : 'SELECTED'
+      : 'CLICK TO SELECT';
+    ctx.fillStyle = atLimit ? pal.blossomGold : pal.aqua;
+    ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+    ctx.fillText('ANGLE: ' + angleLabel + '  •  ' + modeLabel, cx, 108);
+
+    // 3. Central limestone dais & lower water sump basin
     ctx.fillStyle = pal.stoneFace;
     ctx.strokeStyle = pal.brassSoft;
     ctx.lineWidth = 1.5;
@@ -2032,7 +2132,7 @@
     ctx.stroke();
     ctx.restore();
 
-    // 3. A-frame cast-iron & brass stanchions supporting the central pivot
+    // 4. A-frame cast-iron & brass stanchions supporting the central pivot
     ctx.strokeStyle = pal.ironHighlight;
     ctx.lineWidth = 8;
     ctx.lineCap = 'round';
@@ -2050,6 +2150,22 @@
     ctx.lineTo(732, 466);
     ctx.stroke();
 
+    // Selection glow ring & calibrated angle arc around the mechanism
+    if (mech.selected || mech.hovered) {
+      ctx.strokeStyle = mech.selected ? 'rgba(111, 211, 152, 0.45)' : 'rgba(242, 207, 131, 0.35)';
+      ctx.lineWidth = mech.selected ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, mech.armRadius + 22, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Calibrated protractor tick arc (-180 to +180)
+    ctx.strokeStyle = 'rgba(216, 173, 94, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, mech.armRadius + 14, -Math.PI, Math.PI);
+    ctx.stroke();
+
     // Secondary meshed counter-gear below-left of central axle
     drawBrassGear(ctx, {
       x: cx - 56,
@@ -2060,15 +2176,48 @@
       brass: true
     });
 
-    // 4. Water Collection Container on the upper-right discharge side
+    // 5. Water Collection Container on the upper-right discharge side
     renderWaterCollectionContainer(ctx);
 
-    // 5. Rotating outer structural brass wheel ring
+    // 6. Intake & Pour Alignment Reticles + Waiting Water Parcel
+    const intakeX = cx + Math.cos(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
+    const intakeY = cy + Math.sin(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
+    ctx.strokeStyle = mech.parcelAvailable ? pal.aqua : 'rgba(125, 228, 250, 0.25)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(intakeX, intakeY + 8, 16, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (mech.parcelAvailable) {
+      const bob = Math.sin(gameState.animationTime * 3.2) * 2.5;
+      ctx.fillStyle = 'rgba(125, 228, 250, 0.26)';
+      ctx.beginPath();
+      ctx.arc(intakeX, intakeY + 12 + bob, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = pal.aqua;
+      ctx.strokeStyle = pal.brassBright;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(intakeX, intakeY + 12 + bob, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    const pourX = cx + Math.cos(MECHANISM_LIMITS.pourAngle) * mech.armRadius;
+    const pourY = cy + Math.sin(MECHANISM_LIMITS.pourAngle) * mech.armRadius;
+    ctx.strokeStyle = mech.pourAligned ? pal.emerald : 'rgba(216, 173, 94, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(pourX, pourY, 15, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 7. Rotating outer structural brass wheel ring
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(mech.angle);
 
-    ctx.strokeStyle = mech.hovered ? pal.brassBright : pal.brass;
+    ctx.strokeStyle = mech.selected ? pal.emerald : mech.hovered ? pal.brassBright : pal.brass;
     ctx.lineWidth = 4.5;
     ctx.beginPath();
     ctx.arc(0, 0, 96, 0, Math.PI * 2);
@@ -2081,7 +2230,7 @@
     ctx.stroke();
     ctx.restore();
 
-    // 6. Connected Botanical Mechanical Arms (6 radial arms)
+    // 8. Connected Botanical Mechanical Arms (6 radial arms)
     const armStep = (Math.PI * 2) / mech.armCount;
     for (let i = 0; i < mech.arms.length; i += 1) {
       const arm = mech.arms[i];
@@ -2089,7 +2238,6 @@
       const tipX = cx + Math.cos(armAngle) * mech.armRadius;
       const tipY = cy + Math.sin(armAngle) * mech.armRadius;
 
-      // Dual brass linkage struts from axle to bucket tip
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(armAngle);
@@ -2103,7 +2251,7 @@
       ctx.lineTo(mech.armRadius - 4, 2.5);
       ctx.stroke();
 
-      ctx.strokeStyle = pal.brassBright;
+      ctx.strokeStyle = arm.hasParcel ? pal.aqua : pal.brassBright;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(16, -4.5);
@@ -2126,7 +2274,6 @@
       drawPressedSpecimen(ctx, arm.specimen);
       ctx.restore();
 
-      // Brass rim rivet at outer wheel intersection
       ctx.fillStyle = pal.brassBright;
       ctx.beginPath();
       ctx.arc(96, 0, 3.6, 0, Math.PI * 2);
@@ -2134,21 +2281,19 @@
 
       ctx.restore();
 
-      // Articulated water-lifting bucket hanging from arm tip
-      drawMechanismBucket(ctx, tipX, tipY, arm.bucketTilt, arm.fill);
+      drawMechanismBucket(ctx, tipX, tipY, arm.bucketTilt, arm.fill, arm.hasParcel);
     }
 
-    // 7. Central Rotating Axle (geared hub, bearing collar, and spinning Archimedes spiral)
+    // 9. Central Rotating Axle (geared hub, bearing collar, and spinning Archimedes spiral)
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(mech.angle);
 
-    // Inner toothed brass hub gear
     const teeth = 14;
     const innerR = 29;
     const outerR = 35;
     ctx.fillStyle = '#4e3a18';
-    ctx.strokeStyle = pal.brassBright;
+    ctx.strokeStyle = mech.selected ? pal.emerald : pal.brassBright;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     for (let t = 0; t < teeth * 2; t += 1) {
@@ -2166,7 +2311,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Bearing housing & spinning spiral crest
     ctx.fillStyle = '#14261e';
     ctx.strokeStyle = pal.brass;
     ctx.lineWidth = 2;
@@ -2175,7 +2319,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Rotating Archimedes spiral to make axle rotation unmistakable
     ctx.strokeStyle = pal.aqua;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -2192,14 +2335,13 @@
     }
     ctx.stroke();
 
-    // Center brass axle pin
     ctx.fillStyle = pal.brassBright;
     ctx.beginPath();
     ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // 8. Pouring water droplets & crank feedback ripples
+    // 10. Pouring water droplets & alignment ripples
     for (let i = 0; i < mech.waterDrops.length; i += 1) {
       const drop = mech.waterDrops[i];
       ctx.globalAlpha = Math.max(0, drop.alpha);
@@ -2296,9 +2438,11 @@
     ctx.fillStyle = pal.parchment;
     ctx.font = '12px Georgia, serif';
     const statusNote =
-      gameState.phase === 'PLAYING'
-        ? 'Click mechanism or press E to crank'
-        : 'Press Start Game to begin';
+      gameState.mechanism.selected
+        ? 'A/D or Drag to rotate • Esc/Click out'
+        : gameState.phase === 'PLAYING'
+          ? 'Click wheel to align water parcels'
+          : 'Press Start Game to begin';
     ctx.fillText(statusNote, x + w / 2, y + 370);
 
     ctx.restore();
@@ -2314,13 +2458,16 @@
 
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = gameState.phase === 'IDLE' ? pal.brassBright : pal.parchment;
+    ctx.fillStyle = gameState.mechanism.selected
+      ? pal.emerald
+      : gameState.phase === 'IDLE'
+        ? pal.brassBright
+        : pal.parchment;
     ctx.font = '12px "Trebuchet MS", sans-serif';
 
-    const message =
-      gameState.phase === 'IDLE'
-        ? 'Move: A/D or Left/Right • Jump: Space • Crank Wheel: E or Click'
-        : 'Move: A/D or Left/Right • Jump: Space • Crank Archimedes Wheel (E/Click)';
+    const message = gameState.mechanism.selected
+      ? 'Wheel Selected: A/D or Drag to lift Water Parcels • Space: Jump • Esc/Click outside: Move'
+      : 'Move: A/D or Arrows • Jump: Space • Click or Drag Wheel to Rotate & Lift Parcels';
 
     ctx.fillText(message, w / 2, 567);
     ctx.restore();
@@ -2803,7 +2950,7 @@
     initGame: initGame,
     startGame: startGame,
     restartGame: restartGame,
-    crankMechanism: crankMechanism,
+    selectMechanism: selectMechanism,
     getStateSnapshot: function () {
       const level = gameState.levels[gameState.activeLevelIndex];
       return {
@@ -2825,7 +2972,13 @@
           pivotX: gameState.mechanism.pivotX,
           pivotY: gameState.mechanism.pivotY,
           angle: Math.round(gameState.mechanism.angle * 1000) / 1000,
-          angularVelocity: Math.round(gameState.mechanism.angularVelocity * 1000) / 1000,
+          targetAngle: Math.round(gameState.mechanism.targetAngle * 1000) / 1000,
+          angleDegrees: Math.round((gameState.mechanism.angle * 180) / Math.PI),
+          selected: gameState.mechanism.selected,
+          isDragging: gameState.mechanism.isDragging,
+          parcelAvailable: gameState.mechanism.parcelAvailable,
+          intakeAligned: gameState.mechanism.intakeAligned,
+          pourAligned: gameState.mechanism.pourAligned,
           armCount: gameState.mechanism.armCount,
           liftedCount: gameState.mechanism.liftedCount,
           containerFill: Math.round(gameState.mechanism.containerFill * 1000) / 1000
