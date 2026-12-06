@@ -192,6 +192,22 @@
       coyoteTimer: 0,
       jumpBufferTimer: 0
     },
+    mechanism: {
+      pivotX: 640,
+      pivotY: 274,
+      armRadius: 128,
+      armCount: 6,
+      angle: 0,
+      angularVelocity: 0.42,
+      idleSpeed: 0.42,
+      activeSpeed: 0.92,
+      crankBoost: 0,
+      containerFill: 0.35,
+      liftedCount: 0,
+      hovered: false,
+      arms: [],
+      waterDrops: []
+    },
     lastTimestamp: 0,
     animationFrameId: null
   };
@@ -239,63 +255,66 @@
   }
 
   /**
-   * Build the puzzle tile grid for the active level.
-   * @param {Object} level
+   * Build the 6 connected botanical mechanical arms around the central rotating axle.
    * @returns {Array<Object>}
    */
-  function createGridTiles(level) {
-    const tiles = [];
-    const cols = level.grid.cols;
-    const rows = level.grid.rows;
-    const centerCol = Math.floor(cols / 2);
-    const centerRow = Math.floor(rows / 2);
-
-    for (let r = 0; r < rows; r += 1) {
-      for (let c = 0; c < cols; c += 1) {
-        const isSeedCore = c === centerCol && r === centerRow;
-        tiles.push({
-          col: c,
-          row: r,
-          isSeedCore: isSeedCore,
-          bloomed: isSeedCore,
-          bloomProgress: isSeedCore ? 1 : 0
-        });
-      }
+  function createMechanismArms() {
+    const specimens = ['ginkgo', 'fern', 'lotus'];
+    const arms = [];
+    for (let i = 0; i < gameState.mechanism.armCount; i += 1) {
+      arms.push({
+        index: i,
+        specimen: specimens[i % specimens.length],
+        fill: i >= 2 && i <= 4 ? 0.85 : 0,
+        bucketTilt: 0,
+        scooped: false,
+        poured: false
+      });
     }
-    return tiles;
+    return arms;
   }
 
   /**
-   * Compute the pixel rectangle for the central puzzle grid in logical world coordinates.
-   * Positioned cleanly on the central conservatory dais without overlapping channels.
-   * @param {Object} level
-   * @returns {{x: number, y: number, tileSize: number, gap: number, cols: number, rows: number, width: number, height: number}}
+   * Reset the central Pressed-Flora Archimedes water-lifting mechanism.
    */
-  function getGridLayout(level) {
-    const cols = level.grid.cols;
-    const rows = level.grid.rows;
-    const gap = 9;
-    const maxBoardW = 410;
-    const maxBoardH = 385;
-    const tileSize = Math.floor(
-      Math.min(
-        (maxBoardW - gap * (cols - 1)) / cols,
-        (maxBoardH - gap * (rows - 1)) / rows
-      )
-    );
-    const width = cols * tileSize + (cols - 1) * gap;
-    const height = rows * tileSize + (rows - 1) * gap;
+  function resetMechanism() {
+    const mech = gameState.mechanism;
+    mech.angle = 0;
+    mech.angularVelocity = mech.idleSpeed;
+    mech.crankBoost = 0;
+    mech.containerFill = 0.35;
+    mech.liftedCount = 0;
+    mech.arms = createMechanismArms();
+    mech.waterDrops = [];
+  }
 
-    return {
-      x: (GAME_CONFIG.worldWidth - width) / 2,
-      y: 108 + (376 - height) / 2,
-      tileSize: tileSize,
-      gap: gap,
-      cols: cols,
-      rows: rows,
-      width: width,
-      height: height
-    };
+  /**
+   * Give the central rotating axle a tactile mechanical crank boost.
+   */
+  function crankMechanism() {
+    const mech = gameState.mechanism;
+    mech.crankBoost = Math.min(1.55, mech.crankBoost + 0.72);
+    gameState.ripples.push({
+      x: mech.pivotX,
+      y: mech.pivotY,
+      radius: 16,
+      alpha: 0.85
+    });
+  }
+
+  /**
+   * Check whether a logical world point lies on the central Archimedes mechanism.
+   * @param {number} wx
+   * @param {number} wy
+   * @returns {boolean}
+   */
+  function isPointOnMechanism(wx, wy) {
+    const mech = gameState.mechanism;
+    const dx = wx - mech.pivotX;
+    const dy = wy - mech.pivotY;
+    const onWheel = Math.hypot(dx, dy) <= mech.armRadius + 26;
+    const onContainer = wx >= 746 && wx <= 854 && wy >= 174 && wy <= 338;
+    return onWheel || onContainer;
   }
 
   /**
@@ -406,12 +425,13 @@
     gameState.phase = 'IDLE';
     gameState.elapsedSeconds = 0;
     gameState.waterCount = level ? level.water : GAME_CONFIG.initialWater;
-    gameState.maxWater = gameState.waterCount;
+    gameState.maxWater = 24;
     gameState.score = 0;
-    gameState.tiles = level ? createGridTiles(level) : [];
+    gameState.tiles = [];
     gameState.ripples = [];
     gameState.hoveredTile = null;
     resetPlayer();
+    resetMechanism();
     syncHud();
   }
 
@@ -583,6 +603,10 @@
       if (key === 'ArrowUp' || key === ' ' || code === 'Space') {
         event.preventDefault();
       }
+    } else if (key === 'e' || key === 'E' || code === 'KeyE') {
+      if (isDown) {
+        crankMechanism();
+      }
     }
   }
 
@@ -622,11 +646,11 @@
     if (gameState.canvas) {
       gameState.canvas.addEventListener('pointermove', function (event) {
         const pt = clientToWorld(event);
-        gameState.hoveredTile = pt ? findTileAt(pt.x, pt.y) : null;
+        gameState.mechanism.hovered = pt ? isPointOnMechanism(pt.x, pt.y) : false;
       });
 
       gameState.canvas.addEventListener('pointerleave', function () {
-        gameState.hoveredTile = null;
+        gameState.mechanism.hovered = false;
       });
 
       gameState.canvas.addEventListener('pointerdown', function (event) {
@@ -634,8 +658,9 @@
         if (!pt) {
           return;
         }
-        const tile = findTileAt(pt.x, pt.y);
-        activateTile(tile);
+        if (isPointOnMechanism(pt.x, pt.y)) {
+          crankMechanism();
+        }
       });
     }
   }
@@ -828,7 +853,127 @@
   }
 
   /**
-   * Update timer, particle drift, explorer physics, tile blooms, and water ripples.
+   * Normalize an angle in radians into [-PI, PI].
+   * @param {number} rad
+   * @returns {number}
+   */
+  function normalizeAngle(rad) {
+    let a = (rad + Math.PI) % (Math.PI * 2);
+    if (a < 0) {
+      a += Math.PI * 2;
+    }
+    return a - Math.PI;
+  }
+
+  /**
+   * Update the Pressed-Flora Archimedes rotating water-lifting mechanism,
+   * cam-tilted buckets, pouring water droplets, and collection container level.
+   * @param {number} dt
+   */
+  function updateMechanism(dt) {
+    const mech = gameState.mechanism;
+    const baseSpeed = gameState.phase === 'PLAYING' ? mech.activeSpeed : mech.idleSpeed;
+
+    mech.crankBoost *= Math.exp(-dt * 1.45);
+    if (mech.crankBoost < 0.01) {
+      mech.crankBoost = 0;
+    }
+
+    // Subtle hydrodynamic drag pulse as each arm dips through the lower water sump
+    const dipTorque = Math.abs(Math.sin(mech.angle * 3)) * 0.06;
+    const targetVel = baseSpeed + mech.crankBoost - dipTorque;
+    mech.angularVelocity += (targetVel - mech.angularVelocity) * Math.min(1, dt * 6);
+    mech.angle = (mech.angle + mech.angularVelocity * dt) % (Math.PI * 2);
+
+    const step = (Math.PI * 2) / mech.armCount;
+    for (let i = 0; i < mech.arms.length; i += 1) {
+      const arm = mech.arms[i];
+      const armAngle = normalizeAngle(mech.angle + i * step);
+      const tipX = mech.pivotX + Math.cos(armAngle) * mech.armRadius;
+      const tipY = mech.pivotY + Math.sin(armAngle) * mech.armRadius;
+
+      // Bottom water sump scoop zone (around +PI/2 = +1.571 rad)
+      if (armAngle >= 1.18 && armAngle <= 1.96) {
+        arm.fill = Math.min(1, arm.fill + dt * 3.4);
+        arm.poured = false;
+        if (!arm.scooped) {
+          arm.scooped = true;
+          mech.waterDrops.push({
+            x: tipX - 6,
+            y: 416,
+            vx: -28,
+            vy: -55,
+            radius: 2.4,
+            alpha: 0.75
+          });
+          mech.waterDrops.push({
+            x: tipX + 6,
+            y: 416,
+            vx: 26,
+            vy: -50,
+            radius: 2.2,
+            alpha: 0.75
+          });
+        }
+      }
+
+      // Upper-right discharge zone into Water Collection Container (-0.98 to -0.34 rad)
+      const inPourZone = armAngle >= -0.98 && armAngle <= -0.34;
+      const targetTilt = inPourZone && arm.fill > 0.05 ? 1.12 : Math.sin(mech.angle * 2 + i) * 0.05;
+      arm.bucketTilt += (targetTilt - arm.bucketTilt) * Math.min(1, dt * 10);
+
+      if (inPourZone && arm.fill > 0.05) {
+        arm.fill = Math.max(0, arm.fill - dt * 2.2);
+
+        // Emit water stream droplets curving into the collection funnel
+        if (mech.waterDrops.length < 48) {
+          mech.waterDrops.push({
+            x: tipX + 10,
+            y: tipY + 6,
+            vx: 62 + (i % 3) * 12,
+            vy: 20,
+            radius: 2.6,
+            alpha: 0.92
+          });
+        }
+
+        if (!arm.poured) {
+          arm.poured = true;
+          arm.scooped = false;
+          mech.containerFill = Math.min(0.94, mech.containerFill + 0.14);
+
+          if (gameState.phase === 'PLAYING') {
+            mech.liftedCount += 1;
+            gameState.waterCount = Math.min(gameState.maxWater, gameState.waterCount + 1);
+            gameState.score += GAME_CONFIG.pointsPerBloom;
+            syncHud();
+          }
+        }
+      }
+    }
+
+    // Gentle outflow from the collection container into the conservatory aqueduct
+    mech.containerFill = Math.max(0.28, mech.containerFill - dt * 0.032);
+
+    // Update falling water droplets
+    for (let i = mech.waterDrops.length - 1; i >= 0; i -= 1) {
+      const drop = mech.waterDrops[i];
+      drop.vy += 420 * dt;
+      drop.x += drop.vx * dt;
+      drop.y += drop.vy * dt;
+      drop.alpha -= dt * 1.35;
+
+      // Splash absorption inside collection funnel or lower sump
+      const hitFunnel = drop.x >= 756 && drop.x <= 838 && drop.y >= 208 && drop.vy > 0;
+      const hitSump = drop.y >= 426 && drop.vy > 0;
+      if (hitFunnel || hitSump || drop.alpha <= 0) {
+        mech.waterDrops.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Update timer, particle drift, explorer physics, mechanism rotation, and ripples.
    * @param {number} dt
    */
   function update(dt) {
@@ -843,19 +988,13 @@
     }
 
     updatePlayer(dt);
+    updateMechanism(dt);
 
     for (let i = 0; i < gameState.spores.length; i += 1) {
       const sp = gameState.spores[i];
       sp.y -= sp.speedY * dt;
       if (sp.y < -12) {
         sp.y = GAME_CONFIG.worldHeight + 12;
-      }
-    }
-
-    for (let i = 0; i < gameState.tiles.length; i += 1) {
-      const tile = gameState.tiles[i];
-      if (tile.bloomed && tile.bloomProgress < 1) {
-        tile.bloomProgress = Math.min(1, tile.bloomProgress + dt * 3.5);
       }
     }
 
@@ -1581,122 +1720,499 @@
   }
 
   /**
-   * Render the central 2D puzzle board for Level 1.
+   * Draw a pressed botanical specimen inside a rotating glass-and-brass arm cassette.
    * @param {CanvasRenderingContext2D} ctx
+   * @param {string} type - 'ginkgo' | 'fern' | 'lotus'
    */
-  function renderCentralBoard(ctx) {
-    const level = gameState.levels[gameState.activeLevelIndex];
-    if (!level) {
-      return;
+  function drawPressedSpecimen(ctx, type) {
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+    if (type === 'ginkgo') {
+      // Pressed fan-shaped Ginkgo leaf
+      ctx.fillStyle = 'rgba(216, 173, 94, 0.55)';
+      ctx.strokeStyle = pal.brassBright;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(6, -8);
+      ctx.quadraticCurveTo(12, -2, 8, 0);
+      ctx.quadraticCurveTo(12, 2, 6, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'fern') {
+      // Pressed delicate fern pinnae
+      ctx.strokeStyle = pal.emerald;
+      ctx.fillStyle = 'rgba(111, 211, 152, 0.48)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-11, 0);
+      ctx.lineTo(11, 0);
+      ctx.stroke();
+      for (let k = -6; k <= 6; k += 4) {
+        ctx.beginPath();
+        ctx.ellipse(k, -3, 2, 4, -0.35, 0, Math.PI * 2);
+        ctx.ellipse(k, 3, 2, 4, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Pressed conservatory lotus blossom
+      ctx.fillStyle = 'rgba(228, 137, 123, 0.52)';
+      ctx.strokeStyle = '#f3b4a9';
+      ctx.lineWidth = 1.1;
+      for (let p = -1; p <= 1; p += 1) {
+        ctx.beginPath();
+        ctx.ellipse(p * 3, p * 2.5, 8, 3.2, p * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draw an articulated copper-and-brass water-lifting bucket hanging from an arm tip.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x
+   * @param {number} y
+   * @param {number} tilt
+   * @param {number} fill
+   */
+  function drawMechanismBucket(ctx, x, y, tilt, fill) {
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+
+    // Pivot pin
+    ctx.fillStyle = pal.brassBright;
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bucket body hanging below wrist pin
+    ctx.beginPath();
+    ctx.moveTo(-11, 4);
+    ctx.lineTo(11, 4);
+    ctx.lineTo(8, 22);
+    ctx.lineTo(-8, 22);
+    ctx.closePath();
+
+    ctx.fillStyle = '#5a3d24';
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 1.6;
+    ctx.fill();
+    ctx.stroke();
+
+    // Visible lifted aqua water inside the bucket
+    if (fill > 0.04) {
+      const topY = 21 - fill * 14;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-9.5, 5);
+      ctx.lineTo(9.5, 5);
+      ctx.lineTo(7, 21);
+      ctx.lineTo(-7, 21);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.fillStyle = pal.aqua;
+      ctx.fillRect(-10, topY, 20, 22 - topY);
+      ctx.fillStyle = '#c8f8ff';
+      ctx.fillRect(-10, topY, 20, 2);
+      ctx.restore();
     }
 
+    // Brass bucket rim
+    ctx.strokeStyle = pal.brassBright;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-12, 4);
+    ctx.lineTo(12, 4);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /**
+   * Render the elevated glass-and-brass Water Collection Container fed by the wheel.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderWaterCollectionContainer(ctx) {
+    const mech = gameState.mechanism;
     const pal = GAME_CONFIG.palette;
-    const layout = getGridLayout(level);
-    const framePad = 22;
+    const tankX = 770;
+    const tankY = 214;
+    const tankW = 66;
+    const tankH = 118;
 
     ctx.save();
 
-    // Board title banner perched cleanly above the stone pedestal
-    ctx.fillStyle = 'rgba(8, 22, 16, 0.85)';
+    // Wrought-iron support bracket anchored down to pedestal
+    ctx.strokeStyle = pal.ironHighlight;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(tankX + tankW / 2, tankY + tankH);
+    ctx.lineTo(tankX + tankW / 2, 468);
+    ctx.moveTo(tankX + 8, tankY + tankH - 6);
+    ctx.lineTo(tankX - 24, 468);
+    ctx.stroke();
+
+    // Copper siphon outflow pipe curving from tank base into lower sump
+    ctx.strokeStyle = pal.brassDark;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(tankX + 10, tankY + tankH - 18);
+    ctx.quadraticCurveTo(tankX - 22, tankY + tankH - 12, tankX - 38, 422);
+    ctx.stroke();
+
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tankX + 10, tankY + tankH - 19);
+    ctx.quadraticCurveTo(tankX - 22, tankY + tankH - 13, tankX - 38, 422);
+    ctx.stroke();
+
+    // Flared brass catch-funnel at top of collection container
+    ctx.fillStyle = '#5f471e';
+    ctx.strokeStyle = pal.brassBright;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(744, 184);
+    ctx.lineTo(816, 184);
+    ctx.lineTo(tankX + tankW - 10, tankY);
+    ctx.lineTo(tankX + 10, tankY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glass collection cylinder
+    ctx.fillStyle = 'rgba(5, 18, 14, 0.88)';
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    traceRoundedRect(ctx, tankX, tankY, tankW, tankH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rippling collected water column inside container
+    if (mech.containerFill > 0) {
+      ctx.save();
+      ctx.beginPath();
+      traceRoundedRect(ctx, tankX + 3, tankY + 3, tankW - 6, tankH - 6, 10);
+      ctx.clip();
+
+      const waterTop = tankY + tankH - (tankH - 10) * mech.containerFill;
+      const waterGrad = ctx.createLinearGradient(0, waterTop, 0, tankY + tankH);
+      waterGrad.addColorStop(0, pal.aqua);
+      waterGrad.addColorStop(1, pal.aquaDeep);
+
+      ctx.fillStyle = waterGrad;
+      ctx.beginPath();
+      ctx.moveTo(tankX, tankY + tankH);
+      for (let wx = tankX; wx <= tankX + tankW; wx += 6) {
+        const wave = Math.sin(wx * 0.1 + gameState.animationTime * 3.4) * 2.5;
+        ctx.lineTo(wx, waterTop + wave);
+      }
+      ctx.lineTo(tankX + tankW, tankY + tankH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Specular glass highlight & brass graduation ticks
+    ctx.fillStyle = 'rgba(220, 250, 255, 0.16)';
+    ctx.fillRect(tankX + 7, tankY + 10, 8, tankH - 20);
+
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 1;
+    for (let t = 1; t <= 4; t += 1) {
+      const ty = tankY + (tankH / 5) * t;
+      ctx.beginPath();
+      ctx.moveTo(tankX + tankW - 14, ty);
+      ctx.lineTo(tankX + tankW - 4, ty);
+      ctx.stroke();
+    }
+
+    // Label plaque on container base
+    ctx.fillStyle = 'rgba(8, 22, 16, 0.92)';
     ctx.strokeStyle = pal.brassSoft;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
-    traceRoundedRect(ctx, GAME_CONFIG.worldWidth / 2 - 140, layout.y - 68, 280, 32, 16);
+    traceRoundedRect(ctx, tankX - 6, tankY + tankH + 8, tankW + 12, 34, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = pal.brass;
+    ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+    ctx.fillText('COLLECTION', tankX + tankW / 2, tankY + tankH + 21);
+    ctx.fillStyle = pal.aqua;
+    ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+    ctx.fillText('LIFTED: ' + String(mech.liftedCount), tankX + tankW / 2, tankY + tankH + 35);
+
+    ctx.restore();
+  }
+
+  /**
+   * Render the central Pressed-Flora Archimedes Water-Lifting Mechanism:
+   * stone sump basin, A-frame supports, rotating axle, 6 botanical arms,
+   * cam-tilted buckets, and elevated water collection container.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderArchimedesMechanism(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const mech = gameState.mechanism;
+    const pal = GAME_CONFIG.palette;
+    const cx = mech.pivotX;
+    const cy = mech.pivotY;
+
+    ctx.save();
+
+    // 1. Title banner above the central mechanism
+    ctx.fillStyle = 'rgba(8, 22, 16, 0.88)';
+    ctx.strokeStyle = mech.hovered ? pal.brassBright : pal.brassSoft;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, cx - 168, 56, 336, 32, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = pal.parchment;
-    ctx.font = 'bold 16px Georgia, serif';
-    ctx.fillText('Level ' + level.id + ': ' + level.title, GAME_CONFIG.worldWidth / 2, layout.y - 47);
-
-    // Stone & brass board pedestal
-    ctx.fillStyle = 'rgba(8, 22, 16, 0.92)';
-    ctx.strokeStyle = pal.brass;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    traceRoundedRect(
-      ctx,
-      layout.x - framePad,
-      layout.y - framePad,
-      layout.width + framePad * 2,
-      layout.height + framePad * 2,
-      18
+    ctx.font = 'bold 15px Georgia, serif';
+    ctx.fillText(
+      'Level ' + (level ? level.id : 1) + ': Archimedes Pressed-Flora Lifter',
+      cx,
+      77
     );
+
+    // 2. Central limestone dais & lower water sump basin
+    ctx.fillStyle = pal.stoneFace;
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    traceRoundedRect(ctx, 472, 466, 336, 40, 8);
     ctx.fill();
     ctx.stroke();
 
-    ctx.strokeStyle = pal.brassSoft;
-    ctx.lineWidth = 1;
+    // Sump basin walls
+    ctx.fillStyle = '#0d2018';
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 1.75;
     ctx.beginPath();
-    traceRoundedRect(
-      ctx,
-      layout.x - framePad + 7,
-      layout.y - framePad + 7,
-      layout.width + (framePad - 7) * 2,
-      layout.height + (framePad - 7) * 2,
-      13
-    );
+    traceRoundedRect(ctx, 546, 412, 188, 54, 10);
+    ctx.fill();
     ctx.stroke();
 
-    // Individual botanical puzzle tiles
-    for (let i = 0; i < gameState.tiles.length; i += 1) {
-      const tile = gameState.tiles[i];
-      const tx = layout.x + tile.col * (layout.tileSize + layout.gap);
-      const ty = layout.y + tile.row * (layout.tileSize + layout.gap);
-      const isHovered =
-        gameState.phase === 'PLAYING' &&
-        gameState.hoveredTile === tile &&
-        !tile.bloomed &&
-        gameState.waterCount > 0;
+    // Shimmering aqua water inside lower sump
+    ctx.save();
+    ctx.beginPath();
+    traceRoundedRect(ctx, 550, 420, 180, 42, 8);
+    ctx.clip();
+    const sumpGrad = ctx.createLinearGradient(0, 420, 0, 462);
+    sumpGrad.addColorStop(0, pal.aquaMid);
+    sumpGrad.addColorStop(1, pal.aquaDeep);
+    ctx.fillStyle = sumpGrad;
+    ctx.fillRect(550, 424, 180, 38);
 
-      ctx.fillStyle = tile.bloomed
-        ? pal.mossBloomed
-        : isHovered
-          ? pal.mossHover
-          : pal.mossTile;
+    ctx.strokeStyle = 'rgba(195, 248, 255, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let sx = 550; sx <= 730; sx += 6) {
+      const sy = 425 + Math.sin(sx * 0.08 + gameState.animationTime * 3.5) * 2;
+      if (sx === 550) {
+        ctx.moveTo(sx, sy);
+      } else {
+        ctx.lineTo(sx, sy);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
 
-      ctx.strokeStyle = tile.isSeedCore
-        ? pal.brass
-        : isHovered
-          ? pal.brass
-          : tile.bloomed
-            ? pal.emerald
-            : 'rgba(111, 211, 152, 0.25)';
+    // 3. A-frame cast-iron & brass stanchions supporting the central pivot
+    ctx.strokeStyle = pal.ironHighlight;
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(548, 466);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(732, 466);
+    ctx.stroke();
 
-      ctx.lineWidth = isHovered || tile.isSeedCore ? 2 : 1.25;
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(548, 466);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(732, 466);
+    ctx.stroke();
 
+    // Secondary meshed counter-gear below-left of central axle
+    drawBrassGear(ctx, {
+      x: cx - 56,
+      y: cy + 48,
+      radius: 26,
+      teeth: 11,
+      speed: -mech.angularVelocity * 1.25,
+      brass: true
+    });
+
+    // 4. Water Collection Container on the upper-right discharge side
+    renderWaterCollectionContainer(ctx);
+
+    // 5. Rotating outer structural brass wheel ring
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(mech.angle);
+
+    ctx.strokeStyle = mech.hovered ? pal.brassBright : pal.brass;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 96, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 88, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 6. Connected Botanical Mechanical Arms (6 radial arms)
+    const armStep = (Math.PI * 2) / mech.armCount;
+    for (let i = 0; i < mech.arms.length; i += 1) {
+      const arm = mech.arms[i];
+      const armAngle = mech.angle + i * armStep;
+      const tipX = cx + Math.cos(armAngle) * mech.armRadius;
+      const tipY = cy + Math.sin(armAngle) * mech.armRadius;
+
+      // Dual brass linkage struts from axle to bucket tip
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(armAngle);
+
+      ctx.strokeStyle = pal.brassDark;
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      traceRoundedRect(ctx, tx, ty, layout.tileSize, layout.tileSize, 10);
+      ctx.moveTo(16, -4.5);
+      ctx.lineTo(mech.armRadius - 4, -2.5);
+      ctx.moveTo(16, 4.5);
+      ctx.lineTo(mech.armRadius - 4, 2.5);
+      ctx.stroke();
+
+      ctx.strokeStyle = pal.brassBright;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(16, -4.5);
+      ctx.lineTo(mech.armRadius - 4, -2.5);
+      ctx.moveTo(16, 4.5);
+      ctx.lineTo(mech.armRadius - 4, 2.5);
+      ctx.stroke();
+
+      // Pressed-Flora glass cassette mounted along each mechanical arm
+      ctx.fillStyle = 'rgba(13, 42, 30, 0.85)';
+      ctx.strokeStyle = pal.brass;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(62, 0, 20, 10.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      traceRoundedRect(ctx, tx + 4, ty + 4, layout.tileSize - 8, layout.tileSize - 8, 7);
-      ctx.stroke();
+      ctx.save();
+      ctx.translate(62, 0);
+      drawPressedSpecimen(ctx, arm.specimen);
+      ctx.restore();
 
-      if (tile.bloomed) {
-        renderBotanicalGlyph(
-          ctx,
-          tx + layout.tileSize / 2,
-          ty + layout.tileSize / 2,
-          layout.tileSize,
-          tile.bloomProgress,
-          tile.isSeedCore
-        );
+      // Brass rim rivet at outer wheel intersection
+      ctx.fillStyle = pal.brassBright;
+      ctx.beginPath();
+      ctx.arc(96, 0, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // Articulated water-lifting bucket hanging from arm tip
+      drawMechanismBucket(ctx, tipX, tipY, arm.bucketTilt, arm.fill);
+    }
+
+    // 7. Central Rotating Axle (geared hub, bearing collar, and spinning Archimedes spiral)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(mech.angle);
+
+    // Inner toothed brass hub gear
+    const teeth = 14;
+    const innerR = 29;
+    const outerR = 35;
+    ctx.fillStyle = '#4e3a18';
+    ctx.strokeStyle = pal.brassBright;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (let t = 0; t < teeth * 2; t += 1) {
+      const r = t % 2 === 0 ? outerR : innerR;
+      const a0 = (t / (teeth * 2)) * Math.PI * 2;
+      const a1 = ((t + 0.65) / (teeth * 2)) * Math.PI * 2;
+      if (t === 0) {
+        ctx.moveTo(Math.cos(a0) * r, Math.sin(a0) * r);
       } else {
-        ctx.fillStyle = 'rgba(158, 192, 170, 0.22)';
-        ctx.beginPath();
-        ctx.arc(tx + layout.tileSize / 2, ty + layout.tileSize / 2, 4, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+      }
+      ctx.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Bearing housing & spinning spiral crest
+    ctx.fillStyle = '#14261e';
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 21, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rotating Archimedes spiral to make axle rotation unmistakable
+    ctx.strokeStyle = pal.aqua;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let s = 0; s <= 26; s += 1) {
+      const theta = s * 0.36;
+      const rad = s * 0.62;
+      const sx = Math.cos(theta) * rad;
+      const sy = Math.sin(theta) * rad;
+      if (s === 0) {
+        ctx.moveTo(sx, sy);
+      } else {
+        ctx.lineTo(sx, sy);
       }
     }
+    ctx.stroke();
+
+    // Center brass axle pin
+    ctx.fillStyle = pal.brassBright;
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 8. Pouring water droplets & crank feedback ripples
+    for (let i = 0; i < mech.waterDrops.length; i += 1) {
+      const drop = mech.waterDrops[i];
+      ctx.globalAlpha = Math.max(0, drop.alpha);
+      ctx.fillStyle = pal.aqua;
+      ctx.beginPath();
+      ctx.arc(drop.x, drop.y, drop.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     for (let i = 0; i < gameState.ripples.length; i += 1) {
       const rp = gameState.ripples[i];
-      ctx.strokeStyle = pal.aqua;
+      ctx.strokeStyle = pal.brassBright;
       ctx.globalAlpha = Math.max(0, rp.alpha);
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1781,9 +2297,7 @@
     ctx.font = '12px Georgia, serif';
     const statusNote =
       gameState.phase === 'PLAYING'
-        ? gameState.waterCount > 0
-          ? 'Click tiles to nourish flora'
-          : 'Press Restart to refill water'
+        ? 'Click mechanism or press E to crank'
         : 'Press Start Game to begin';
     ctx.fillText(statusNote, x + w / 2, y + 370);
 
@@ -1791,7 +2305,7 @@
   }
 
   /**
-   * Render guidance caption cleanly on the central stone bridge below the board.
+   * Render guidance caption cleanly on the central stone bridge below the mechanism.
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderFooterPrompt(ctx) {
@@ -1805,8 +2319,8 @@
 
     const message =
       gameState.phase === 'IDLE'
-        ? 'Move: A/D or Left/Right • Jump: Space • Press "Start Game" for Level 1'
-        : 'Move: A/D or Left/Right • Jump: Space • Tap mossy tiles to irrigate flora';
+        ? 'Move: A/D or Left/Right • Jump: Space • Crank Wheel: E or Click'
+        : 'Move: A/D or Left/Right • Jump: Space • Crank Archimedes Wheel (E/Click)';
 
     ctx.fillText(message, w / 2, 567);
     ctx.restore();
@@ -2211,7 +2725,7 @@
     renderBackgroundLayer(ctx);
     renderMiddleGroundLayer(ctx);
     renderHydroVessel(ctx);
-    renderCentralBoard(ctx);
+    renderArchimedesMechanism(ctx);
     renderSpecimenPlaque(ctx);
     renderConservatoryPlatforms(ctx);
     renderPlayer(ctx);
@@ -2289,6 +2803,7 @@
     initGame: initGame,
     startGame: startGame,
     restartGame: restartGame,
+    crankMechanism: crankMechanism,
     getStateSnapshot: function () {
       const level = gameState.levels[gameState.activeLevelIndex];
       return {
@@ -2305,7 +2820,16 @@
           y: Math.round(gameState.player.y * 100) / 100
         },
         playerOnGround: gameState.player.onGround,
-        playerBounds: getPlayerBounds()
+        playerBounds: getPlayerBounds(),
+        mechanism: {
+          pivotX: gameState.mechanism.pivotX,
+          pivotY: gameState.mechanism.pivotY,
+          angle: Math.round(gameState.mechanism.angle * 1000) / 1000,
+          angularVelocity: Math.round(gameState.mechanism.angularVelocity * 1000) / 1000,
+          armCount: gameState.mechanism.armCount,
+          liftedCount: gameState.mechanism.liftedCount,
+          containerFill: Math.round(gameState.mechanism.containerFill * 1000) / 1000
+        }
       };
     }
   });
