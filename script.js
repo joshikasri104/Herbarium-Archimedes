@@ -1,6 +1,7 @@
 /**
  * G0689: Herbarium Archimedes
- * Main Game Screen — Botanical Fantasy 2D Canvas, Top HUD & 8-Level Foundation
+ * Main Game Screen — Botanical Fantasy Glass Conservatory (3-Layer 2D Art)
+ * Preserves HUD, Start/Restart controls, and 8-Level Puzzle Architecture
  */
 
 'use strict';
@@ -16,24 +17,41 @@
     initialWater: 12,
     pointsPerBloom: 25,
     maxDeltaSeconds: 0.05,
-    sporeCount: 28,
+    sporeCount: 34,
     palette: Object.freeze({
       abyss: '#06120c',
-      canopy: '#0f281c',
+      skyTop: '#0d261d',
+      skyMid: '#184231',
+      skyMist: '#2b6149',
+      glassPane: 'rgba(155, 224, 198, 0.075)',
+      glassHighlight: 'rgba(218, 248, 236, 0.13)',
+      ironFrame: '#1b352a',
+      ironHighlight: '#365e4c',
+      stoneTop: '#2b4236',
+      stoneFace: '#1a2c23',
+      stoneDark: '#101d17',
+      stoneEdge: '#476857',
       mossDark: '#132e21',
+      mossMid: '#24583c',
+      mossBright: '#479464',
       mossTile: '#173828',
       mossHover: '#204d37',
       mossBloomed: '#1b4b34',
       brass: '#d8ad5e',
+      brassBright: '#f2cf83',
       brassDark: '#7a5d29',
-      brassSoft: 'rgba(216, 173, 94, 0.34)',
+      brassSoft: 'rgba(216, 173, 94, 0.36)',
       emerald: '#6fd398',
       emeraldSoft: 'rgba(111, 211, 152, 0.22)',
       aqua: '#7de4fa',
-      aquaDeep: '#1d738a',
+      aquaMid: '#37a4bd',
+      aquaDeep: '#165a6e',
       parchment: '#f3ecda',
       sageMuted: '#9ec0aa',
-      panelBg: 'rgba(8, 22, 16, 0.82)'
+      blossomGold: '#f2c66d',
+      blossomCoral: '#e4897b',
+      blossomBlue: '#89d4f5',
+      panelBg: 'rgba(8, 22, 16, 0.86)'
     })
   });
 
@@ -48,6 +66,36 @@
     { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  grid: { cols: 8, rows: 7 }, water: 22 },
     { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  grid: { cols: 9, rows: 7 }, water: 24 }
   ]);
+
+  /** Static conservatory botanical and mechanical prop layout */
+  const CONSERVATORY_PROPS = Object.freeze({
+    hangingVines: [
+      { x: 46,  y: 18, length: 165, sway: 5,  phase: 0.2, leaves: 7, flowerColor: '#f2c66d' },
+      { x: 118, y: 18, length: 112, sway: 4,  phase: 1.4, leaves: 5, flowerColor: '#89d4f5' },
+      { x: 356, y: 18, length: 92,  sway: 3,  phase: 2.3, leaves: 4, flowerColor: '#f2c66d' },
+      { x: 924, y: 18, length: 96,  sway: 3,  phase: 0.9, leaves: 4, flowerColor: '#e4897b' },
+      { x: 1162, y: 18, length: 118, sway: 4, phase: 2.0, leaves: 5, flowerColor: '#89d4f5' },
+      { x: 1234, y: 18, length: 170, sway: 5, phase: 3.1, leaves: 7, flowerColor: '#f2c66d' }
+    ],
+    midgroundPlants: [
+      // Left terrace cluster beside Hydro-Vessel
+      { type: 'fern', x: 38,  y: 506, angle: -0.58, scale: 1.05, tone: '#2d6b47' },
+      { type: 'fern', x: 52,  y: 508, angle: -0.22, scale: 0.9,  tone: '#3f875c' },
+      { type: 'bush', x: 344, y: 508, scale: 0.95, flowerColor: '#f2c66d' },
+      { type: 'fern', x: 382, y: 508, angle: 0.24,  scale: 0.85, tone: '#387d54' },
+      // Right terrace cluster beside Specimen Ledger
+      { type: 'fern', x: 896, y: 508, angle: -0.25, scale: 0.86, tone: '#387d54' },
+      { type: 'bush', x: 936, y: 508, scale: 0.95, flowerColor: '#89d4f5' },
+      { type: 'fern', x: 1228, y: 508, angle: 0.22, scale: 0.92, tone: '#3f875c' },
+      { type: 'fern', x: 1244, y: 506, angle: 0.56, scale: 1.05, tone: '#2d6b47' }
+    ],
+    gears: [
+      { x: 356, y: 122, radius: 28, teeth: 10, speed: 0.28,  brass: true },
+      { x: 392, y: 152, radius: 18, teeth: 8,  speed: -0.44, brass: false },
+      { x: 924, y: 122, radius: 28, teeth: 10, speed: -0.28, brass: true },
+      { x: 888, y: 152, radius: 18, teeth: 8,  speed: 0.44,  brass: false }
+    ]
+  });
 
   /** Central runtime state */
   const gameState = {
@@ -107,21 +155,23 @@
   }
 
   /**
-   * Create floating bioluminescent botanical spores for atmosphere.
+   * Create floating bioluminescent botanical spores across background and foreground layers.
    * @returns {Array<Object>}
    */
   function createSpores() {
     const spores = [];
     for (let i = 0; i < GAME_CONFIG.sporeCount; i += 1) {
+      const layer = i % 3 === 0 ? 'foreground' : 'background';
       spores.push({
-        x: Math.random() * GAME_CONFIG.worldWidth,
-        y: Math.random() * GAME_CONFIG.worldHeight,
-        radius: 1.4 + Math.random() * 2.4,
-        speedY: 7 + Math.random() * 14,
-        swayAmp: 12 + Math.random() * 18,
-        swayFreq: 0.6 + Math.random() * 1.1,
-        phase: Math.random() * Math.PI * 2,
-        isGold: i % 3 === 0
+        x: (i * 97 + 43) % GAME_CONFIG.worldWidth,
+        y: (i * 61 + 29) % GAME_CONFIG.worldHeight,
+        radius: layer === 'foreground' ? 2.1 + (i % 3) * 0.6 : 1.2 + (i % 2) * 0.6,
+        speedY: layer === 'foreground' ? 11 + (i % 5) * 2.5 : 6 + (i % 4) * 2,
+        swayAmp: 10 + (i % 4) * 5,
+        swayFreq: 0.65 + (i % 3) * 0.3,
+        phase: i * 0.75,
+        isGold: i % 2 === 0,
+        layer: layer
       });
     }
     return spores;
@@ -156,15 +206,16 @@
 
   /**
    * Compute the pixel rectangle for the central puzzle grid in logical world coordinates.
+   * Positioned cleanly on the central conservatory dais without overlapping channels.
    * @param {Object} level
    * @returns {{x: number, y: number, tileSize: number, gap: number, cols: number, rows: number, width: number, height: number}}
    */
   function getGridLayout(level) {
     const cols = level.grid.cols;
     const rows = level.grid.rows;
-    const gap = 10;
-    const maxBoardW = 450;
-    const maxBoardH = 420;
+    const gap = 9;
+    const maxBoardW = 410;
+    const maxBoardH = 385;
     const tileSize = Math.floor(
       Math.min(
         (maxBoardW - gap * (cols - 1)) / cols,
@@ -176,7 +227,7 @@
 
     return {
       x: (GAME_CONFIG.worldWidth - width) / 2,
-      y: (GAME_CONFIG.worldHeight - height) / 2 + 6,
+      y: 108 + (376 - height) / 2,
       tileSize: tileSize,
       gap: gap,
       cols: cols,
@@ -420,17 +471,14 @@
       }
     }
 
-    // Drift spores gently upward
     for (let i = 0; i < gameState.spores.length; i += 1) {
       const sp = gameState.spores[i];
       sp.y -= sp.speedY * dt;
       if (sp.y < -12) {
         sp.y = GAME_CONFIG.worldHeight + 12;
-        sp.x = Math.random() * GAME_CONFIG.worldWidth;
       }
     }
 
-    // Smoothly animate bloomed tiles
     for (let i = 0; i < gameState.tiles.length; i += 1) {
       const tile = gameState.tiles[i];
       if (tile.bloomed && tile.bloomProgress < 1) {
@@ -438,7 +486,6 @@
       }
     }
 
-    // Expand water ripples
     for (let i = gameState.ripples.length - 1; i >= 0; i -= 1) {
       const rp = gameState.ripples[i];
       rp.radius += dt * 95;
@@ -477,100 +524,551 @@
     ctx.closePath();
   }
 
+  /* ========================================================================
+     SHARED 2D BOTANICAL & MECHANICAL ART HELPERS
+     ======================================================================== */
+
   /**
-   * Render full-bleed conservatory backdrop across the entire canvas stage.
+   * Draw an illustrated 2D botanical fern frond with paired pinnae.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x
+   * @param {number} y
+   * @param {number} angle
+   * @param {number} scale
+   * @param {string} fillColor
+   * @param {number} alpha
+   */
+  function drawFernFrond(ctx, x, y, angle, scale, fillColor, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = alpha;
+
+    // Curved stem
+    ctx.strokeStyle = '#18422b';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(4, -56, 12, -108);
+    ctx.stroke();
+
+    // Paired fern leaflets tapering upward
+    const pairs = 7;
+    for (let i = 0; i < pairs; i += 1) {
+      const t = i / (pairs - 1);
+      const sy = -18 - t * 82;
+      const sx = t * 10;
+      const leafLen = (1 - t * 0.62) * 28;
+      const leafW = (1 - t * 0.5) * 7.5;
+
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.fillStyle = fillColor;
+        ctx.strokeStyle = 'rgba(10, 32, 20, 0.65)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(
+          sx + side * leafLen * 0.55,
+          sy - leafW,
+          sx + side * leafLen,
+          sy - 4
+        );
+        ctx.quadraticCurveTo(
+          sx + side * leafLen * 0.45,
+          sy + leafW * 0.7,
+          sx,
+          sy + 2
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw a small illustrated 5-petal botanical blossom.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x
+   * @param {number} y
+   * @param {number} radius
+   * @param {string} petalColor
+   */
+  function drawBlossom(ctx, x, y, radius, petalColor) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    const petals = 5;
+    for (let i = 0; i < petals; i += 1) {
+      const a = (i / petals) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillStyle = petalColor;
+      ctx.strokeStyle = 'rgba(12, 28, 19, 0.5)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(0, -radius * 0.65, radius * 0.38, radius * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
+   * Draw a flowering potted/terraced conservatory shrub.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x
+   * @param {number} y
+   * @param {number} scale
+   * @param {string} flowerColor
+   */
+  function drawFloweringBush(ctx, x, y, scale, flowerColor) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Soft contact shadow on stone platform
+    ctx.fillStyle = 'rgba(4, 12, 8, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 34, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Broad layered leaves
+    const leafAngles = [-0.85, -0.45, 0, 0.45, 0.85];
+    for (let i = 0; i < leafAngles.length; i += 1) {
+      const a = leafAngles[i];
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillStyle = i % 2 === 0 ? '#2b6a46' : '#3d8b5d';
+      ctx.strokeStyle = '#112f1f';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-12, -26, 0, -48);
+      ctx.quadraticCurveTo(12, -26, 0, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Blossoms nestled in foliage
+    drawBlossom(ctx, -14, -26, 6.5, flowerColor);
+    drawBlossom(ctx, 13, -30, 7, flowerColor);
+    drawBlossom(ctx, 0, -40, 6, flowerColor);
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw a rotating brass/copper Archimedean gear with spokes.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {Object} gear
+   */
+  function drawBrassGear(ctx, gear) {
+    const pal = GAME_CONFIG.palette;
+    const angle = gameState.animationTime * gear.speed;
+    const outerR = gear.radius + 5;
+
+    ctx.save();
+    ctx.translate(gear.x, gear.y);
+    ctx.rotate(angle);
+
+    ctx.fillStyle = gear.brass ? 'rgba(216, 173, 94, 0.25)' : 'rgba(130, 180, 148, 0.2)';
+    ctx.strokeStyle = gear.brass ? pal.brass : '#75a688';
+    ctx.lineWidth = 1.6;
+
+    // Gear teeth
+    ctx.beginPath();
+    const steps = gear.teeth * 2;
+    for (let i = 0; i < steps; i += 1) {
+      const r = i % 2 === 0 ? outerR : gear.radius;
+      const a0 = (i / steps) * Math.PI * 2;
+      const a1 = ((i + 0.7) / steps) * Math.PI * 2;
+      if (i === 0) {
+        ctx.moveTo(Math.cos(a0) * r, Math.sin(a0) * r);
+      } else {
+        ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+      }
+      ctx.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner hub & spokes
+    ctx.beginPath();
+    ctx.arc(0, 0, gear.radius * 0.56, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let s = 0; s < 4; s += 1) {
+      const sa = (s / 4) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(sa) * gear.radius * 0.56, Math.sin(sa) * gear.radius * 0.56);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = pal.brass;
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
+   * Draw a swaying decorative hanging vine with leaves and blossoms.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {Object} vine
+   */
+  function drawHangingVine(ctx, vine) {
+    const swayOffset = Math.sin(gameState.animationTime * 1.15 + vine.phase) * vine.sway;
+
+    ctx.save();
+    ctx.strokeStyle = '#255c3c';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(vine.x, vine.y);
+    ctx.quadraticCurveTo(
+      vine.x + swayOffset * 0.5,
+      vine.y + vine.length * 0.5,
+      vine.x + swayOffset,
+      vine.y + vine.length
+    );
+    ctx.stroke();
+
+    for (let i = 1; i <= vine.leaves; i += 1) {
+      const t = i / (vine.leaves + 0.5);
+      const lx = vine.x + swayOffset * (t * t);
+      const ly = vine.y + vine.length * t;
+      const side = i % 2 === 0 ? 1 : -1;
+
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(side * 0.65);
+      ctx.fillStyle = i % 3 === 0 ? '#479464' : '#32744d';
+      ctx.strokeStyle = '#0d2618';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(side * 9, -8, side * 16, -2);
+      ctx.quadraticCurveTo(side * 9, 6, 0, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      if (i === vine.leaves - 1) {
+        drawBlossom(ctx, lx + side * 6, ly + 4, 5.5, vine.flowerColor);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  /* ========================================================================
+     LAYER 1: BACKGROUND — LARGE GLASS GREENHOUSE, DISTANT FLORA & LIGHTING
+     ======================================================================== */
+
+  /**
+   * Render full-bleed greenhouse ambient gradient across the entire viewport.
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} viewW
    * @param {number} viewH
    */
   function renderFullBackdrop(ctx, viewW, viewH) {
     const pal = GAME_CONFIG.palette;
-    const bgGrad = ctx.createRadialGradient(
-      viewW * 0.5,
-      viewH * 0.35,
-      40,
-      viewW * 0.5,
-      viewH * 0.5,
-      Math.max(viewW, viewH) * 0.72
-    );
-    bgGrad.addColorStop(0, pal.canopy);
-    bgGrad.addColorStop(0.65, '#091b13');
-    bgGrad.addColorStop(1, pal.abyss);
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+    skyGrad.addColorStop(0, pal.skyMist);
+    skyGrad.addColorStop(0.38, pal.skyMid);
+    skyGrad.addColorStop(0.76, pal.skyTop);
+    skyGrad.addColorStop(1, pal.abyss);
 
-    ctx.fillStyle = bgGrad;
+    ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, viewW, viewH);
-
-    // Subtle slanting conservatory sunbeams
-    ctx.save();
-    ctx.globalAlpha = 0.06;
-    ctx.fillStyle = pal.emerald;
-    ctx.beginPath();
-    ctx.moveTo(viewW * 0.18, 0);
-    ctx.lineTo(viewW * 0.34, 0);
-    ctx.lineTo(viewW * 0.58, viewH);
-    ctx.lineTo(viewW * 0.38, viewH);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = pal.brass;
-    ctx.beginPath();
-    ctx.moveTo(viewW * 0.64, 0);
-    ctx.lineTo(viewW * 0.76, 0);
-    ctx.lineTo(viewW * 0.94, viewH);
-    ctx.lineTo(viewW * 0.78, viewH);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
   }
 
   /**
-   * Render greenhouse archway framing and drifting bioluminescent spores.
+   * Render distant canopy silhouettes, vaulted glass roof, glass walls, and natural lighting.
    * @param {CanvasRenderingContext2D} ctx
    */
-  function renderConservatoryDecor(ctx) {
+  function renderBackgroundLayer(ctx) {
     const w = GAME_CONFIG.worldWidth;
     const h = GAME_CONFIG.worldHeight;
     const pal = GAME_CONFIG.palette;
 
-    // Greenhouse gothic arch silhouettes
     ctx.save();
-    ctx.strokeStyle = 'rgba(111, 211, 152, 0.08)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 3; i += 1) {
-      const archW = 340 + i * 260;
-      const x = (w - archW) / 2;
-      ctx.beginPath();
-      ctx.arc(w / 2, h * 0.42, archW / 2, Math.PI, 0);
-      ctx.moveTo(x, h * 0.42);
-      ctx.lineTo(x, h - 22);
-      ctx.moveTo(x + archW, h * 0.42);
-      ctx.lineTo(x + archW, h - 22);
-      ctx.stroke();
-    }
 
-    // Outer gilded world border
-    ctx.strokeStyle = pal.brassSoft;
-    ctx.lineWidth = 1.5;
+    // 1. Distant misty foliage silhouettes outside the glass walls
+    drawFernFrond(ctx, 165, 510, -0.18, 2.2, '#1c4734', 0.42);
+    drawFernFrond(ctx, 290, 515, 0.14,  1.9, '#19402e', 0.36);
+    drawFernFrond(ctx, 640, 520, -0.05, 2.5, '#19402e', 0.3);
+    drawFernFrond(ctx, 995, 515, -0.15, 1.95, '#19402e', 0.36);
+    drawFernFrond(ctx, 1118, 510, 0.2,  2.2, '#1c4734', 0.42);
+
+    // Soft atmospheric mist band along the distant horizon
+    const mistGrad = ctx.createLinearGradient(0, 220, 0, 510);
+    mistGrad.addColorStop(0, 'rgba(65, 130, 98, 0.08)');
+    mistGrad.addColorStop(1, 'rgba(10, 28, 20, 0.42)');
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(0, 220, w, 290);
+
+    // 2. Large vaulted glass greenhouse roof & side glass walls
+    const roofY = 175;
+    const archSpan = 960;
+    const archLeft = (w - archSpan) / 2;
+    const archRight = archLeft + archSpan;
+
+    // Tinted glass panes inside arched ceiling & side bays
+    ctx.fillStyle = pal.glassPane;
     ctx.beginPath();
-    traceRoundedRect(ctx, 18, 16, w - 36, h - 32, 14);
-    ctx.stroke();
+    ctx.arc(w / 2, roofY, archSpan / 2, Math.PI, 0);
+    ctx.lineTo(archRight, 508);
+    ctx.lineTo(archLeft, 508);
+    ctx.closePath();
+    ctx.fill();
 
-    // Floating spores
-    for (let i = 0; i < gameState.spores.length; i += 1) {
-      const sp = gameState.spores[i];
-      const swayX = Math.sin(gameState.animationTime * sp.swayFreq + sp.phase) * sp.swayAmp;
-      const px = sp.x + swayX;
-      const py = sp.y;
-      const pulse = 0.45 + 0.35 * Math.sin(gameState.animationTime * 2 + sp.phase);
+    // Diagonal glass reflection streaks for clear glass materiality
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(30, 18, w - 60, 490);
+    ctx.clip();
 
-      ctx.globalAlpha = pulse;
-      ctx.fillStyle = sp.isGold ? pal.brass : pal.emerald;
+    ctx.fillStyle = pal.glassHighlight;
+    const streaks = [120, 390, 740, 1020];
+    for (let i = 0; i < streaks.length; i += 1) {
+      const sx = streaks[i];
       ctx.beginPath();
-      ctx.arc(px, py, sp.radius, 0, Math.PI * 2);
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx + 48, 0);
+      ctx.lineTo(sx - 110, 510);
+      ctx.lineTo(sx - 144, 510);
+      ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
+
+    // Wrought-iron & brass greenhouse ribs (glass wall mullions + curved roof rafters)
+    ctx.strokeStyle = pal.ironFrame;
+    ctx.lineWidth = 4;
+    const mullions = [56, 160, 270, 370, 510, 640, 770, 910, 1010, 1120, 1224];
+    for (let i = 0; i < mullions.length; i += 1) {
+      const mx = mullions[i];
+      ctx.beginPath();
+      ctx.moveTo(mx, 18);
+      ctx.lineTo(mx, 508);
+      ctx.stroke();
+
+      ctx.strokeStyle = pal.ironHighlight;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(mx + 2, 18);
+      ctx.lineTo(mx + 2, 508);
+      ctx.stroke();
+
+      ctx.strokeStyle = pal.ironFrame;
+      ctx.lineWidth = 4;
+    }
+
+    // Horizontal glasshouse transoms
+    const transoms = [84, 175, 295, 412];
+    for (let i = 0; i < transoms.length; i += 1) {
+      const ty = transoms[i];
+      ctx.strokeStyle = pal.ironFrame;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(22, ty);
+      ctx.lineTo(w - 22, ty);
+      ctx.stroke();
+    }
+
+    // Curved cathedral glass roof arches
+    const archRadii = [480, 360, 240];
+    for (let i = 0; i < archRadii.length; i += 1) {
+      ctx.strokeStyle = i === 0 ? pal.brassSoft : pal.ironHighlight;
+      ctx.lineWidth = i === 0 ? 4 : 2.5;
+      ctx.beginPath();
+      ctx.arc(w / 2, roofY, archRadii[i], Math.PI, 0);
+      ctx.stroke();
+    }
+
+    // 3. Natural diagonal daylight sunbeams & soft radial skylight glow
+    const sunGlow = ctx.createRadialGradient(w * 0.34, 24, 20, w * 0.38, 140, 520);
+    sunGlow.addColorStop(0, 'rgba(246, 232, 182, 0.17)');
+    sunGlow.addColorStop(0.55, 'rgba(130, 214, 168, 0.06)');
+    sunGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.globalAlpha = 0.085;
+    ctx.fillStyle = '#f5e4b3';
+    ctx.beginPath();
+    ctx.moveTo(210, 0);
+    ctx.lineTo(350, 0);
+    ctx.lineTo(670, h);
+    ctx.lineTo(470, h);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = pal.emerald;
+    ctx.beginPath();
+    ctx.moveTo(740, 0);
+    ctx.lineTo(860, 0);
+    ctx.lineTo(1140, h);
+    ctx.lineTo(960, h);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
   }
+
+  /* ========================================================================
+     LAYER 2: MIDDLE-GROUND — STONE PLATFORMS, WATER CHANNELS & MECHANICALS
+     ======================================================================== */
+
+  /**
+   * Render stone conservatory platforms, flowing aqueduct water channels,
+   * mechanical brass contraptions, and mid-ground botanical flora.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderMiddleGroundLayer(ctx) {
+    const w = GAME_CONFIG.worldWidth;
+    const h = GAME_CONFIG.worldHeight;
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+
+    // 1. Brass mechanical aqueduct pipes running under the upper arch
+    ctx.strokeStyle = pal.brassDark;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(56, 84);
+    ctx.lineTo(356, 84);
+    ctx.lineTo(356, 122);
+    ctx.moveTo(w - 56, 84);
+    ctx.lineTo(w - 356, 84);
+    ctx.lineTo(w - 356, 122);
+    ctx.stroke();
+
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(56, 82);
+    ctx.lineTo(356, 82);
+    ctx.moveTo(w - 56, 82);
+    ctx.lineTo(w - 356, 82);
+    ctx.stroke();
+
+    // Rotating mechanical botanical gears
+    for (let i = 0; i < CONSERVATORY_PROPS.gears.length; i += 1) {
+      drawBrassGear(ctx, CONSERVATORY_PROPS.gears[i]);
+    }
+
+    // 2. Main stone conservatory terrace platform (supports vessels & board at y = 508)
+    const terraceGrad = ctx.createLinearGradient(0, 506, 0, h);
+    terraceGrad.addColorStop(0, pal.stoneTop);
+    terraceGrad.addColorStop(0.28, pal.stoneFace);
+    terraceGrad.addColorStop(1, pal.stoneDark);
+    ctx.fillStyle = terraceGrad;
+    ctx.fillRect(0, 506, w, h - 506);
+
+    // Top bevel & mossy stone rim
+    ctx.fillStyle = pal.stoneEdge;
+    ctx.fillRect(0, 506, w, 4);
+    ctx.fillStyle = 'rgba(71, 148, 100, 0.35)';
+    ctx.fillRect(24, 506, w - 48, 3);
+
+    // Stone masonry block seams
+    ctx.strokeStyle = 'rgba(8, 18, 13, 0.55)';
+    ctx.lineWidth = 1.5;
+    for (let bx = 80; bx < w; bx += 110) {
+      ctx.beginPath();
+      ctx.moveTo(bx, 508);
+      ctx.lineTo(bx, 534);
+      ctx.stroke();
+    }
+
+    // 3. Recessed flowing water channels along the lower terrace
+    const chanY = 536;
+    const chanH = 26;
+
+    // Channel shadow trough
+    ctx.fillStyle = '#091812';
+    ctx.fillRect(24, chanY - 3, w - 48, chanH + 6);
+
+    // Animated aqua water stream
+    const waterGrad = ctx.createLinearGradient(0, chanY, 0, chanY + chanH);
+    waterGrad.addColorStop(0, pal.aquaDeep);
+    waterGrad.addColorStop(0.45, pal.aquaMid);
+    waterGrad.addColorStop(1, '#104454');
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(24, chanY, w - 48, chanH);
+
+    // Animated flowing current highlights
+    ctx.strokeStyle = 'rgba(182, 244, 255, 0.42)';
+    ctx.lineWidth = 1.5;
+    const flowShift = (gameState.animationTime * 42) % 90;
+    for (let rx = 20 - flowShift; rx < w - 30; rx += 90) {
+      ctx.beginPath();
+      ctx.moveTo(rx, chanY + 9);
+      ctx.quadraticCurveTo(rx + 22, chanY + 6, rx + 44, chanY + 10);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(rx + 30, chanY + 18);
+      ctx.quadraticCurveTo(rx + 48, chanY + 21, rx + 66, chanY + 17);
+      ctx.stroke();
+    }
+
+    // Channel stone lip highlight
+    ctx.fillStyle = pal.stoneEdge;
+    ctx.fillRect(24, chanY + chanH, w - 48, 3);
+
+    // 4. Raised central stone bridge spanning the water channel below the puzzle board
+    const bridgeW = 466;
+    const bridgeX = (w - bridgeW) / 2;
+    ctx.fillStyle = 'rgba(4, 11, 8, 0.55)';
+    ctx.fillRect(bridgeX - 6, 530, bridgeW + 12, 74);
+
+    ctx.fillStyle = pal.stoneTop;
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    traceRoundedRect(ctx, bridgeX, 526, bridgeW, 74, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // 5. Lush middle-ground botanical shrubs & ferns flanking the terrace
+    for (let i = 0; i < CONSERVATORY_PROPS.midgroundPlants.length; i += 1) {
+      const plant = CONSERVATORY_PROPS.midgroundPlants[i];
+      if (plant.type === 'fern') {
+        drawFernFrond(ctx, plant.x, plant.y, plant.angle, plant.scale, plant.tone, 0.94);
+      } else {
+        drawFloweringBush(ctx, plant.x, plant.y, plant.scale, plant.flowerColor);
+      }
+    }
+
+    // Soft ambient contact shadows beneath Hydro-Vessel, central board, and Specimen Ledger
+    ctx.fillStyle = 'rgba(3, 10, 7, 0.58)';
+    ctx.beginPath();
+    ctx.ellipse(188, 511, 114, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(w / 2, 511, 224, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(1092, 511, 114, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /* ========================================================================
+     GAMEPLAY PLANE — HYDRO-VESSEL, CENTRAL PUZZLE BOARD & SPECIMEN LEDGER
+     ======================================================================== */
 
   /**
    * Render the left-hand Archimedes Hydro-Vessel displaying live water reserve.
@@ -581,10 +1079,9 @@
     const x = 68;
     const y = 92;
     const w = 240;
-    const h = 436;
+    const h = 416;
 
     ctx.save();
-    // Panel frame
     ctx.fillStyle = pal.panelBg;
     ctx.strokeStyle = pal.brassSoft;
     ctx.lineWidth = 1.5;
@@ -602,11 +1099,10 @@
     ctx.font = 'italic 13px Georgia, serif';
     ctx.fillText('Archimedes Reservoir', x + w / 2, y + 54);
 
-    // Glass cistern cylinder
     const tubeX = x + 78;
-    const tubeY = y + 84;
+    const tubeY = y + 80;
     const tubeW = 84;
-    const tubeH = 250;
+    const tubeH = 236;
     const fillRatio = gameState.maxWater > 0 ? gameState.waterCount / gameState.maxWater : 0;
 
     ctx.fillStyle = 'rgba(5, 16, 12, 0.9)';
@@ -617,7 +1113,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Animated water column clipped inside vessel
     if (fillRatio > 0) {
       ctx.save();
       ctx.beginPath();
@@ -642,7 +1137,6 @@
       ctx.restore();
     }
 
-    // Brass graduation marks
     ctx.strokeStyle = 'rgba(216, 173, 94, 0.45)';
     ctx.lineWidth = 1;
     for (let step = 1; step <= 5; step += 1) {
@@ -654,12 +1148,12 @@
     }
 
     ctx.fillStyle = pal.aqua;
-    ctx.font = 'bold 26px "Trebuchet MS", sans-serif';
-    ctx.fillText(String(gameState.waterCount) + ' / ' + String(gameState.maxWater), x + w / 2, y + 378);
+    ctx.font = 'bold 25px "Trebuchet MS", sans-serif';
+    ctx.fillText(String(gameState.waterCount) + ' / ' + String(gameState.maxWater), x + w / 2, y + 362);
 
     ctx.fillStyle = pal.sageMuted;
     ctx.font = '12px "Trebuchet MS", sans-serif';
-    ctx.fillText('AVAILABLE WATER DROPS', x + w / 2, y + 402);
+    ctx.fillText('AVAILABLE WATER DROPS', x + w / 2, y + 386);
 
     ctx.restore();
   }
@@ -682,7 +1176,6 @@
     ctx.scale(scale, scale);
 
     if (isSeedCore) {
-      // Gilded Archimedes center core
       ctx.strokeStyle = pal.brass;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -693,7 +1186,6 @@
       ctx.fill();
     }
 
-    // Twin fantasy leaves
     ctx.fillStyle = isSeedCore ? 'rgba(242, 207, 131, 0.45)' : 'rgba(111, 211, 152, 0.4)';
     ctx.strokeStyle = isSeedCore ? pal.brass : pal.emerald;
     ctx.lineWidth = 1.75;
@@ -727,12 +1219,26 @@
 
     const pal = GAME_CONFIG.palette;
     const layout = getGridLayout(level);
-    const framePad = 24;
+    const framePad = 22;
 
     ctx.save();
 
+    // Board title banner perched cleanly above the stone pedestal
+    ctx.fillStyle = 'rgba(8, 22, 16, 0.85)';
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    traceRoundedRect(ctx, GAME_CONFIG.worldWidth / 2 - 140, layout.y - 68, 280, 32, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = pal.parchment;
+    ctx.font = 'bold 16px Georgia, serif';
+    ctx.fillText('Level ' + level.id + ': ' + level.title, GAME_CONFIG.worldWidth / 2, layout.y - 47);
+
     // Stone & brass board pedestal
-    ctx.fillStyle = 'rgba(8, 22, 16, 0.9)';
+    ctx.fillStyle = 'rgba(8, 22, 16, 0.92)';
     ctx.strokeStyle = pal.brass;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -747,7 +1253,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Inner filigree ring
     ctx.strokeStyle = pal.brassSoft;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -760,16 +1265,6 @@
       13
     );
     ctx.stroke();
-
-    // Board header banner
-    ctx.textAlign = 'center';
-    ctx.fillStyle = pal.parchment;
-    ctx.font = 'bold 17px Georgia, serif';
-    ctx.fillText(
-      'Level ' + level.id + ': ' + level.title,
-      GAME_CONFIG.worldWidth / 2,
-      layout.y - 44
-    );
 
     // Individual botanical puzzle tiles
     for (let i = 0; i < gameState.tiles.length; i += 1) {
@@ -803,7 +1298,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Subtle carved stone bevel
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -820,7 +1314,6 @@
           tile.isSeedCore
         );
       } else {
-        // Subtle dormant seed dot
         ctx.fillStyle = 'rgba(158, 192, 170, 0.22)';
         ctx.beginPath();
         ctx.arc(tx + layout.tileSize / 2, ty + layout.tileSize / 2, 4, 0, Math.PI * 2);
@@ -828,7 +1321,6 @@
       }
     }
 
-    // Water ripple effects
     for (let i = 0; i < gameState.ripples.length; i += 1) {
       const rp = gameState.ripples[i];
       ctx.strokeStyle = pal.aqua;
@@ -853,7 +1345,7 @@
     const x = 972;
     const y = 92;
     const w = 240;
-    const h = 436;
+    const h = 416;
 
     ctx.save();
     ctx.fillStyle = pal.panelBg;
@@ -872,35 +1364,33 @@
     if (level) {
       ctx.fillStyle = pal.parchment;
       ctx.font = 'bold 20px Georgia, serif';
-      ctx.fillText('Stage ' + level.code, x + w / 2, y + 74);
+      ctx.fillText('Stage ' + level.code, x + w / 2, y + 72);
 
       ctx.fillStyle = pal.emerald;
       ctx.font = 'italic 16px Georgia, serif';
-      ctx.fillText(level.specimen, x + w / 2, y + 102);
+      ctx.fillText(level.specimen, x + w / 2, y + 100);
 
-      // Decorative botanical emblem inside plaque
-      renderBotanicalGlyph(ctx, x + w / 2, y + 190, 128, 1, true);
+      renderBotanicalGlyph(ctx, x + w / 2, y + 182, 120, 1, true);
 
       ctx.fillStyle = pal.sageMuted;
       ctx.font = '13px "Trebuchet MS", sans-serif';
       ctx.fillText(
         'Grid: ' + level.grid.cols + ' × ' + level.grid.rows + ' Stone Sanctuary',
         x + w / 2,
-        y + 278
+        y + 266
       );
       ctx.fillText(
         'Progress: Level ' + level.id + ' of ' + GAME_CONFIG.totalLevels,
         x + w / 2,
-        y + 302
+        y + 290
       );
     }
 
-    // Status banner inside plaque
     ctx.fillStyle = 'rgba(15, 38, 28, 0.9)';
     ctx.strokeStyle = gameState.phase === 'PLAYING' ? pal.emerald : pal.brassSoft;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
-    traceRoundedRect(ctx, x + 20, y + 334, w - 40, 74, 10);
+    traceRoundedRect(ctx, x + 20, y + 318, w - 40, 74, 10);
     ctx.fill();
     ctx.stroke();
 
@@ -912,7 +1402,7 @@
           ? 'CONSERVATORY ACTIVE'
           : 'RESERVOIR DEPLETED'
         : 'AWAITING COMMAND';
-    ctx.fillText(statusHeading, x + w / 2, y + 362);
+    ctx.fillText(statusHeading, x + w / 2, y + 346);
 
     ctx.fillStyle = pal.parchment;
     ctx.font = '12px Georgia, serif';
@@ -922,36 +1412,94 @@
           ? 'Click tiles to nourish flora'
           : 'Press Restart to refill water'
         : 'Press Start Game to begin';
-    ctx.fillText(statusNote, x + w / 2, y + 386);
+    ctx.fillText(statusNote, x + w / 2, y + 370);
 
     ctx.restore();
   }
 
   /**
-   * Render a subtle idle prompt pill below the central board before Start Game is clicked.
+   * Render guidance caption cleanly on the central stone bridge below the board.
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderFooterPrompt(ctx) {
     const pal = GAME_CONFIG.palette;
     const w = GAME_CONFIG.worldWidth;
-    const promptY = 564;
 
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = gameState.phase === 'IDLE' ? pal.brass : pal.sageMuted;
-    ctx.font = '13px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = gameState.phase === 'IDLE' ? pal.brassBright : pal.parchment;
+    ctx.font = '12.5px "Trebuchet MS", sans-serif';
 
     const message =
       gameState.phase === 'IDLE'
-        ? 'Press "Start Game" in the top bar to awaken Level 1 • Use "Restart" anytime to reset'
-        : 'Level 1 Active • Tap mossy tiles to channel water and earn botanical score';
+        ? 'Press "Start Game" to awaken Level 1 • Use "Restart" anytime'
+        : 'Tap mossy stone tiles to irrigate flora and earn score';
 
-    ctx.fillText(message, w / 2, promptY);
+    ctx.fillText(message, w / 2, 567);
+    ctx.restore();
+  }
+
+  /* ========================================================================
+     LAYER 3: FOREGROUND — HANGING VINES, CORNER FLORA & FLOATING SPORES
+     ======================================================================== */
+
+  /**
+   * Render swaying hanging vines, corner framing leaves, outer conservatory frame,
+   * and sunlit spores without obscuring the central gameplay canvas.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderForegroundLayer(ctx) {
+    const w = GAME_CONFIG.worldWidth;
+    const h = GAME_CONFIG.worldHeight;
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+
+    // 1. Swaying hanging vines from upper conservatory rafters
+    for (let i = 0; i < CONSERVATORY_PROPS.hangingVines.length; i += 1) {
+      drawHangingVine(ctx, CONSERVATORY_PROPS.hangingVines[i]);
+    }
+
+    // 2. Corner foreground ferns for crisp depth framing (kept strictly at edges)
+    drawFernFrond(ctx, 18,  h + 10, -0.45, 1.35, '#133725', 0.92);
+    drawFernFrond(ctx, 48,  h + 14, -0.15, 1.05, '#1d4d34', 0.88);
+    drawFernFrond(ctx, w - 18, h + 10, 0.45, 1.35, '#133725', 0.92);
+    drawFernFrond(ctx, w - 48, h + 14, 0.15, 1.05, '#1d4d34', 0.88);
+
+    // 3. Bioluminescent spores across foreground & background depth
+    for (let i = 0; i < gameState.spores.length; i += 1) {
+      const sp = gameState.spores[i];
+      const swayX = Math.sin(gameState.animationTime * sp.swayFreq + sp.phase) * sp.swayAmp;
+      const px = sp.x + swayX;
+      const py = sp.y;
+      const pulse = 0.4 + 0.4 * Math.sin(gameState.animationTime * 2.2 + sp.phase);
+
+      ctx.globalAlpha = sp.layer === 'foreground' ? pulse : pulse * 0.65;
+      ctx.fillStyle = sp.isGold ? pal.brassBright : pal.emerald;
+      ctx.beginPath();
+      ctx.arc(px, py, sp.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Soft edge vignette & gilded conservatory border
+    ctx.globalAlpha = 1;
+    const vignette = ctx.createRadialGradient(w / 2, h / 2, 340, w / 2, h / 2, 740);
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vignette.addColorStop(1, 'rgba(3, 10, 6, 0.42)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    traceRoundedRect(ctx, 16, 14, w - 32, h - 28, 12);
+    ctx.stroke();
+
     ctx.restore();
   }
 
   /**
-   * Render one complete frame of the botanical fantasy main game screen.
+   * Render one complete frame of the botanical glass conservatory main screen.
    * @param {CanvasRenderingContext2D} ctx
    */
   function render(ctx) {
@@ -961,18 +1509,21 @@
     ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
     ctx.clearRect(0, 0, vp.width, vp.height);
 
-    // Paint edge-to-edge conservatory backdrop
+    // Paint edge-to-edge skylight backdrop
     renderFullBackdrop(ctx, vp.width, vp.height);
 
     // Transform into centered 1280x620 logical world
     ctx.translate(vp.offsetX, vp.offsetY);
     ctx.scale(vp.scale, vp.scale);
 
-    renderConservatoryDecor(ctx);
+    // Strict back-to-front layer order so gameplay remains unobstructed
+    renderBackgroundLayer(ctx);
+    renderMiddleGroundLayer(ctx);
     renderHydroVessel(ctx);
     renderCentralBoard(ctx);
     renderSpecimenPlaque(ctx);
     renderFooterPrompt(ctx);
+    renderForegroundLayer(ctx);
 
     ctx.restore();
   }
