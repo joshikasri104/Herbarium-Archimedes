@@ -14,94 +14,124 @@
     <section id="game-container" class="game-container" aria-label="Main Game Screen">
       <!-- Top HUD & Title Bar -->
       <header id="game-hud" class="hud-bar" aria-label="Game Status and Controls">
-        <div class="brand-block">
-          <div class="brand-emblem" aria-hidden="true">
-            <svg viewBox="0 0 40 40" width="36" height="36" fill="none">
-              <circle cx="20" cy="20" r="18" stroke="#d8ad5e" stroke-width="1.6" stroke-dasharray="4 3" />
-              <circle cx="20" cy="20" r="14" fill="#10251c" stroke="#7ec89b" stroke-width="1.4" />
-              <path d="M20 9C14.5 15.5 14.5 24.5 20 31C25.5 24.5 25.5 15.5 20 9Z" fill="#5eb37e" fill-opacity="0.35" stroke="#9fe2b6" stroke-width="1.4" />
-              <path d="M20 12V29" stroke="#d8ad5e" stroke-width="1.3" stroke-linecap="round" />
-            </svg>
-          </div>
-          <div class="brand-text">
-            <span class="brand-tag">G0689 • Botanical Puzzle</span>
-            <h1 class="game-title">Herbarium Archimedes</h1>
-          </div>
-        </div>
-
-        <div class="hud-stats" role="status" aria-live="polite">
-          <div class="hud-pill hud-level">
-            <span class="hud-icon" aria-hidden="true">✦</span>
-            <div class="hud-meta">
-              <span class="hud-label">Level</span>
-              <span id="hud-level" class="hud-value">1</span>
-            </div>
-          </div>
-
-          <div id="hud-timer-pill" class="hud-pill hud-timer">
-            <span class="hud-icon" aria-hidden="true">◷</span>
-            <div class="hud-meta">
-              <span class="hud-label">Timer</span>
-              <span id="hud-timer" class="hud-value">00:00</span>
-            </div>
-          </div>
-
-          <div class="hud-pill hud-water">
-            <span class="hud-icon water-drop" aria-hidden="true">
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
-                <path d="M8 1.5C8 1.5 3.2 7.1 3.2 10.3C3.2 12.9 5.35 14.8 8 14.8C10.65 14.8 12.8 12.9 12.8 10.3C12.8 7.1 8 1.5 8 1.5Z" fill="#5fd3ec" fill-opacity="0.35" stroke="#7de4fa" stroke-width="1.3"/>
+        <div class="hud-primary-row">
+          <div class="brand-block">
+            <div class="brand-emblem" aria-hidden="true">
+              <svg viewBox="0 0 40 40" width="36" height="36" fill="none">
+                <circle cx="20" cy="20" r="18" stroke="#d8ad5e" stroke-width="1.6" stroke-dasharray="4 3" />
+                <circle cx="20" cy="20" r="14" fill="#10251c" stroke="#7ec89b" stroke-width="1.4" />
+                <path d="M20 9C14.5 15.5 14.5 24.5 20 31C25.5 24.5 25.5 15.5 20 9Z" fill="#5eb37e" fill-opacity="0.35" stroke="#9fe2b6" stroke-width="1.4" />
+                <path d="M20 12V29" stroke="#d8ad5e" stroke-width="1.3" stroke-linecap="round" />
               </svg>
-            </span>
-            <div class="hud-meta">
-              <span class="hud-label">Water</span>
-              <span id="hud-water" class="hud-value">0</span>
+            </div>
+            <div class="brand-text">
+              <span class="brand-tag">G0689 • Botanical Puzzle</span>
+              <h1 class="game-title">Herbarium Archimedes</h1>
             </div>
           </div>
 
-          <div class="hud-pill hud-target">
-            <span class="hud-icon" aria-hidden="true">◎</span>
-            <div class="hud-meta">
-              <span class="hud-label">Target</span>
-              <span id="hud-target" class="hud-value">0 / 6</span>
-            </div>
-          </div>
-
-          <div id="hud-contam-pill" class="hud-pill hud-contam">
-            <span class="hud-icon" aria-hidden="true">☣</span>
-            <div class="hud-meta">
-              <div class="contam-header">
-                <span class="hud-label">Spores</span>
-                <span id="hud-contam" class="hud-value">0%</span>
-              </div>
-              <div class="contam-track" aria-hidden="true">
-                <div id="hud-contam-bar" class="contam-fill"></div>
+          <div class="hud-stats" role="status" aria-live="polite">
+            <div class="hud-pill hud-level">
+              <span class="hud-icon" aria-hidden="true">✦</span>
+              <div class="hud-meta">
+                <span class="hud-label">Level <span id="hud-level" class="hud-level-num">1</span></span>
+                <span id="hud-level-name" class="hud-value hud-level-name">The First Lift</span>
               </div>
             </div>
+
+            <div id="hud-timer-pill" class="hud-pill hud-timer">
+              <span class="hud-icon" aria-hidden="true">◷</span>
+              <div class="hud-meta">
+                <span id="hud-timer-label" class="hud-label">Timer</span>
+                <span id="hud-timer" class="hud-value">00:00</span>
+              </div>
+            </div>
+
+            <div class="hud-pill hud-water">
+              <span class="hud-icon water-drop" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                  <path d="M8 1.5C8 1.5 3.2 7.1 3.2 10.3C3.2 12.9 5.35 14.8 8 14.8C10.65 14.8 12.8 12.9 12.8 10.3C12.8 7.1 8 1.5 8 1.5Z" fill="#5fd3ec" fill-opacity="0.35" stroke="#7de4fa" stroke-width="1.3"/>
+                </svg>
+              </span>
+              <div class="hud-meta">
+                <span class="hud-label">Delivered</span>
+                <span id="hud-water" class="hud-value">0</span>
+              </div>
+            </div>
+
+            <div class="hud-pill hud-target">
+              <span class="hud-icon" aria-hidden="true">◎</span>
+              <div class="hud-meta">
+                <div class="contam-header">
+                  <span class="hud-label">Targets</span>
+                  <span id="hud-target" class="hud-value">0 / 1</span>
+                </div>
+                <div class="target-track" aria-hidden="true">
+                  <div id="hud-target-bar" class="target-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="hud-contam-pill" class="hud-pill hud-contam">
+              <span class="hud-icon" aria-hidden="true">☣</span>
+              <div class="hud-meta">
+                <div class="contam-header">
+                  <span class="hud-label">Contam</span>
+                  <span id="hud-contam" class="hud-value">0%</span>
+                </div>
+                <div class="contam-track" aria-hidden="true">
+                  <div id="hud-contam-bar" class="contam-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-pill hud-score">
+              <span class="hud-icon" aria-hidden="true">✿</span>
+              <div class="hud-meta">
+                <span class="hud-label">Score</span>
+                <span id="hud-score" class="hud-value">0</span>
+              </div>
+            </div>
           </div>
 
-          <div class="hud-pill hud-score">
-            <span class="hud-icon" aria-hidden="true">✿</span>
-            <div class="hud-meta">
-              <span class="hud-label">Score</span>
-              <span id="hud-score" class="hud-value">0</span>
-            </div>
+          <div class="hud-controls">
+            <select id="hud-level-select" class="btn btn-level-select" aria-label="Select Conservatory Level">
+              <option value="1">Lv 1: The First Lift</option>
+              <option value="2">Lv 2: Split Conservatory</option>
+              <option value="3">Lv 3: Spore Garden</option>
+              <option value="4">Lv 4: The Broken Aqueduct</option>
+              <option value="5">Lv 5: Frozen Herbarium</option>
+              <option value="6">Lv 6: The Hidden Greenhouse</option>
+              <option value="7">Lv 7: The Ancient Root System</option>
+              <option value="8">Lv 8: The Grand Herbarium</option>
+            </select>
+            <button id="btn-level-menu" type="button" class="btn btn-menu">Levels</button>
+            <button id="btn-start" type="button" class="btn btn-start">Start Game</button>
+            <button id="btn-restart" type="button" class="btn btn-restart">Restart</button>
           </div>
         </div>
 
-        <div class="hud-controls">
-          <select id="hud-level-select" class="btn btn-level-select" aria-label="Select Conservatory Level">
-            <option value="1">Lv 1: The First Lift</option>
-            <option value="2">Lv 2: Split Conservatory</option>
-            <option value="3">Lv 3: Spore Garden</option>
-            <option value="4">Lv 4: The Broken Aqueduct</option>
-            <option value="5">Lv 5: Frozen Herbarium</option>
-            <option value="6">Lv 6: The Hidden Greenhouse</option>
-            <option value="7">Lv 7: The Ancient Root System</option>
-            <option value="8">Lv 8: The Grand Herbarium</option>
-          </select>
-          <button id="btn-level-menu" type="button" class="btn btn-menu">Levels</button>
-          <button id="btn-start" type="button" class="btn btn-start">Start Game</button>
-          <button id="btn-restart" type="button" class="btn btn-restart">Restart</button>
+        <div class="hud-telemetry-row" aria-label="Live Telemetry and Hazard Warnings">
+          <div id="hud-progress-pill" class="telemetry-chip telemetry-progress">
+            <span class="telemetry-label">Progress</span>
+            <div class="progress-track" aria-hidden="true">
+              <div id="hud-progress-bar" class="progress-fill"></div>
+            </div>
+            <span id="hud-level-progress" class="telemetry-value">0% • Wing 1/8</span>
+          </div>
+
+          <div id="hud-rotation-pill" class="telemetry-chip telemetry-rotation">
+            <span class="telemetry-icon" aria-hidden="true">⚙</span>
+            <span class="telemetry-label">Mechanism</span>
+            <span id="hud-mech-name" class="telemetry-value">Central Wheel</span>
+            <span id="hud-mech-angle" class="telemetry-badge">0°</span>
+            <span id="hud-mech-dir" class="telemetry-hint">Click wheel to rotate (A/D)</span>
+          </div>
+
+          <div id="hud-hazard-pill" class="telemetry-chip telemetry-hazard hazard-safe" role="alert">
+            <span id="hud-hazard-badge" class="hazard-badge">CLEAR</span>
+            <span id="hud-hazard-text" class="hazard-text">Conservatory atmosphere stable</span>
+          </div>
         </div>
       </header>
 

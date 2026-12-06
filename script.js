@@ -925,19 +925,33 @@
     stageEl: null,
     hud: {
       levelEl: null,
+      levelNameEl: null,
       levelSelectEl: null,
       levelMenuBtn: null,
       timerEl: null,
+      timerLabelEl: null,
       timerPillEl: null,
       waterEl: null,
       targetEl: null,
+      targetBarEl: null,
       contamEl: null,
       contamBarEl: null,
       contamPillEl: null,
       scoreEl: null,
+      progressPillEl: null,
+      progressBarEl: null,
+      levelProgressEl: null,
+      rotationPillEl: null,
+      mechNameEl: null,
+      mechAngleEl: null,
+      mechDirEl: null,
+      hazardPillEl: null,
+      hazardBadgeEl: null,
+      hazardTextEl: null,
       startBtn: null,
       restartBtn: null
     },
+    hudCache: {},
     menuEls: {
       mainMenuOverlay: null,
       mainMenuProgress: null,
@@ -1623,6 +1637,7 @@
         list[i].selected = false;
         list[i].isDragging = false;
       }
+      syncLiveHudTelemetry();
       return false;
     }
 
@@ -1658,6 +1673,7 @@
         list[i].isDragging = false;
       }
     }
+    syncLiveHudTelemetry();
     return true;
   }
 
@@ -3184,15 +3200,282 @@
   }
 
   /**
+   * Determine the highest-priority hazard warning or conservatory safety status.
+   * @returns {{tier: 'safe'|'caution'|'warning'|'danger', badge: string, text: string}}
+   */
+  function computeHazardTelemetry() {
+    if (gameState.levelLost) {
+      return {
+        tier: 'danger',
+        badge: gameState.loseReason === 'CONTAMINATION' ? 'CRITICAL' : 'FAILED',
+        text: gameState.loseMessage || 'Level failed — press Retry to try again'
+      };
+    }
+    if (gameState.levelCompleted) {
+      return {
+        tier: 'safe',
+        badge: 'RESTORED',
+        text: 'All conservatory targets delivered cleanly!'
+      };
+    }
+
+    const contamPct = Math.round(gameState.contamination);
+    const displayRemaining = gameState.timeLimit > 0
+      ? Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedSeconds))
+      : 0;
+    let warningTileMin = null;
+    for (let i = 0; i < gameState.unstableTiles.length; i += 1) {
+      const tile = gameState.unstableTiles[i];
+      if (tile.state === UNSTABLE_TILE_STATES.WARNING) {
+        if (warningTileMin === null || tile.countdown < warningTileMin) {
+          warningTileMin = tile.countdown;
+        }
+      }
+    }
+
+    if (contamPct >= 75) {
+      return {
+        tier: 'danger',
+        badge: 'CRITICAL',
+        text: 'CRITICAL SPORE CONTAMINATION (' + String(contamPct) + '%) — Shelter in Safe Zone!'
+      };
+    }
+    if (gameState.phase === 'PLAYING' && gameState.playerInSporeZone && gameState.sporeCycleState === SPORE_CYCLE_STATES.ACTIVE) {
+      return {
+        tier: 'danger',
+        badge: 'EXPOSED',
+        text: 'SPORE EXPOSURE (' + String(contamPct) + '%) — Leave spore cloud or enter Safe Zone!'
+      };
+    }
+    if (warningTileMin !== null) {
+      return {
+        tier: 'warning',
+        badge: 'UNSTABLE',
+        text: 'UNSTABLE TILE CRUMBLING — Move clear within ' + warningTileMin.toFixed(1) + 's!'
+      };
+    }
+    if (gameState.timeLimit > 0 && gameState.phase === 'PLAYING' && displayRemaining <= 20) {
+      return {
+        tier: 'danger',
+        badge: 'LOW TIME',
+        text: 'TIME CRITICAL — Only ' + String(displayRemaining) + 's remaining to fill all cisterns!'
+      };
+    }
+    if (gameState.playerInSafeZone) {
+      return {
+        tier: 'safe',
+        badge: 'SAFE ZONE',
+        text: gameState.sporeCycleState === SPORE_CYCLE_STATES.ACTIVE
+          ? 'Clean-air sanctuary active — shielded from spore surge'
+          : 'Clean-air sanctuary active — spores purifying'
+      };
+    }
+    if (gameState.phase === 'PLAYING' && gameState.sporeCycleState === SPORE_CYCLE_STATES.WARNING) {
+      const warnSec = Math.max(0.1, gameState.sporeCycleTimer).toFixed(1);
+      return {
+        tier: 'warning',
+        badge: 'SURGE SOON',
+        text: 'SPORE SURGE WARNING (' + warnSec + 's) — Move toward a Safe Zone!'
+      };
+    }
+    if (gameState.player.onIce && gameState.phase === 'PLAYING') {
+      return {
+        tier: 'caution',
+        badge: 'ICE FLOOR',
+        text: 'SLIPPERY ICE — Extended momentum active; brake gently!'
+      };
+    }
+    if (gameState.phase === 'PLAYING' && gameState.sporeCycleState === SPORE_CYCLE_STATES.ACTIVE) {
+      const actSec = Math.max(0.1, gameState.sporeCycleTimer).toFixed(1);
+      return {
+        tier: 'caution',
+        badge: 'SPORE SURGE',
+        text: 'SPORE CLOUDS ACTIVE (' + actSec + 's) — Avoid glowing spore zones'
+      };
+    }
+    const lvl = gameState.levels[gameState.activeLevelIndex];
+    if (lvl && lvl.isTutorial) {
+      return {
+        tier: 'safe',
+        badge: 'TUTORIAL',
+        text: 'Safe glasshouse — click the central Archimedes wheel and lift water (D → A)'
+      };
+    }
+    return {
+      tier: 'safe',
+      badge: 'CLEAR',
+      text: 'Conservatory atmosphere stable'
+    };
+  }
+
+  /**
+   * Compute live rotation summary for the active or hovered Archimedes mechanism.
+   * @returns {{id: string, name: string, angleDegrees: number, angleText: string, hintText: string, selected: boolean, active: boolean}}
+   */
+  function computeMechanismRotationTelemetry() {
+    const mechList = gameState.mechanisms && gameState.mechanisms.length > 0
+      ? gameState.mechanisms
+      : [gameState.mechanism];
+    const activeMech = mechList.find(function (m) { return m.selected; }) ||
+      mechList.find(function (m) { return m.hovered; }) ||
+      mechList.find(function (m) { return m.unlocked && !m.activated; }) ||
+      mechList[0] ||
+      gameState.mechanism;
+
+    const deg = Math.round(((activeMech ? activeMech.angle : 0) * 180) / Math.PI);
+    const angleText = (deg > 0 ? '+' : '') + String(deg) + '°';
+    const name = activeMech ? (activeMech.shortLabel || activeMech.label || 'Wheel') : 'Wheel';
+
+    let hintText = 'Click wheel to select';
+    if (activeMech) {
+      if (!activeMech.unlocked) {
+        hintText = 'Locked — complete prerequisite';
+      } else if (activeMech.frozen) {
+        hintText = 'Frozen — press A/D or click to shatter ice';
+      } else if (activeMech.selected) {
+        if (activeMech.angularVelocity > 0.08) {
+          hintText = 'Rotating CW → (D / →)';
+        } else if (activeMech.angularVelocity < -0.08) {
+          hintText = '← Rotating CCW (A / ←)';
+        } else {
+          hintText = 'Selected • A/← CCW • D/→ CW';
+        }
+      } else if (activeMech.activated) {
+        hintText = 'Activated ✓ • Select next wheel';
+      }
+    }
+
+    return {
+      id: activeMech ? activeMech.id : 'mech-2',
+      name: name,
+      angleDegrees: deg,
+      angleText: angleText,
+      hintText: hintText,
+      selected: Boolean(activeMech && activeMech.selected),
+      active: Boolean(activeMech && activeMech.selected && activeMech.unlocked)
+    };
+  }
+
+  /**
+   * Set textContent on a DOM node only when it changed to keep per-frame HUD sync fast.
+   * @param {string} key
+   * @param {HTMLElement|null} el
+   * @param {string} value
+   */
+  function setCachedText(key, el, value) {
+    if (!el) return;
+    if (gameState.hudCache[key] !== value) {
+      gameState.hudCache[key] = value;
+      el.textContent = value;
+    }
+  }
+
+  /**
+   * Update fast-changing real-time HUD readouts (timer, contamination meter, score,
+   * level progress bar, mechanism rotation telemetry, and hazard warning banner).
+   */
+  function syncLiveHudTelemetry() {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const hud = gameState.hud;
+
+    if (level) {
+      setCachedText('levelId', hud.levelEl, String(level.id));
+      setCachedText('levelName', hud.levelNameEl, level.title);
+    }
+
+    const displayTime = gameState.timeLimit > 0
+      ? Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedSeconds))
+      : gameState.elapsedSeconds;
+    if (hud.timerLabelEl) {
+      setCachedText('timerLabel', hud.timerLabelEl, gameState.timeLimit > 0 ? 'Countdown' : 'Timer');
+    }
+    setCachedText('timerVal', hud.timerEl, formatTimer(displayTime));
+    if (hud.timerPillEl && hud.timerPillEl.classList) {
+      const isTimerDanger = gameState.timeLimit > 0 && gameState.phase === 'PLAYING' && displayTime <= 20;
+      const isTimerWarn = gameState.timeLimit > 0 && gameState.phase === 'PLAYING' && displayTime > 20 && displayTime <= 45;
+      hud.timerPillEl.classList.toggle('is-danger', isTimerDanger);
+      hud.timerPillEl.classList.toggle('is-warning', isTimerWarn);
+    }
+
+    setCachedText('waterVal', hud.waterEl, String(gameState.waterCount));
+    setCachedText('targetVal', hud.targetEl, String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels));
+    const targetPct = gameState.targetParcels > 0
+      ? Math.round(Math.min(1, gameState.deliveredCount / gameState.targetParcels) * 100)
+      : 0;
+    if (hud.targetBarEl) {
+      const tWidth = String(targetPct) + '%';
+      if (gameState.hudCache.targetWidth !== tWidth) {
+        gameState.hudCache.targetWidth = tWidth;
+        hud.targetBarEl.style.width = tWidth;
+      }
+    }
+
+    const contamClamped = Math.min(100, Math.max(0, gameState.contamination));
+    const contamPct = Math.round(contamClamped);
+    setCachedText('contamVal', hud.contamEl, String(contamPct) + '%');
+    if (hud.contamBarEl) {
+      const cWidth = contamClamped.toFixed(1) + '%';
+      if (gameState.hudCache.contamWidth !== cWidth) {
+        gameState.hudCache.contamWidth = cWidth;
+        hud.contamBarEl.style.width = cWidth;
+      }
+    }
+    if (hud.contamPillEl && hud.contamPillEl.classList) {
+      hud.contamPillEl.classList.toggle('is-danger', contamPct >= 75);
+      hud.contamPillEl.classList.toggle('is-warning', contamPct >= 40 && contamPct < 75);
+    }
+
+    setCachedText('scoreVal', hud.scoreEl, String(gameState.score));
+
+    // Level Progress indicator
+    const clearedTotal = gameState.levels.filter(function (l) { return l.completed; }).length;
+    if (level) {
+      let extraStep = '';
+      if (level.aqueductMode) {
+        extraStep = ' • Step ' + String(Math.min(3, gameState.sequenceStep)) + '/3';
+      } else if (level.grandMode) {
+        extraStep = ' • Stage ' + String(Math.min(3, gameState.grandStage)) + '/2';
+      }
+      const progText = String(targetPct) + '% • Wing ' + String(level.id) + '/' + String(gameState.levels.length) +
+        ' (' + String(clearedTotal) + '/' + String(gameState.levels.length) + ' Cleared)' + extraStep;
+      setCachedText('progressText', hud.levelProgressEl, progText);
+      if (hud.progressBarEl) {
+        const pWidth = String(targetPct) + '%';
+        if (gameState.hudCache.progressWidth !== pWidth) {
+          gameState.hudCache.progressWidth = pWidth;
+          hud.progressBarEl.style.width = pWidth;
+        }
+      }
+    }
+
+    // Mechanism rotation telemetry
+    const rot = computeMechanismRotationTelemetry();
+    setCachedText('mechName', hud.mechNameEl, rot.name);
+    setCachedText('mechAngle', hud.mechAngleEl, rot.angleText);
+    setCachedText('mechDir', hud.mechDirEl, rot.hintText);
+    if (hud.rotationPillEl && hud.rotationPillEl.classList) {
+      hud.rotationPillEl.classList.toggle('is-active', rot.active);
+    }
+
+    // Clear hazard warning banner
+    const hz = computeHazardTelemetry();
+    setCachedText('hazardBadge', hud.hazardBadgeEl, hz.badge);
+    setCachedText('hazardText', hud.hazardTextEl, hz.text);
+    if (hud.hazardPillEl && hud.hazardPillEl.classList) {
+      hud.hazardPillEl.classList.toggle('hazard-safe', hz.tier === 'safe');
+      hud.hazardPillEl.classList.toggle('hazard-caution', hz.tier === 'caution');
+      hud.hazardPillEl.classList.toggle('hazard-warning', hz.tier === 'warning');
+      hud.hazardPillEl.classList.toggle('hazard-danger', hz.tier === 'danger');
+    }
+  }
+
+  /**
    * Synchronize HUD DOM readouts and button states with current gameState.
    */
   function syncHud() {
     const level = gameState.levels[gameState.activeLevelIndex];
     const hud = gameState.hud;
 
-    if (hud.levelEl && level) {
-      hud.levelEl.textContent = String(level.id);
-    }
     if (hud.levelSelectEl && level) {
       if (hud.levelSelectEl.options && hud.levelSelectEl.options.length > 0) {
         for (let i = 0; i < hud.levelSelectEl.options.length; i += 1) {
@@ -3208,42 +3491,11 @@
       }
       hud.levelSelectEl.value = String(level.id);
     }
-    if (hud.timerEl) {
-      const displayTime = gameState.timeLimit > 0
-        ? Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedSeconds))
-        : gameState.elapsedSeconds;
-      hud.timerEl.textContent = formatTimer(displayTime);
-      if (hud.timerPillEl && hud.timerPillEl.classList) {
-        hud.timerPillEl.classList.toggle(
-          'is-danger',
-          gameState.timeLimit > 0 && gameState.phase === 'PLAYING' && displayTime <= 20
-        );
-      }
-    }
-    if (hud.waterEl) {
-      hud.waterEl.textContent = String(gameState.waterCount);
-    }
-    if (hud.targetEl) {
-      hud.targetEl.textContent =
-        String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels);
-    }
-    const contamPct = Math.round(gameState.contamination);
-    if (hud.contamEl) {
-      hud.contamEl.textContent = String(contamPct) + '%';
-    }
-    if (hud.contamBarEl) {
-      hud.contamBarEl.style.width = String(contamPct) + '%';
-    }
-    if (hud.contamPillEl && hud.contamPillEl.classList) {
-      hud.contamPillEl.classList.toggle('is-danger', contamPct >= 75);
-    }
-    if (hud.scoreEl) {
-      hud.scoreEl.textContent = String(gameState.score);
-    }
     if (hud.startBtn) {
       hud.startBtn.disabled =
         gameState.phase === 'PLAYING' || gameState.levelCompleted || gameState.levelLost;
     }
+    syncLiveHudTelemetry();
     syncMenuUI();
   }
 
@@ -4866,6 +5118,8 @@
         gameState.ripples.splice(i, 1);
       }
     }
+
+    syncLiveHudTelemetry();
   }
 
   /**
@@ -9266,16 +9520,29 @@
     gameState.stageEl = document.getElementById('canvas-stage');
     gameState.hud = {
       levelEl: document.getElementById('hud-level'),
+      levelNameEl: document.getElementById('hud-level-name'),
       levelSelectEl: document.getElementById('hud-level-select'),
       levelMenuBtn: document.getElementById('btn-level-menu'),
       timerEl: document.getElementById('hud-timer'),
+      timerLabelEl: document.getElementById('hud-timer-label'),
       timerPillEl: document.getElementById('hud-timer-pill'),
       waterEl: document.getElementById('hud-water'),
       targetEl: document.getElementById('hud-target'),
+      targetBarEl: document.getElementById('hud-target-bar'),
       contamEl: document.getElementById('hud-contam'),
       contamBarEl: document.getElementById('hud-contam-bar'),
       contamPillEl: document.getElementById('hud-contam-pill'),
       scoreEl: document.getElementById('hud-score'),
+      progressPillEl: document.getElementById('hud-progress-pill'),
+      progressBarEl: document.getElementById('hud-progress-bar'),
+      levelProgressEl: document.getElementById('hud-level-progress'),
+      rotationPillEl: document.getElementById('hud-rotation-pill'),
+      mechNameEl: document.getElementById('hud-mech-name'),
+      mechAngleEl: document.getElementById('hud-mech-angle'),
+      mechDirEl: document.getElementById('hud-mech-dir'),
+      hazardPillEl: document.getElementById('hud-hazard-pill'),
+      hazardBadgeEl: document.getElementById('hud-hazard-badge'),
+      hazardTextEl: document.getElementById('hud-hazard-text'),
       startBtn: document.getElementById('btn-start'),
       restartBtn: document.getElementById('btn-restart')
     };
@@ -9367,6 +9634,8 @@
         level: level ? level.id : 1,
         levelTitle: level ? level.title : '',
         difficulty: level ? level.difficulty : 'Normal',
+        hudRotation: computeMechanismRotationTelemetry(),
+        hudHazard: computeHazardTelemetry(),
         completedLevels: gameState.completedLevelIds.slice(),
         completedCount: gameState.levels.filter(function (l) { return l.completed; }).length,
         unlockedCount: gameState.levels.filter(function (l) { return l.unlocked; }).length,
