@@ -107,7 +107,7 @@
   const PLAYER_CONFIG = Object.freeze({
     width: 30,
     height: 48,
-    spawnX: 362,
+    spawnX: 284,
     spawnY: 506,
     moveSpeed: 245,
     groundAccel: 1850,
@@ -116,21 +116,21 @@
     airDecel: 450,
     gravity: 1280,
     maxFallSpeed: 680,
-    jumpVelocity: -505,
+    jumpVelocity: -515,
     coyoteDuration: 0.09,
     jumpBufferDuration: 0.1
   });
 
   /**
-   * Solid and one-way stone conservatory platforms with collision boundaries.
+   * Solid stone conservatory platforms with full AABB collision boundaries.
    * Each platform's `y` defines its exact walkable top surface.
    */
   const CONSERVATORY_PLATFORMS = Object.freeze([
-    { id: 'main-terrace',    x: 18,   y: 506, width: 1244, height: 114, oneWay: false, visibleLedge: false },
-    { id: 'ledge-left',      x: 24,   y: 444, width: 52,   height: 14,  oneWay: true,  visibleLedge: true },
-    { id: 'plat-left-gap',   x: 314,  y: 430, width: 96,   height: 16,  oneWay: true,  visibleLedge: true },
-    { id: 'plat-right-gap',  x: 870,  y: 430, width: 96,   height: 16,  oneWay: true,  visibleLedge: true },
-    { id: 'ledge-right',     x: 1204, y: 444, width: 52,   height: 14,  oneWay: true,  visibleLedge: true }
+    { id: 'main-terrace',    x: 18,   y: 506, width: 1244, height: 114, solid: true, visibleLedge: false },
+    { id: 'ledge-left',      x: 24,   y: 452, width: 52,   height: 54,  solid: true, visibleLedge: true },
+    { id: 'plat-left-gap',   x: 314,  y: 422, width: 96,   height: 18,  solid: true, visibleLedge: true },
+    { id: 'plat-right-gap',  x: 870,  y: 422, width: 96,   height: 18,  solid: true, visibleLedge: true },
+    { id: 'ledge-right',     x: 1204, y: 452, width: 52,   height: 54,  solid: true, visibleLedge: true }
   ]);
 
   /** Central runtime state */
@@ -434,6 +434,9 @@
    */
   function restartGame() {
     resetLevelState();
+    if (gameState.canvas && typeof gameState.canvas.focus === 'function') {
+      gameState.canvas.focus();
+    }
   }
 
   /**
@@ -544,6 +547,7 @@
 
   /**
    * Handle keyboard press/release for the botanical explorer.
+   * Supports A/Left Arrow (left), D/Right Arrow (right), and Space/W/Up Arrow (jump).
    * @param {KeyboardEvent} event
    * @param {boolean} isDown
    */
@@ -562,15 +566,18 @@
         event.preventDefault();
       }
     } else if (
+      key === ' ' ||
+      code === 'Space' ||
       key === 'ArrowUp' ||
       key === 'w' ||
       key === 'W' ||
-      key === ' ' ||
-      code === 'Space' ||
       code === 'KeyW'
     ) {
       if (isDown && !gameState.keys.jumpHeld) {
         gameState.player.jumpBufferTimer = PLAYER_CONFIG.jumpBufferDuration;
+      } else if (!isDown && gameState.player.vy < -140) {
+        // Variable jump height for crisp short-hops when Space is released early
+        gameState.player.vy *= 0.56;
       }
       gameState.keys.jumpHeld = isDown;
       if (key === 'ArrowUp' || key === ' ' || code === 'Space') {
@@ -634,7 +641,8 @@
   }
 
   /**
-   * Update explorer physics, platform collisions, state machine, and animation timers.
+   * Update explorer physics, axis-separated solid platform collisions,
+   * ground detection, world bounds, state machine, and animation timers.
    * @param {number} dt
    */
   function updatePlayer(dt) {
@@ -642,7 +650,7 @@
     const keys = gameState.keys;
     const halfW = p.width / 2;
 
-    // 1. Horizontal movement with smooth acceleration & deceleration
+    // 1. Horizontal velocity with smooth acceleration & deceleration
     const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     const accel = p.onGround ? PLAYER_CONFIG.groundAccel : PLAYER_CONFIG.airAccel;
     const decel = p.onGround ? PLAYER_CONFIG.groundDecel : PLAYER_CONFIG.airDecel;
@@ -662,7 +670,7 @@
       }
     }
 
-    // 2. Coyote time & buffered jump trigger
+    // 2. Coyote time & buffered Space jump trigger
     if (p.onGround) {
       p.coyoteTimer = PLAYER_CONFIG.coyoteDuration;
     } else {
@@ -683,14 +691,9 @@
       spawnDustPuffs(p.x, p.y, 4);
     }
 
-    // 3. Apply gravity & integrate position
-    p.vy = Math.min(PLAYER_CONFIG.maxFallSpeed, p.vy + PLAYER_CONFIG.gravity * dt);
-
-    const prevBottom = p.y;
+    // 3. Axis-Separated Horizontal Movement + Solid X Collision + World Bounds
     p.x += p.vx * dt;
-    p.y += p.vy * dt;
 
-    // 4. World horizontal boundary collisions (inside conservatory walls)
     const minX = 24 + halfW;
     const maxX = GAME_CONFIG.worldWidth - 24 - halfW;
     if (p.x < minX) {
@@ -701,31 +704,74 @@
       p.vx = 0;
     }
 
-    // 5. Platform collision resolution (AABB overlap + top-surface snapping)
+    let bounds = getPlayerBounds();
+    for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
+      const plat = CONSERVATORY_PLATFORMS[i];
+      if (!plat.solid) {
+        continue;
+      }
+      const overlapsY = bounds.bottom > plat.y + 1 && bounds.top < plat.y + plat.height - 1;
+      const overlapsX = bounds.right > plat.x && bounds.left < plat.x + plat.width;
+      if (overlapsY && overlapsX) {
+        if (p.vx > 0) {
+          p.x = plat.x - halfW;
+        } else if (p.vx < 0) {
+          p.x = plat.x + plat.width + halfW;
+        }
+        p.vx = 0;
+        bounds = getPlayerBounds();
+      }
+    }
+
+    // 4. Axis-Separated Vertical Movement (Gravity) + Solid Y Collision + Ground Detection
+    p.vy = Math.min(PLAYER_CONFIG.maxFallSpeed, p.vy + PLAYER_CONFIG.gravity * dt);
+    p.y += p.vy * dt;
+
+    // Prevent jumping above greenhouse ceiling boundary
+    const minBottomY = 18 + p.height;
+    if (p.y < minBottomY) {
+      p.y = minBottomY;
+      if (p.vy < 0) {
+        p.vy = 0;
+      }
+    }
+
     const wasOnGround = p.onGround;
     p.onGround = false;
-    const bounds = getPlayerBounds();
+    bounds = getPlayerBounds();
 
     for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
       const plat = CONSERVATORY_PLATFORMS[i];
-      const overlapsX = bounds.right > plat.x + 2 && bounds.left < plat.x + plat.width - 2;
-      if (!overlapsX) {
+      if (!plat.solid) {
         continue;
       }
-
-      const crossedTop = prevBottom <= plat.y + 4 && p.y >= plat.y;
-      if (p.vy >= 0 && crossedTop) {
-        p.y = plat.y;
-        p.vy = 0;
-        p.onGround = true;
-        break;
+      const overlapsX = bounds.right > plat.x + 1 && bounds.left < plat.x + plat.width - 1;
+      const overlapsY = bounds.bottom > plat.y && bounds.top < plat.y + plat.height;
+      if (overlapsX && overlapsY) {
+        if (p.vy >= 0) {
+          p.y = plat.y;
+          p.vy = 0;
+          p.onGround = true;
+        } else if (p.vy < 0) {
+          p.y = plat.y + plat.height + p.height;
+          p.vy = 0;
+        }
+        bounds = getPlayerBounds();
       }
+    }
 
-      if (!plat.oneWay && p.y > plat.y) {
-        p.y = plat.y;
-        p.vy = 0;
-        p.onGround = true;
-        break;
+    // Explicit 1px downward ground probe so resting contact stays stable
+    if (!p.onGround && p.vy >= 0) {
+      for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
+        const plat = CONSERVATORY_PLATFORMS[i];
+        const overlapsX = bounds.right > plat.x + 1 && bounds.left < plat.x + plat.width - 1;
+        const touchingTop = bounds.bottom >= plat.y - 0.5 && bounds.bottom <= plat.y + 1.5;
+        if (overlapsX && touchingTop) {
+          p.y = plat.y;
+          p.vy = 0;
+          p.onGround = true;
+          break;
+        }
       }
     }
 
@@ -1759,8 +1805,8 @@
 
     const message =
       gameState.phase === 'IDLE'
-        ? 'Move: A/D or Arrows • Jump: W/Up/Space • Press "Start Game" for Level 1'
-        : 'Move: A/D or Arrows • Jump: W/Up/Space • Tap mossy tiles to irrigate flora';
+        ? 'Move: A/D or Left/Right • Jump: Space • Press "Start Game" for Level 1'
+        : 'Move: A/D or Left/Right • Jump: Space • Tap mossy tiles to irrigate flora';
 
     ctx.fillText(message, w / 2, 567);
     ctx.restore();
