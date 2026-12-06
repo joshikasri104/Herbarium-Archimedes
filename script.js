@@ -147,7 +147,31 @@
         exposureRate: 50
       }
     },
-    { id: 5, code: 'V',    title: 'Canopy Fulcrum',      specimen: 'Quercus robur',        difficulty: 'Hard',   isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, timeLimit: 165, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 6, 'left-siphon': 6 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
+    {
+      id: 5,
+      code: 'V',
+      title: 'Frozen Herbarium',
+      specimen: 'Quercus robur',
+      difficulty: 'Hard',
+      isTutorial: false,
+      grid: { cols: 7, rows: 6 },
+      water: 4,
+      maxParcels: 4,
+      timeLimit: 135,
+      cisternIds: ['ice-west-cistern', 'ice-east-cistern'],
+      cisternTargets: { 'ice-west-cistern': 2, 'ice-east-cistern': 2 },
+      splitLanes: false,
+      aqueductMode: false,
+      frozenMode: true,
+      enableUnstableTiles: true,
+      enableSporeHazards: true,
+      sporeConfig: {
+        calmDuration: 1.1,
+        warningDuration: 1.0,
+        activeDuration: 8.5,
+        exposureRate: 60
+      }
+    },
     { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 6 }, water: 14, maxParcels: 4, timeLimit: 180, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 7, 'left-siphon': 7 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
     { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 7 }, water: 16, maxParcels: 4, timeLimit: 195, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 8, 'left-siphon': 8 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
     { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 9, rows: 7 }, water: 18, maxParcels: 4, timeLimit: 210, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 9, 'left-siphon': 9 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true }
@@ -196,8 +220,11 @@
     spawnX: 284,
     spawnY: 506,
     moveSpeed: 245,
+    iceMoveSpeed: 290,
     groundAccel: 1850,
     groundDecel: 2100,
+    iceAccel: 560,
+    iceDecel: 135,
     airAccel: 1350,
     airDecel: 450,
     gravity: 1280,
@@ -224,6 +251,56 @@
     { id: 'garden-sanctuary-e', x: 1060, y: 356, width: 96, height: 18, solid: true, visibleLedge: true, isSafePlatform: true },
     { id: 'garden-canopy-w',    x: 206,  y: 268, width: 88, height: 16, solid: true, visibleLedge: true, isSafePlatform: true },
     { id: 'garden-canopy-e',    x: 986,  y: 268, width: 88, height: 16, solid: true, visibleLedge: true, isSafePlatform: true }
+  ]);
+
+  const FROZEN_EXTRA_PLATFORMS = Object.freeze([
+    { id: 'ice-ledge-w',   x: 420, y: 352, width: 92,  height: 16, solid: true, visibleLedge: true, isIcy: true },
+    { id: 'ice-shelf-mid', x: 528, y: 408, width: 224, height: 16, solid: true, visibleLedge: true, isIcy: true },
+    { id: 'ice-ledge-e',   x: 768, y: 352, width: 92,  height: 16, solid: true, visibleLedge: true, isIcy: true }
+  ]);
+
+  const FROZEN_MECHANISM_SPECS = Object.freeze([
+    {
+      id: 'mech-frost-west',
+      order: 1,
+      label: 'West Frost Wheel',
+      shortLabel: 'West Frost',
+      pivotX: 306,
+      pivotY: 294,
+      armRadius: 92,
+      armCount: 6,
+      intakeX: 306,
+      intakeY: 386,
+      sumpSpawnX: 256,
+      sumpSpawnY: 394,
+      targetCpId: 'ice-west-cistern',
+      frozen: true,
+      iceHealth: 3
+    },
+    {
+      id: 'mech-frost-east',
+      order: 2,
+      label: 'East Frost Wheel',
+      shortLabel: 'East Frost',
+      pivotX: 974,
+      pivotY: 294,
+      armRadius: 92,
+      armCount: 6,
+      intakeX: 974,
+      intakeY: 386,
+      sumpSpawnX: 924,
+      sumpSpawnY: 394,
+      targetCpId: 'ice-east-cistern',
+      frozen: true,
+      iceHealth: 3
+    }
+  ]);
+
+  const ICE_OBSTACLE_SPECS = Object.freeze([
+    { id: 'ice-pillar-mid',   kind: 'monolith', x: 622, y: 454, width: 36, height: 52, solid: true },
+    { id: 'ice-pillar-shelf', kind: 'monolith', x: 624, y: 362, width: 32, height: 46, solid: true },
+    { id: 'ice-seal-west',    kind: 'seal',     x: 218, y: 244, width: 42, height: 22, cpId: 'ice-west-cistern', solid: false },
+    { id: 'ice-seal-east',    kind: 'seal',     x: 1062, y: 244, width: 42, height: 22, cpId: 'ice-east-cistern', solid: false }
   ]);
   /** Unstable floor tile states, timings, and placement blueprints */
   const UNSTABLE_TILE_STATES = Object.freeze({
@@ -547,6 +624,8 @@
     tileDebris: [],
     temporaryBridges: [],
     brokenChannels: [],
+    iceObstacles: [],
+    iceShards: [],
     rotatingMechanisms: [],
     mechanisms: [],
     sequenceStep: 1,
@@ -574,6 +653,7 @@
       facing: 1,
       state: PLAYER_STATES.IDLE,
       onGround: true,
+      onIce: false,
       walkCycle: 0,
       animTime: 0,
       blinkTimer: 2.4,
@@ -639,13 +719,14 @@
         cisternTargets: bp.cisternTargets ? Object.assign({}, bp.cisternTargets) : null,
         splitLanes: Boolean(bp.splitLanes),
         aqueductMode: Boolean(bp.aqueductMode),
+        frozenMode: Boolean(bp.frozenMode),
         denseGarden: Boolean(bp.denseGarden),
         extraSafePlatforms: Boolean(bp.extraSafePlatforms),
         rotatingHazards: Boolean(bp.rotatingHazards),
         enableUnstableTiles: bp.enableUnstableTiles !== false,
         enableSporeHazards: bp.enableSporeHazards !== false,
         sporeConfig: bp.sporeConfig ? Object.assign({}, bp.sporeConfig) : null,
-        unlocked: index <= 3,
+        unlocked: index <= 4,
         completed: false
       };
     });
@@ -717,6 +798,10 @@
       targetCpId: spec.targetCpId,
       unlocked: Boolean(unlocked),
       activated: false,
+      frozen: Boolean(spec.frozen),
+      iceHealth: typeof spec.iceHealth === 'number' ? spec.iceHealth : 0,
+      iceMaxHealth: typeof spec.iceHealth === 'number' ? spec.iceHealth : 0,
+      iceCrackProgress: 0,
       angle: 0,
       targetAngle: 0,
       angularVelocity: 0,
@@ -732,6 +817,77 @@
       arms: createMechanismArms(spec.armCount),
       waterDrops: []
     };
+  }
+
+  /**
+   * Spawn crystalline ice shard particles for ice-breaking visual effects.
+   * @param {number} x
+   * @param {number} y
+   * @param {number} count
+   */
+  function spawnIceShards(x, y, count) {
+    for (let i = 0; i < count; i += 1) {
+      const ang = (i / count) * Math.PI * 2 + (i % 3) * 0.25;
+      const spd = 65 + (i % 4) * 42;
+      gameState.iceShards.push({
+        x: x + Math.cos(ang) * 12,
+        y: y + Math.sin(ang) * 12,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 90,
+        size: 4 + (i % 4) * 2.2,
+        rot: ang,
+        rotSpeed: (i % 2 === 0 ? 1 : -1) * (4 + (i % 3) * 2),
+        alpha: 1
+      });
+    }
+  }
+
+  /**
+   * Strike frozen ice casing on an Archimedes mechanism to crack and shatter it.
+   * @param {Object} mech
+   */
+  function crackMechanismIce(mech) {
+    if (!mech || !mech.frozen) {
+      return;
+    }
+    mech.iceHealth = Math.max(0, mech.iceHealth - 1);
+    spawnIceShards(mech.pivotX, mech.pivotY, 10);
+    if (mech.iceHealth === 0) {
+      mech.frozen = false;
+      spawnIceShards(mech.pivotX, mech.pivotY, 18);
+      gameState.ripples.push({ x: mech.pivotX, y: mech.pivotY, radius: 18, alpha: 0.95 });
+      gameState.liftFeedbacks.push({
+        x: mech.pivotX,
+        y: mech.pivotY - mech.armRadius - 10,
+        text: 'ICE SHATTERED!',
+        alpha: 1
+      });
+    } else {
+      gameState.liftFeedbacks.push({
+        x: mech.pivotX,
+        y: mech.pivotY - mech.armRadius - 10,
+        text: 'ICE CRACKING (' + String(mech.iceHealth) + ')',
+        alpha: 1
+      });
+    }
+  }
+
+  /**
+   * Update flying ice-breaking shard particles.
+   * @param {number} dt
+   */
+  function updateIceShards(dt) {
+    for (let i = gameState.iceShards.length - 1; i >= 0; i -= 1) {
+      const sh = gameState.iceShards[i];
+      sh.vy += 540 * dt;
+      sh.x += sh.vx * dt;
+      sh.y += sh.vy * dt;
+      sh.rot += sh.rotSpeed * dt;
+      sh.alpha -= dt * 1.1;
+      if (sh.alpha <= 0 || sh.y > GAME_CONFIG.worldHeight + 30) {
+        gameState.iceShards.splice(i, 1);
+      }
+    }
   }
 
   /**
@@ -765,6 +921,10 @@
     mech.targetCpId = 'cistern-funnel';
     mech.unlocked = true;
     mech.activated = false;
+    mech.frozen = false;
+    mech.iceHealth = 0;
+    mech.iceMaxHealth = 0;
+    mech.iceCrackProgress = 0;
     mech.angle = 0;
     mech.targetAngle = 0;
     mech.angularVelocity = 0;
@@ -780,7 +940,28 @@
     mech.waterDrops = [];
 
     gameState.sequenceStep = 1;
-    if (level && level.aqueductMode) {
+    gameState.iceShards = [];
+    if (level && level.frozenMode) {
+      gameState.mechanisms = FROZEN_MECHANISM_SPECS.map(function (spec) {
+        return createMechanismInstance(spec, true);
+      });
+      gameState.temporaryBridges = [];
+      gameState.brokenChannels = [];
+      gameState.iceObstacles = ICE_OBSTACLE_SPECS.map(function (spec) {
+        return {
+          id: spec.id,
+          kind: spec.kind,
+          x: spec.x,
+          y: spec.y,
+          width: spec.width,
+          height: spec.height,
+          cpId: spec.cpId || null,
+          solid: Boolean(spec.solid),
+          broken: false
+        };
+      });
+    } else if (level && level.aqueductMode) {
+      gameState.iceObstacles = [];
       gameState.mechanisms = AQUEDUCT_MECHANISM_SPECS.map(function (spec) {
         if (spec.id === 'mech-2') {
           mech.id = spec.id;
@@ -826,6 +1007,7 @@
       gameState.mechanisms = [mech];
       gameState.temporaryBridges = [];
       gameState.brokenChannels = [];
+      gameState.iceObstacles = [];
     }
   }
 
@@ -892,6 +1074,22 @@
     const targetsMap = level && level.cisternTargets ? level.cisternTargets : {};
 
     const allPoints = [
+      new WaterCollectionPoint({
+        id: 'ice-west-cistern',
+        label: 'West Glacier Cistern',
+        x: 218,
+        y: 244,
+        radius: 30,
+        targetCount: targetsMap['ice-west-cistern'] || 2
+      }),
+      new WaterCollectionPoint({
+        id: 'ice-east-cistern',
+        label: 'East Glacier Cistern',
+        x: 1062,
+        y: 244,
+        radius: 30,
+        targetCount: targetsMap['ice-east-cistern'] || 2
+      }),
       new WaterCollectionPoint({
         id: 'aqueduct-west',
         label: 'Target 1: West Conduit',
@@ -1091,6 +1289,11 @@
    */
   function getActiveBasePlatforms() {
     const level = gameState.levels[gameState.activeLevelIndex];
+    if (level && level.frozenMode) {
+      return CONSERVATORY_PLATFORMS.concat(FROZEN_EXTRA_PLATFORMS).map(function (plat) {
+        return Object.assign({}, plat, { isIcy: true });
+      });
+    }
     if (level && level.extraSafePlatforms) {
       return CONSERVATORY_PLATFORMS.concat(LEVEL3_SAFE_PLATFORMS);
     }
@@ -1125,6 +1328,12 @@
       const bridge = gameState.temporaryBridges[b];
       if (bridge.collidable) {
         list.push(bridge);
+      }
+    }
+    for (let o = 0; o < gameState.iceObstacles.length; o += 1) {
+      const obs = gameState.iceObstacles[o];
+      if (obs.solid && !obs.broken) {
+        list.push(obs);
       }
     }
     return list;
@@ -1305,7 +1514,7 @@
    */
   function createSporeClouds() {
     const level = gameState.levels[gameState.activeLevelIndex];
-    const specs = level && level.denseGarden ? SPORE_CLOUD_SPECS_GARDEN : SPORE_CLOUD_SPECS;
+    const specs = level && (level.denseGarden || level.frozenMode) ? SPORE_CLOUD_SPECS_GARDEN : SPORE_CLOUD_SPECS;
     return specs.map(function (spec) {
       const pos = getSporeCloudPosition(spec, 0);
       return {
@@ -1576,7 +1785,7 @@
     gameState.lastDeliveredLabel = '';
     gameState.nextParcelId = 1;
     gameState.waterCollectionPoints = createWaterCollectionPoints();
-    if (level && level.aqueductMode) {
+    if (level && (level.aqueductMode || level.frozenMode)) {
       gameState.waterParcels = gameState.mechanisms.map(function (m) {
         return spawnWaterParcel(true, 'center', m);
       });
@@ -2085,6 +2294,9 @@
           : null;
         if (hitMech) {
           if (selectMechanism(true, hitMech.id)) {
+            if (hitMech.frozen) {
+              crackMechanismIce(hitMech);
+            }
             hitMech.isDragging = true;
             hitMech.dragLastPointerAngle = Math.atan2(pt.y - hitMech.pivotY, pt.x - hitMech.pivotX);
           }
@@ -2117,14 +2329,19 @@
     const moveDir = anyMechSelected
       ? 0
       : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    const accel = p.onGround ? PLAYER_CONFIG.groundAccel : PLAYER_CONFIG.airAccel;
-    const decel = p.onGround ? PLAYER_CONFIG.groundDecel : PLAYER_CONFIG.airDecel;
+    const maxMoveSpeed = p.onIce ? PLAYER_CONFIG.iceMoveSpeed : PLAYER_CONFIG.moveSpeed;
+    const accel = p.onGround
+      ? (p.onIce ? PLAYER_CONFIG.iceAccel : PLAYER_CONFIG.groundAccel)
+      : PLAYER_CONFIG.airAccel;
+    const decel = p.onGround
+      ? (p.onIce ? PLAYER_CONFIG.iceDecel : PLAYER_CONFIG.groundDecel)
+      : PLAYER_CONFIG.airDecel;
 
     if (moveDir !== 0) {
       p.facing = moveDir;
       p.vx += moveDir * accel * dt;
-      if (Math.abs(p.vx) > PLAYER_CONFIG.moveSpeed) {
-        p.vx = moveDir * PLAYER_CONFIG.moveSpeed;
+      if (Math.abs(p.vx) > maxMoveSpeed) {
+        p.vx = moveDir * maxMoveSpeed;
       }
     } else if (p.vx !== 0) {
       const drop = decel * dt;
@@ -2249,6 +2466,7 @@
     if (p.onGround && standingPlatform && standingPlatform.isUnstable) {
       triggerUnstableTile(standingPlatform);
     }
+    p.onIce = Boolean(p.onGround && standingPlatform && standingPlatform.isIcy);
 
     if (!wasOnGround && p.onGround) {
       p.scaleX = 1.14;
@@ -2498,7 +2716,7 @@
       ? gameState.mechanisms
       : [gameState.mechanism];
 
-    if (level && level.aqueductMode) {
+    if (level && (level.aqueductMode || level.frozenMode)) {
       for (let mi = 0; mi < mechList.length; mi += 1) {
         const m = mechList[mi];
         const targetCp = gameState.waterCollectionPoints.find(function (pt) {
@@ -2623,7 +2841,7 @@
       if (parcel.state === PARCEL_STATES.IDLE) {
         // Glide smoothly from sump spawn toward its lane's intake gate with gentle wave bob
         const targetIntakeX =
-          level && level.aqueductMode
+          level && (level.aqueductMode || level.frozenMode)
             ? parcelMech.intakeX
             : parcel.lane === 'west'
               ? PARCEL_PHYSICS.westIntakeX
@@ -2631,7 +2849,7 @@
                 ? PARCEL_PHYSICS.eastIntakeX
                 : PARCEL_PHYSICS.intakeX;
         const baseIntakeY =
-          level && level.aqueductMode
+          level && (level.aqueductMode || level.frozenMode)
             ? parcelMech.intakeY
             : parcel.lane === 'center'
               ? PARCEL_PHYSICS.intakeY
@@ -2653,9 +2871,9 @@
           gameState.solidCollisionsResolved += 1;
         }
 
-        // Circle collision between IDLE water parcel and empty mechanism buckets (when mechanism unlocked)
+        // Circle collision between IDLE water parcel and empty mechanism buckets (when unlocked & thawed)
         const parcelCircle = parcel.getCollisionCircle();
-        if (parcelMech.unlocked) {
+        if (parcelMech.unlocked && !parcelMech.frozen) {
           for (let a = 0; a < armTips.length; a += 1) {
             const tip = armTips[a];
             if (tip.arm.hasParcel) {
@@ -2757,7 +2975,7 @@
           if (cp.collectedCount >= cp.targetCount) {
             continue;
           }
-          if (level && level.aqueductMode && cp.id !== parcelMech.targetCpId) {
+          if (level && (level.aqueductMode || level.frozenMode) && cp.id !== parcelMech.targetCpId) {
             continue;
           }
           if (parcel.lane === 'west' && cp.id !== 'left-siphon') {
@@ -2783,6 +3001,22 @@
                   });
                 }
                 break;
+              }
+            }
+            if (level && level.frozenMode) {
+              const iceSeal = gameState.iceObstacles.find(function (obs) {
+                return obs.kind === 'seal' && obs.cpId === cp.id && !obs.broken;
+              });
+              if (iceSeal) {
+                iceSeal.broken = true;
+                spawnIceShards(cp.x, cp.y, 16);
+                gameState.ripples.push({ x: cp.x, y: cp.y, radius: 14, alpha: 0.9 });
+                gameState.liftFeedbacks.push({
+                  x: cp.x,
+                  y: cp.y - 22,
+                  text: 'ICE SEAL SHATTERED!',
+                  alpha: 1
+                });
               }
             }
             parcelMech.pourAligned = true;
@@ -2894,13 +3128,27 @@
     for (let mi = 0; mi < mechList.length; mi += 1) {
       const m = mechList[mi];
 
-      // 1. Keyboard rotation when this mechanism is selected & unlocked
+      // 1. Keyboard rotation or ice-breaking torque when this mechanism is selected & unlocked
       if (m.selected && m.unlocked && !m.isDragging) {
         const rotDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
         if (rotDir !== 0) {
-          m.targetAngle = clampMechanismAngle(
-            m.targetAngle + rotDir * MECHANISM_LIMITS.keyRotateSpeed * dt
-          );
+          if (m.frozen) {
+            m.iceCrackProgress += dt * 3.0;
+            if (m.iceCrackProgress >= 0.45) {
+              m.iceCrackProgress = 0;
+              crackMechanismIce(m);
+            }
+          } else {
+            m.targetAngle = clampMechanismAngle(
+              m.targetAngle + rotDir * MECHANISM_LIMITS.keyRotateSpeed * dt
+            );
+          }
+        }
+      } else if (m.frozen && m.isDragging) {
+        m.iceCrackProgress += dt * 3.4;
+        if (m.iceCrackProgress >= 0.45) {
+          m.iceCrackProgress = 0;
+          crackMechanismIce(m);
         }
       }
 
@@ -2969,6 +3217,7 @@
     updatePlayer(dt);
     updateUnstableTiles(dt);
     updateTemporaryBridges(dt);
+    updateIceShards(dt);
     updateRotatingMechanisms(dt);
     updateMechanism(dt);
     updateContaminationSystem(dt);
@@ -3452,6 +3701,32 @@
       }
     }
 
+    // Level 5 Frozen Herbarium frost haze, glacial skylight tint & hanging icicles
+    if (levelBg && levelBg.frozenMode) {
+      const frostSky = ctx.createLinearGradient(0, 18, 0, 510);
+      frostSky.addColorStop(0, 'rgba(130, 218, 255, 0.2)');
+      frostSky.addColorStop(0.55, 'rgba(72, 146, 184, 0.14)');
+      frostSky.addColorStop(1, 'rgba(14, 38, 52, 0.36)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = frostSky;
+      ctx.fillRect(34, 24, w - 68, 484);
+
+      // Hanging glacial icicles along upper glass rafters
+      ctx.fillStyle = 'rgba(186, 242, 255, 0.65)';
+      ctx.strokeStyle = 'rgba(235, 252, 255, 0.8)';
+      ctx.lineWidth = 1;
+      for (let ic = 72; ic < w - 60; ic += 44) {
+        const icLen = 14 + ((ic * 7) % 24);
+        ctx.beginPath();
+        ctx.moveTo(ic - 5, 84);
+        ctx.lineTo(ic + 5, 84);
+        ctx.lineTo(ic, 84 + icLen);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -3554,11 +3829,26 @@
     }
 
     // Channel stone lip highlight
-    ctx.fillStyle = pal.stoneEdge;
+    const levelAq = gameState.levels[gameState.activeLevelIndex];
+    ctx.fillStyle = levelAq && levelAq.frozenMode ? '#8be2ff' : pal.stoneEdge;
     ctx.fillRect(24, chanY + chanH, w - 48, 3);
 
+    // Frozen ice sheet & crack fractures across lower terrace water channel (Level 5)
+    if (levelAq && levelAq.frozenMode) {
+      ctx.fillStyle = 'rgba(196, 244, 255, 0.38)';
+      ctx.fillRect(24, chanY, w - 48, chanH);
+      ctx.strokeStyle = 'rgba(232, 252, 255, 0.65)';
+      ctx.lineWidth = 1.25;
+      for (let fx = 60; fx < w - 80; fx += 95) {
+        ctx.beginPath();
+        ctx.moveTo(fx, chanY + 2);
+        ctx.lineTo(fx + 18, chanY + 13);
+        ctx.lineTo(fx + 8, chanY + chanH - 2);
+        ctx.stroke();
+      }
+    }
+
     // Level 4 Broken Water Channels (fractured aqueduct masonry + leaking water breaches)
-    const levelAq = gameState.levels[gameState.activeLevelIndex];
     if (levelAq && levelAq.aqueductMode && gameState.brokenChannels.length > 0) {
       for (let bc = 0; bc < gameState.brokenChannels.length; bc += 1) {
         const ch = gameState.brokenChannels[bc];
@@ -3665,7 +3955,7 @@
    */
   function renderHydroVessel(ctx) {
     const level = gameState.levels[gameState.activeLevelIndex];
-    if (level && level.aqueductMode) {
+    if (level && (level.aqueductMode || level.frozenMode)) {
       return;
     }
     const pal = GAME_CONFIG.palette;
@@ -3941,6 +4231,10 @@
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderWaterCollectionContainer(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (level && level.frozenMode) {
+      return;
+    }
     const mech = gameState.mechanism;
     const pal = GAME_CONFIG.palette;
     const tankX = 770;
@@ -4723,21 +5017,44 @@
       ctx.stroke();
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = mech.activated ? pal.emerald : mech.unlocked ? pal.brassBright : pal.sageMuted;
+      ctx.fillStyle = mech.activated
+        ? pal.emerald
+        : mech.frozen
+          ? '#9ee8ff'
+          : mech.unlocked
+            ? pal.brassBright
+            : pal.sageMuted;
       ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
       const badgeText = mech.activated
         ? mech.shortLabel + ' ✓'
-        : mech.unlocked
-          ? mech.shortLabel + ' (CLICK)'
-          : mech.shortLabel + ' LOCKED';
+        : mech.frozen
+          ? mech.shortLabel + ' FROZEN (' + String(mech.iceHealth) + ')'
+          : mech.unlocked
+            ? mech.shortLabel + ' (CLICK)'
+            : mech.shortLabel + ' LOCKED';
       ctx.fillText(badgeText, cx, cy - mech.armRadius - 14);
     }
 
     if (mech.selected || mech.hovered) {
-      ctx.strokeStyle = mech.selected ? 'rgba(111, 211, 152, 0.5)' : 'rgba(242, 207, 131, 0.35)';
+      ctx.strokeStyle = mech.frozen
+        ? 'rgba(130, 228, 255, 0.7)'
+        : mech.selected
+          ? 'rgba(111, 211, 152, 0.5)'
+          : 'rgba(242, 207, 131, 0.35)';
       ctx.lineWidth = mech.selected ? 3 : 2;
       ctx.beginPath();
       ctx.arc(cx, cy, mech.armRadius + 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Translucent frost shell overlay when frozen
+    if (mech.frozen) {
+      ctx.fillStyle = 'rgba(165, 232, 255, 0.24)';
+      ctx.strokeStyle = '#b9f3ff';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, mech.armRadius * 0.88, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
     }
 
@@ -4847,296 +5164,254 @@
     ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
     ctx.fillText('ANGLE: ' + angleLabel + '  •  ' + modeLabel, cx, 108);
 
-    // 3. Central limestone dais & lower water sump basin
-    ctx.fillStyle = pal.stoneFace;
-    ctx.strokeStyle = pal.brassSoft;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    traceRoundedRect(ctx, 472, 466, 336, 40, 8);
-    ctx.fill();
-    ctx.stroke();
+    // 3. Center mechanism assembly (rendered on Levels 1-4; Level 5 uses dual wing Frost Wheels)
+    if (!level || !level.frozenMode) {
+      ctx.fillStyle = pal.stoneFace;
+      ctx.strokeStyle = pal.brassSoft;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      traceRoundedRect(ctx, 472, 466, 336, 40, 8);
+      ctx.fill();
+      ctx.stroke();
 
-    // Sump basin walls
-    ctx.fillStyle = '#0d2018';
-    ctx.strokeStyle = pal.brass;
-    ctx.lineWidth = 1.75;
-    ctx.beginPath();
-    traceRoundedRect(ctx, 546, 412, 188, 54, 10);
-    ctx.fill();
-    ctx.stroke();
+      ctx.fillStyle = '#0d2018';
+      ctx.strokeStyle = pal.brass;
+      ctx.lineWidth = 1.75;
+      ctx.beginPath();
+      traceRoundedRect(ctx, 546, 412, 188, 54, 10);
+      ctx.fill();
+      ctx.stroke();
 
-    // Shimmering aqua water inside lower sump
-    ctx.save();
-    ctx.beginPath();
-    traceRoundedRect(ctx, 550, 420, 180, 42, 8);
-    ctx.clip();
-    const sumpGrad = ctx.createLinearGradient(0, 420, 0, 462);
-    sumpGrad.addColorStop(0, pal.aquaMid);
-    sumpGrad.addColorStop(1, pal.aquaDeep);
-    ctx.fillStyle = sumpGrad;
-    ctx.fillRect(550, 424, 180, 38);
+      ctx.save();
+      ctx.beginPath();
+      traceRoundedRect(ctx, 550, 420, 180, 42, 8);
+      ctx.clip();
+      const sumpGrad = ctx.createLinearGradient(0, 420, 0, 462);
+      sumpGrad.addColorStop(0, pal.aquaMid);
+      sumpGrad.addColorStop(1, pal.aquaDeep);
+      ctx.fillStyle = sumpGrad;
+      ctx.fillRect(550, 424, 180, 38);
 
-    ctx.strokeStyle = 'rgba(195, 248, 255, 0.5)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (let sx = 550; sx <= 730; sx += 6) {
-      const sy = 425 + Math.sin(sx * 0.08 + gameState.animationTime * 3.5) * 2;
-      if (sx === 550) {
-        ctx.moveTo(sx, sy);
+      ctx.strokeStyle = 'rgba(195, 248, 255, 0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let sx = 550; sx <= 730; sx += 6) {
+        const sy = 425 + Math.sin(sx * 0.08 + gameState.animationTime * 3.5) * 2;
+        if (sx === 550) {
+          ctx.moveTo(sx, sy);
+        } else {
+          ctx.lineTo(sx, sy);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = pal.ironHighlight;
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(548, 466);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(732, 466);
+      ctx.stroke();
+
+      ctx.strokeStyle = pal.brassSoft;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(548, 466);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(732, 466);
+      ctx.stroke();
+
+      if (mech.selected || mech.hovered) {
+        ctx.strokeStyle = mech.selected ? 'rgba(111, 211, 152, 0.45)' : 'rgba(242, 207, 131, 0.35)';
+        ctx.lineWidth = mech.selected ? 3 : 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, mech.armRadius + 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(216, 173, 94, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, mech.armRadius + 14, -Math.PI, Math.PI);
+      ctx.stroke();
+
+      drawBrassGear(ctx, {
+        x: cx - 56,
+        y: cy + 48,
+        radius: 26,
+        teeth: 11,
+        speed: -mech.angularVelocity * 1.25,
+        brass: true
+      });
+
+      renderWaterDeliveryLanes(ctx);
+      renderWaterCollectionContainer(ctx);
+      if (gameState.waterCollectionPoints.some(function (pt) { return pt.id === 'left-siphon'; })) {
+        renderLeftHydroSiphon(ctx);
+      }
+      if (level && level.aqueductMode) {
+        renderAqueductWingTargets(ctx);
+        renderAqueductSequenceHUD(ctx);
+      }
+      renderWaterCollectionPoints(ctx);
+      renderRotatingMechanisms(ctx);
+
+      if (level && level.splitLanes) {
+        ctx.strokeStyle = 'rgba(125, 228, 250, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(PARCEL_PHYSICS.westIntakeX, PARCEL_PHYSICS.splitIntakeY + 4, 14, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(240, 201, 108, 0.55)';
+        ctx.beginPath();
+        ctx.arc(PARCEL_PHYSICS.eastIntakeX, PARCEL_PHYSICS.splitIntakeY + 4, 14, 0, Math.PI * 2);
+        ctx.stroke();
       } else {
-        ctx.lineTo(sx, sy);
+        const intakeX = cx + Math.cos(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
+        const intakeY = cy + Math.sin(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
+        ctx.strokeStyle = mech.parcelAvailable ? pal.aqua : 'rgba(125, 228, 250, 0.25)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(intakeX, intakeY + 8, 16, 0, Math.PI * 2);
+        ctx.stroke();
       }
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    // 4. A-frame cast-iron & brass stanchions supporting the central pivot
-    ctx.strokeStyle = pal.ironHighlight;
-    ctx.lineWidth = 8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(548, 466);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(732, 466);
-    ctx.stroke();
-
-    ctx.strokeStyle = pal.brassSoft;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(548, 466);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(732, 466);
-    ctx.stroke();
-
-    // Selection glow ring & calibrated angle arc around the mechanism
-    if (mech.selected || mech.hovered) {
-      ctx.strokeStyle = mech.selected ? 'rgba(111, 211, 152, 0.45)' : 'rgba(242, 207, 131, 0.35)';
-      ctx.lineWidth = mech.selected ? 3 : 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, mech.armRadius + 22, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // Calibrated protractor tick arc (-180 to +180)
-    ctx.strokeStyle = 'rgba(216, 173, 94, 0.28)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, mech.armRadius + 14, -Math.PI, Math.PI);
-    ctx.stroke();
-
-    // Secondary meshed counter-gear below-left of central axle
-    drawBrassGear(ctx, {
-      x: cx - 56,
-      y: cy + 48,
-      radius: 26,
-      teeth: 11,
-      speed: -mech.angularVelocity * 1.25,
-      brass: true
-    });
-
-    // 5. Upper Water Collection Points, Split Delivery Lanes, Wing Targets & Rotating Mechanisms
-    renderWaterDeliveryLanes(ctx);
-    renderWaterCollectionContainer(ctx);
-    if (gameState.waterCollectionPoints.some(function (pt) { return pt.id === 'left-siphon'; })) {
-      renderLeftHydroSiphon(ctx);
-    }
-    if (level && level.aqueductMode) {
-      renderAqueductWingTargets(ctx);
-      renderAqueductSequenceHUD(ctx);
-    }
-    renderWaterCollectionPoints(ctx);
-    renderRotatingMechanisms(ctx);
-
-    // 6. Intake alignment reticle(s) at bottom sump gate
-    const mechList = gameState.mechanisms && gameState.mechanisms.length > 0
-      ? gameState.mechanisms
-      : [gameState.mechanism];
-
-    if (level && level.aqueductMode) {
-      for (let mi = 0; mi < mechList.length; mi += 1) {
-        const m = mechList[mi];
-        const targetCp = gameState.waterCollectionPoints.find(function (pt) {
-          return pt.id === m.targetCpId;
-        });
-        if (!targetCp) {
-          m.parcelAvailable = false;
-          continue;
-        }
-        let mIdle = false;
-        let mInFlight = 0;
-        for (let p = 0; p < gameState.waterParcels.length; p += 1) {
-          const pr = gameState.waterParcels[p];
-          if (pr.mechanismId === m.id && pr.state !== PARCEL_STATES.DELIVERED) {
-            mInFlight += pr.volume;
-            if (pr.state === PARCEL_STATES.IDLE) {
-              mIdle = true;
-            }
-          }
-        }
-        if (!mIdle && !gameState.levelCompleted && targetCp.collectedCount + mInFlight < targetCp.targetCount) {
-          gameState.waterParcels.push(spawnWaterParcel(false, 'center', m));
-          mIdle = true;
-        }
-        m.parcelAvailable = mIdle;
-        m.intakeAligned = false;
-        m.pourAligned = false;
-      }
-    } else if (level && level.splitLanes) {
-      ctx.strokeStyle = 'rgba(125, 228, 250, 0.55)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(PARCEL_PHYSICS.westIntakeX, PARCEL_PHYSICS.splitIntakeY + 4, 14, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(240, 201, 108, 0.55)';
-      ctx.beginPath();
-      ctx.arc(PARCEL_PHYSICS.eastIntakeX, PARCEL_PHYSICS.splitIntakeY + 4, 14, 0, Math.PI * 2);
-      ctx.stroke();
-    } else {
-      const intakeX = cx + Math.cos(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
-      const intakeY = cy + Math.sin(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
-      ctx.strokeStyle = mech.parcelAvailable ? pal.aqua : 'rgba(125, 228, 250, 0.25)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(intakeX, intakeY + 8, 16, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // 7. Rotating outer structural brass wheel ring
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(mech.angle);
-
-    ctx.strokeStyle = mech.selected ? pal.emerald : mech.hovered ? pal.brassBright : pal.brass;
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 96, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = pal.brassSoft;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 88, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // 8. Connected Botanical Mechanical Arms (6 radial arms)
-    const armStep = (Math.PI * 2) / mech.armCount;
-    for (let i = 0; i < mech.arms.length; i += 1) {
-      const arm = mech.arms[i];
-      const armAngle = mech.angle + i * armStep;
-      const tipX = cx + Math.cos(armAngle) * mech.armRadius;
-      const tipY = cy + Math.sin(armAngle) * mech.armRadius;
 
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(armAngle);
-
-      ctx.strokeStyle = pal.brassDark;
-      ctx.lineWidth = 5;
+      ctx.rotate(mech.angle);
+      ctx.strokeStyle = mech.selected ? pal.emerald : mech.hovered ? pal.brassBright : pal.brass;
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      ctx.moveTo(16, -4.5);
-      ctx.lineTo(mech.armRadius - 4, -2.5);
-      ctx.moveTo(16, 4.5);
-      ctx.lineTo(mech.armRadius - 4, 2.5);
+      ctx.arc(0, 0, 96, 0, Math.PI * 2);
       ctx.stroke();
-
-      ctx.strokeStyle = arm.hasParcel ? pal.aqua : pal.brassBright;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(16, -4.5);
-      ctx.lineTo(mech.armRadius - 4, -2.5);
-      ctx.moveTo(16, 4.5);
-      ctx.lineTo(mech.armRadius - 4, 2.5);
-      ctx.stroke();
-
-      // Pressed-Flora glass cassette mounted along each mechanical arm
-      ctx.fillStyle = 'rgba(13, 42, 30, 0.85)';
-      ctx.strokeStyle = pal.brass;
+      ctx.strokeStyle = pal.brassSoft;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.ellipse(62, 0, 20, 10.5, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, 88, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      const armStep = (Math.PI * 2) / mech.armCount;
+      for (let i = 0; i < mech.arms.length; i += 1) {
+        const arm = mech.arms[i];
+        const armAngle = mech.angle + i * armStep;
+        const tipX = cx + Math.cos(armAngle) * mech.armRadius;
+        const tipY = cy + Math.sin(armAngle) * mech.armRadius;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(armAngle);
+        ctx.strokeStyle = pal.brassDark;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(16, -4.5);
+        ctx.lineTo(mech.armRadius - 4, -2.5);
+        ctx.moveTo(16, 4.5);
+        ctx.lineTo(mech.armRadius - 4, 2.5);
+        ctx.stroke();
+
+        ctx.strokeStyle = arm.hasParcel ? pal.aqua : pal.brassBright;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(16, -4.5);
+        ctx.lineTo(mech.armRadius - 4, -2.5);
+        ctx.moveTo(16, 4.5);
+        ctx.lineTo(mech.armRadius - 4, 2.5);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(13, 42, 30, 0.85)';
+        ctx.strokeStyle = pal.brass;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(62, 0, 20, 10.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(62, 0);
+        drawPressedSpecimen(ctx, arm.specimen);
+        ctx.restore();
+
+        ctx.fillStyle = pal.brassBright;
+        ctx.beginPath();
+        ctx.arc(96, 0, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        drawMechanismBucket(ctx, tipX, tipY, arm.bucketTilt, arm.fill, arm.hasParcel);
+      }
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(mech.angle);
+      const teeth = 14;
+      const innerR = 29;
+      const outerR = 35;
+      ctx.fillStyle = '#4e3a18';
+      ctx.strokeStyle = mech.selected ? pal.emerald : pal.brassBright;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let t = 0; t < teeth * 2; t += 1) {
+        const r = t % 2 === 0 ? outerR : innerR;
+        const a0 = (t / (teeth * 2)) * Math.PI * 2;
+        const a1 = ((t + 0.65) / (teeth * 2)) * Math.PI * 2;
+        if (t === 0) {
+          ctx.moveTo(Math.cos(a0) * r, Math.sin(a0) * r);
+        } else {
+          ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+        }
+        ctx.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+      }
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      ctx.save();
-      ctx.translate(62, 0);
-      drawPressedSpecimen(ctx, arm.specimen);
-      ctx.restore();
+      ctx.fillStyle = '#14261e';
+      ctx.strokeStyle = pal.brass;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = pal.aqua;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let s = 0; s <= 26; s += 1) {
+        const theta = s * 0.36;
+        const rad = s * 0.62;
+        const sx = Math.cos(theta) * rad;
+        const sy = Math.sin(theta) * rad;
+        if (s === 0) {
+          ctx.moveTo(sx, sy);
+        } else {
+          ctx.lineTo(sx, sy);
+        }
+      }
+      ctx.stroke();
 
       ctx.fillStyle = pal.brassBright;
       ctx.beginPath();
-      ctx.arc(96, 0, 3.6, 0, Math.PI * 2);
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
       ctx.fill();
-
       ctx.restore();
 
-      drawMechanismBucket(ctx, tipX, tipY, arm.bucketTilt, arm.fill, arm.hasParcel);
-    }
-
-    // 9. Central Rotating Axle (geared hub, bearing collar, and spinning Archimedes spiral)
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(mech.angle);
-
-    const teeth = 14;
-    const innerR = 29;
-    const outerR = 35;
-    ctx.fillStyle = '#4e3a18';
-    ctx.strokeStyle = mech.selected ? pal.emerald : pal.brassBright;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    for (let t = 0; t < teeth * 2; t += 1) {
-      const r = t % 2 === 0 ? outerR : innerR;
-      const a0 = (t / (teeth * 2)) * Math.PI * 2;
-      const a1 = ((t + 0.65) / (teeth * 2)) * Math.PI * 2;
-      if (t === 0) {
-        ctx.moveTo(Math.cos(a0) * r, Math.sin(a0) * r);
-      } else {
-        ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
-      }
-      ctx.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#14261e';
-    ctx.strokeStyle = pal.brass;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, 21, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle = pal.aqua;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    for (let s = 0; s <= 26; s += 1) {
-      const theta = s * 0.36;
-      const rad = s * 0.62;
-      const sx = Math.cos(theta) * rad;
-      const sy = Math.sin(theta) * rad;
-      if (s === 0) {
-        ctx.moveTo(sx, sy);
-      } else {
-        ctx.lineTo(sx, sy);
-      }
-    }
-    ctx.stroke();
-
-    ctx.fillStyle = pal.brassBright;
-    ctx.beginPath();
-    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Wing wheels in Level 4 (render Mech I & Mech III assemblies)
-    if (level && level.aqueductMode && gameState.mechanisms.length > 1) {
-      for (let wi = 0; wi < gameState.mechanisms.length; wi += 1) {
-        if (gameState.mechanisms[wi].id !== 'mech-2') {
-          renderArchimedesWheelAssembly(ctx, gameState.mechanisms[wi]);
+      if (level && level.aqueductMode && gameState.mechanisms.length > 1) {
+        for (let wi = 0; wi < gameState.mechanisms.length; wi += 1) {
+          if (gameState.mechanisms[wi].id !== 'mech-2') {
+            renderArchimedesWheelAssembly(ctx, gameState.mechanisms[wi]);
+          }
         }
+      }
+    } else {
+      renderFrozenHerbariumHUD(ctx);
+      renderFrozenCisterns(ctx);
+      renderWaterCollectionPoints(ctx);
+      for (let fi = 0; fi < gameState.mechanisms.length; fi += 1) {
+        renderArchimedesWheelAssembly(ctx, gameState.mechanisms[fi]);
       }
     }
 
@@ -5185,9 +5460,187 @@
    * Render the right-hand Botanical Specimen Plaque.
    * @param {CanvasRenderingContext2D} ctx
    */
+  /**
+   * Render Frozen Herbarium cisterns, ice obstacles, ice-breaking shards, and top status cards (Level 5).
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderFrozenHerbariumHUD(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (!level || !level.frozenMode) {
+      return;
+    }
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+
+    const lx = 34;
+    const ly = 52;
+    ctx.fillStyle = 'rgba(10, 26, 36, 0.9)';
+    ctx.strokeStyle = '#8be2ff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, lx, ly, 418, 64, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#9ee8ff';
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('FROZEN MECHANISMS  •  ROTATE TO SHATTER ICE', lx + 12, ly + 19);
+
+    for (let i = 0; i < gameState.mechanisms.length; i += 1) {
+      const m = gameState.mechanisms[i];
+      const px = lx + 12 + i * 202;
+      const py = ly + 28;
+      ctx.fillStyle = m.frozen ? 'rgba(92, 178, 214, 0.18)' : 'rgba(111, 211, 152, 0.18)';
+      ctx.strokeStyle = m.frozen ? '#8be2ff' : pal.emerald;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, py, 190, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = m.frozen ? '#c6f4ff' : pal.emerald;
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(
+        m.shortLabel + (m.frozen ? ' • FROZEN (' + String(m.iceHealth) + ')' : ' • THAWED ✓'),
+        px + 95,
+        py + 17
+      );
+    }
+
+    const rx = 828;
+    ctx.fillStyle = 'rgba(10, 26, 36, 0.9)';
+    ctx.strokeStyle = '#8be2ff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, rx, ly, 418, 64, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = pal.aqua;
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('GLACIER CISTERN TARGETS  •  TOTAL: ' + String(gameState.deliveredCount) + ' / 4', rx + 12, ly + 19);
+
+    const cpDefs = [
+      { id: 'ice-west-cistern', name: 'West Cistern' },
+      { id: 'ice-east-cistern', name: 'East Cistern' }
+    ];
+    for (let c = 0; c < cpDefs.length; c += 1) {
+      const cp = gameState.waterCollectionPoints.find(function (pt) { return pt.id === cpDefs[c].id; });
+      const count = cp ? cp.collectedCount : 0;
+      const tgt = cp ? cp.targetCount : 2;
+      const done = count >= tgt;
+      const px = rx + 12 + c * 202;
+      const py = ly + 28;
+      ctx.fillStyle = done ? 'rgba(111, 211, 152, 0.2)' : 'rgba(18, 44, 56, 0.85)';
+      ctx.strokeStyle = done ? pal.emerald : '#7de4fa';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, py, 190, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = done ? pal.emerald : pal.aqua;
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(cpDefs[c].name + ': ' + String(count) + ' / ' + String(tgt) + (done ? ' ✓' : ''), px + 95, py + 17);
+    }
+
+    ctx.restore();
+  }
+
+  function renderFrozenCisterns(ctx) {
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+    for (let i = 0; i < gameState.waterCollectionPoints.length; i += 1) {
+      const cp = gameState.waterCollectionPoints[i];
+      const boxW = 58;
+      const boxH = 82;
+      const bx = cp.x - boxW / 2;
+      const by = cp.y + 12;
+      const done = cp.collectedCount >= cp.targetCount;
+
+      ctx.fillStyle = 'rgba(8, 26, 36, 0.9)';
+      ctx.strokeStyle = done ? pal.emerald : '#8be2ff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      traceRoundedRect(ctx, bx, by, boxW, boxH, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      const ratio = cp.targetCount > 0 ? Math.min(1, cp.collectedCount / cp.targetCount) : 0;
+      if (ratio > 0) {
+        ctx.fillStyle = pal.aquaMid;
+        ctx.beginPath();
+        traceRoundedRect(ctx, bx + 4, by + boxH - (boxH - 12) * ratio, boxW - 8, (boxH - 12) * ratio - 4, 6);
+        ctx.fill();
+      }
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = done ? pal.emerald : '#b9f3ff';
+      ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+      ctx.fillText(cp.id === 'ice-west-cistern' ? 'WEST ICE' : 'EAST ICE', cp.x, by + boxH + 14);
+      ctx.fillStyle = pal.aqua;
+      ctx.fillText(String(cp.collectedCount) + ' / ' + String(cp.targetCount), cp.x, by + boxH + 26);
+    }
+    ctx.restore();
+  }
+
+  function renderIceObstaclesAndShards(ctx) {
+    ctx.save();
+    for (let i = 0; i < gameState.iceObstacles.length; i += 1) {
+      const obs = gameState.iceObstacles[i];
+      if (obs.broken) {
+        continue;
+      }
+      ctx.fillStyle = 'rgba(148, 228, 255, 0.72)';
+      ctx.strokeStyle = '#e2fbff';
+      ctx.lineWidth = 1.6;
+      if (obs.kind === 'monolith') {
+        ctx.beginPath();
+        ctx.moveTo(obs.x, obs.y + obs.height);
+        ctx.lineTo(obs.x + 5, obs.y + 14);
+        ctx.lineTo(obs.x + obs.width * 0.5, obs.y);
+        ctx.lineTo(obs.x + obs.width - 5, obs.y + 12);
+        ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        traceRoundedRect(ctx, obs.x - obs.width / 2, obs.y - obs.height / 2, obs.width, obs.height, 5);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    for (let s = 0; s < gameState.iceShards.length; s += 1) {
+      const sh = gameState.iceShards[s];
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(sh.rot);
+      ctx.globalAlpha = Math.max(0, sh.alpha);
+      ctx.fillStyle = '#c8f6ff';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, -sh.size);
+      ctx.lineTo(sh.size * 0.65, 0);
+      ctx.lineTo(0, sh.size);
+      ctx.lineTo(-sh.size * 0.65, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function renderSpecimenPlaque(ctx) {
     const level = gameState.levels[gameState.activeLevelIndex];
-    if (level && level.aqueductMode) {
+    if (level && (level.aqueductMode || level.frozenMode)) {
       return;
     }
     const pal = GAME_CONFIG.palette;
@@ -5390,13 +5843,15 @@
     ctx.fillText(
       isTutorial
         ? 'The First Lift mastered! You lifted the water parcel into the upper cistern.'
-        : level && level.aqueductMode
-          ? 'Broken Aqueduct restored! All 3 mechanisms activated and all 3 targets filled.'
-          : level && level.denseGarden
-            ? 'Spore Garden purified! Both upper cisterns filled through timed routes.'
-            : level && level.splitLanes
-              ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
-              : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
+        : level && level.frozenMode
+          ? 'Frozen Herbarium thawed! All glacier cisterns filled.'
+          : level && level.aqueductMode
+            ? 'Broken Aqueduct restored! All 3 mechanisms activated and all 3 targets filled.'
+            : level && level.denseGarden
+              ? 'Spore Garden purified! Both upper cisterns filled through timed routes.'
+              : level && level.splitLanes
+                ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
+                : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
       w / 2,
       cardY + 104
     );
@@ -5431,7 +5886,7 @@
     }
 
     const nextLvl = gameState.levels[gameState.activeLevelIndex + 1];
-    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 4) {
+    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 5) {
       const btnW = 280;
       const btnH = 36;
       const btnX = (w - btnW) / 2;
@@ -5920,17 +6375,17 @@
       traceRoundedRect(ctx, plat.x + 3, plat.y + 4, plat.width, plat.height + 2, 6);
       ctx.fill();
 
-      // Carved limestone body
-      ctx.fillStyle = pal.stoneFace;
-      ctx.strokeStyle = pal.brassSoft;
+      // Carved limestone body (or frosted glacier body on icy platforms)
+      ctx.fillStyle = plat.isIcy ? '#31586b' : pal.stoneFace;
+      ctx.strokeStyle = plat.isIcy ? '#9ee8ff' : pal.brassSoft;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       traceRoundedRect(ctx, plat.x, plat.y, plat.width, plat.height, 5);
       ctx.fill();
       ctx.stroke();
 
-      // Walkable mossy top cap
-      ctx.fillStyle = pal.mossMid;
+      // Walkable mossy top cap (or glossy frost cap on ice)
+      ctx.fillStyle = plat.isIcy ? '#b4f0ff' : pal.mossMid;
       ctx.beginPath();
       traceRoundedRect(ctx, plat.x + 1, plat.y, plat.width - 2, 5, 3);
       ctx.fill();
@@ -6448,6 +6903,7 @@
     renderConservatoryPlatforms(ctx);
     renderUnstableTiles(ctx);
     renderTemporaryBridges(ctx);
+    renderIceObstaclesAndShards(ctx);
     renderPlayer(ctx);
     renderSporeClouds(ctx);
     renderFooterPrompt(ctx);
@@ -6546,6 +7002,7 @@
         isTutorial: Boolean(level && level.isTutorial),
         splitLanes: Boolean(level && level.splitLanes),
         aqueductMode: Boolean(level && level.aqueductMode),
+        frozenMode: Boolean(level && level.frozenMode),
         sequenceStep: gameState.sequenceStep,
         activatedMechanismsCount: gameState.mechanisms.filter(function (m) { return m.activated; }).length,
         denseGarden: Boolean(level && level.denseGarden),
@@ -6633,12 +7090,18 @@
         score: gameState.score,
         totalLevels: gameState.levels.length,
         playerState: gameState.player.state,
+        playerOnIce: Boolean(gameState.player.onIce),
+        playerVx: Math.round(gameState.player.vx * 100) / 100,
         playerPosition: {
           x: Math.round(gameState.player.x * 100) / 100,
           y: Math.round(gameState.player.y * 100) / 100
         },
         playerOnGround: gameState.player.onGround,
         playerBounds: getPlayerBounds(),
+        iceObstacles: gameState.iceObstacles.map(function (o) {
+          return { id: o.id, kind: o.kind, solid: o.solid, broken: o.broken };
+        }),
+        iceShardsCount: gameState.iceShards.length,
         mechanisms: gameState.mechanisms.map(function (m) {
           return {
             id: m.id,
@@ -6651,6 +7114,8 @@
             selected: m.selected,
             unlocked: m.unlocked,
             activated: m.activated,
+            frozen: m.frozen,
+            iceHealth: m.iceHealth,
             targetCpId: m.targetCpId
           };
         }),
