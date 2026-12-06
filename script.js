@@ -950,7 +950,46 @@
       hazardBadgeEl: null,
       hazardTextEl: null,
       startBtn: null,
+      pauseBtn: null,
       restartBtn: null
+    },
+    pauseEls: {
+      pauseOverlay: null,
+      pauseLevelSubtitle: null,
+      musicSlider: null,
+      musicValue: null,
+      musicToggleBtn: null,
+      sfxSlider: null,
+      sfxValue: null,
+      sfxToggleBtn: null,
+      resumeBtn: null,
+      restartBtn: null,
+      menuBtn: null
+    },
+    audio: {
+      ctx: null,
+      musicGain: null,
+      sfxGain: null,
+      unlocked: false,
+      musicVolume: 0.45,
+      sfxVolume: 0.75,
+      musicMuted: false,
+      sfxMuted: false,
+      musicTimerId: null,
+      musicStep: 0,
+      lastSfxAt: { rotate: -1, waterMove: -1, crumble: -1, sporeWarning: -1 },
+      eventCounts: {
+        musicNotes: 0,
+        rotate: 0,
+        waterMove: 0,
+        waterDelivery: 0,
+        crumble: 0,
+        sporeWarning: 0,
+        victory: 0,
+        defeat: 0,
+        pause: 0
+      },
+      lastSound: ''
     },
     hudCache: {},
     menuEls: {
@@ -2168,6 +2207,7 @@
     tile.collidable = false;
     tile.countdown = 0;
     tile.regenTimer = UNSTABLE_TILE_CONFIG.regenerateDelay;
+    playSound('crumble');
 
     // Spawn tumbling sandstone crumble chunks
     const chunkColors = ['#7c5838', '#5e4128', '#c48341', '#46301d'];
@@ -2535,6 +2575,236 @@
   }
 
   /**
+   * Lazily initialize or resume the procedural Web Audio API sound & music engine.
+   */
+  function ensureAudioContext() {
+    const a = gameState.audio;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (typeof AudioCtx === 'function' && !a.ctx) {
+      try {
+        a.ctx = new AudioCtx();
+        a.musicGain = a.ctx.createGain();
+        a.sfxGain = a.ctx.createGain();
+        a.musicGain.connect(a.ctx.destination);
+        a.sfxGain.connect(a.ctx.destination);
+      } catch (_) {
+        a.ctx = null;
+      }
+    }
+    if (a.ctx && a.ctx.state === 'suspended' && typeof a.ctx.resume === 'function') {
+      try {
+        a.ctx.resume();
+      } catch (_) {}
+    }
+    a.unlocked = true;
+    startBackgroundMusic();
+    syncAudioSettings();
+  }
+
+  /**
+   * Schedule a brief melodic tone via Web Audio API without blocking gameplay.
+   * @param {'music'|'sfx'} bus
+   * @param {Object} opts
+   */
+  function scheduleAudioTone(bus, opts) {
+    const a = gameState.audio;
+    if (!a.ctx) return;
+    const targetGain = bus === 'music' ? a.musicGain : a.sfxGain;
+    if (!targetGain) return;
+
+    try {
+      const now = a.ctx.currentTime + (opts.delay || 0);
+      const dur = opts.duration || 0.14;
+      const osc = a.ctx.createOscillator();
+      const env = a.ctx.createGain();
+      osc.type = opts.type || 'sine';
+      osc.frequency.setValueAtTime(opts.freq || 440, now);
+      if (opts.endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.endFreq), now + dur);
+      }
+      const peak = opts.gain || 0.16;
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(peak, now + Math.min(0.02, dur * 0.25));
+      env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(env);
+      env.connect(targetGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch (_) {}
+  }
+
+  /**
+   * Synchronize Web Audio master gain nodes & Pause Menu volume slider/button readouts.
+   */
+  function syncAudioSettings() {
+    const a = gameState.audio;
+    const p = gameState.pauseEls;
+
+    const effMusic = a.musicMuted ? 0 : (gameState.phase === 'PAUSED' ? a.musicVolume * 0.25 : a.musicVolume);
+    const effSfx = a.sfxMuted ? 0 : a.sfxVolume;
+
+    if (a.musicGain && a.ctx) {
+      try {
+        a.musicGain.gain.setValueAtTime(effMusic * 0.38, a.ctx.currentTime);
+      } catch (_) {
+        a.musicGain.gain.value = effMusic * 0.38;
+      }
+    }
+    if (a.sfxGain && a.ctx) {
+      try {
+        a.sfxGain.gain.setValueAtTime(effSfx * 0.55, a.ctx.currentTime);
+      } catch (_) {
+        a.sfxGain.gain.value = effSfx * 0.55;
+      }
+    }
+
+    const mPct = Math.round((a.musicMuted ? 0 : a.musicVolume) * 100);
+    const sPct = Math.round((a.sfxMuted ? 0 : a.sfxVolume) * 100);
+    if (p.musicSlider) p.musicSlider.value = String(Math.round(a.musicVolume * 100));
+    if (p.musicValue) p.musicValue.textContent = a.musicMuted ? 'Muted' : String(mPct) + '%';
+    if (p.musicToggleBtn) {
+      p.musicToggleBtn.textContent = a.musicMuted ? '♪ Music (Off)' : '♪ Music';
+      if (p.musicToggleBtn.classList) p.musicToggleBtn.classList.toggle('is-muted', a.musicMuted);
+    }
+    if (p.sfxSlider) p.sfxSlider.value = String(Math.round(a.sfxVolume * 100));
+    if (p.sfxValue) p.sfxValue.textContent = a.sfxMuted ? 'Muted' : String(sPct) + '%';
+    if (p.sfxToggleBtn) {
+      p.sfxToggleBtn.textContent = a.sfxMuted ? '✦ Sound (Off)' : '✦ Sound SFX';
+      if (p.sfxToggleBtn.classList) p.sfxToggleBtn.classList.toggle('is-muted', a.sfxMuted);
+    }
+  }
+
+  /**
+   * Set background music volume (0..1 or 0..100).
+   * @param {number} vol
+   * @returns {number}
+   */
+  function setMusicVolume(vol) {
+    const normalized = vol > 1 ? vol / 100 : vol;
+    gameState.audio.musicVolume = Math.max(0, Math.min(1, Number(normalized) || 0));
+    if (gameState.audio.musicVolume > 0 && gameState.audio.musicMuted) {
+      gameState.audio.musicMuted = false;
+    }
+    syncAudioSettings();
+    return gameState.audio.musicVolume;
+  }
+
+  /**
+   * Set sound effect volume (0..1 or 0..100).
+   * @param {number} vol
+   * @returns {number}
+   */
+  function setSfxVolume(vol) {
+    const normalized = vol > 1 ? vol / 100 : vol;
+    gameState.audio.sfxVolume = Math.max(0, Math.min(1, Number(normalized) || 0));
+    if (gameState.audio.sfxVolume > 0 && gameState.audio.sfxMuted) {
+      gameState.audio.sfxMuted = false;
+    }
+    syncAudioSettings();
+    return gameState.audio.sfxVolume;
+  }
+
+  /** Toggle background music mute state cleanly. */
+  function toggleMusicMute() {
+    gameState.audio.musicMuted = !gameState.audio.musicMuted;
+    syncAudioSettings();
+    return gameState.audio.musicMuted;
+  }
+
+  /** Toggle sound effects mute state cleanly. */
+  function toggleSfxMute() {
+    gameState.audio.sfxMuted = !gameState.audio.sfxMuted;
+    syncAudioSettings();
+    return gameState.audio.sfxMuted;
+  }
+
+  /**
+   * Schedule one ambient glasshouse music step on the conservatory arpeggio loop.
+   */
+  function playBackgroundMusicStep() {
+    const a = gameState.audio;
+    if (a.musicMuted || a.musicVolume <= 0) {
+      return;
+    }
+    const notes = [293.66, 349.23, 440.0, 523.25, 659.25, 440.0, 392.0, 329.63];
+    const freq = notes[a.musicStep % notes.length];
+    a.musicStep += 1;
+    a.eventCounts.musicNotes += 1;
+    scheduleAudioTone('music', { type: 'sine', freq: freq, endFreq: freq * 1.005, duration: 0.78, gain: 0.14 });
+    if (a.musicStep % 4 === 1) {
+      scheduleAudioTone('music', { type: 'triangle', freq: freq * 0.5, duration: 1.4, gain: 0.08 });
+    }
+  }
+
+  /**
+   * Start gentle background conservatory music loop once unlocked.
+   */
+  function startBackgroundMusic() {
+    const a = gameState.audio;
+    if (a.musicTimerId !== null) {
+      return;
+    }
+    playBackgroundMusicStep();
+    if (typeof window.setInterval === 'function') {
+      a.musicTimerId = window.setInterval(playBackgroundMusicStep, 850);
+    }
+  }
+
+  /**
+   * Play a synthesized conservatory sound effect cleanly with per-type rate limiting.
+   * @param {'rotate'|'waterMove'|'waterDelivery'|'crumble'|'sporeWarning'|'victory'|'defeat'|'pause'} type
+   * @returns {boolean}
+   */
+  function playSound(type) {
+    const a = gameState.audio;
+    const nowSec = gameState.animationTime || 0;
+    const cooldowns = { rotate: 0.095, waterMove: 0.16, crumble: 0.18, sporeWarning: 0.35 };
+    if (cooldowns[type] && a.lastSfxAt[type] >= 0 && Math.abs(nowSec - a.lastSfxAt[type]) < cooldowns[type]) {
+      return false;
+    }
+    if (cooldowns[type] !== undefined) {
+      a.lastSfxAt[type] = nowSec;
+    }
+
+    a.lastSound = type;
+    if (typeof a.eventCounts[type] === 'number') {
+      a.eventCounts[type] += 1;
+    }
+    if (a.sfxMuted || a.sfxVolume <= 0 || !a.ctx) {
+      return true;
+    }
+
+    if (type === 'rotate') {
+      scheduleAudioTone('sfx', { type: 'triangle', freq: 245, endFreq: 145, duration: 0.05, gain: 0.12 });
+    } else if (type === 'waterMove') {
+      scheduleAudioTone('sfx', { type: 'sine', freq: 360, endFreq: 540, duration: 0.12, gain: 0.11 });
+    } else if (type === 'waterDelivery') {
+      scheduleAudioTone('sfx', { type: 'sine', freq: 587.33, duration: 0.14, gain: 0.18, delay: 0 });
+      scheduleAudioTone('sfx', { type: 'sine', freq: 880.0, duration: 0.18, gain: 0.18, delay: 0.08 });
+      scheduleAudioTone('sfx', { type: 'triangle', freq: 1174.66, duration: 0.24, gain: 0.14, delay: 0.16 });
+    } else if (type === 'crumble') {
+      scheduleAudioTone('sfx', { type: 'sawtooth', freq: 135, endFreq: 48, duration: 0.26, gain: 0.2 });
+      scheduleAudioTone('sfx', { type: 'triangle', freq: 190, endFreq: 75, duration: 0.18, gain: 0.14, delay: 0.05 });
+    } else if (type === 'sporeWarning') {
+      scheduleAudioTone('sfx', { type: 'sine', freq: 330, endFreq: 294, duration: 0.14, gain: 0.18, delay: 0 });
+      scheduleAudioTone('sfx', { type: 'sine', freq: 495, endFreq: 440, duration: 0.18, gain: 0.16, delay: 0.15 });
+    } else if (type === 'victory') {
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, idx) {
+        scheduleAudioTone('sfx', { type: 'triangle', freq: f, duration: 0.26, gain: 0.18, delay: idx * 0.1 });
+      });
+    } else if (type === 'defeat') {
+      [329.63, 293.66, 220.0].forEach(function (f, idx) {
+        scheduleAudioTone('sfx', { type: 'sawtooth', freq: f, endFreq: f * 0.92, duration: 0.26, gain: 0.15, delay: idx * 0.14 });
+      });
+    } else if (type === 'pause') {
+      const f0 = gameState.phase === 'PAUSED' ? 440 : 330;
+      const f1 = gameState.phase === 'PAUSED' ? 330 : 440;
+      scheduleAudioTone('sfx', { type: 'sine', freq: f0, endFreq: f1, duration: 0.12, gain: 0.12 });
+    }
+    return true;
+  }
+
+  /**
    * Trigger a lose condition for spore contamination, timer expiry, or failed objectives.
    * @param {'CONTAMINATION'|'TIME_UP'|'OBJECTIVE_FAILED'} [reason]
    * @param {string} [customMessage]
@@ -2555,6 +2825,7 @@
     }
     gameState.levelLost = true;
     gameState.phase = 'LOST';
+    playSound('defeat');
     spawnDefeatParticles();
     selectMechanism(false);
     syncHud();
@@ -2598,6 +2869,7 @@
       if (gameState.sporeCycleState === SPORE_CYCLE_STATES.CALM) {
         gameState.sporeCycleState = SPORE_CYCLE_STATES.WARNING;
         gameState.sporeCycleTimer = sporeCfg.warningDuration;
+        playSound('sporeWarning');
       } else if (gameState.sporeCycleState === SPORE_CYCLE_STATES.WARNING) {
         gameState.sporeCycleState = SPORE_CYCLE_STATES.ACTIVE;
         gameState.sporeCycleTimer = sporeCfg.activeDuration;
@@ -2637,6 +2909,9 @@
         CONTAMINATION_CONFIG.maxContamination,
         gameState.contamination + sporeCfg.exposureRate * dt
       );
+      if (prevInt < 75 && Math.round(gameState.contamination) >= 75) {
+        playSound('sporeWarning');
+      }
       if (gameState.contamination >= CONTAMINATION_CONFIG.maxContamination) {
         triggerLoseCondition('CONTAMINATION');
         return;
@@ -3128,6 +3403,12 @@
 
     setOverlayVisible(r.victoryOverlay, Boolean(isGameplay && gameState.levelCompleted));
     setOverlayVisible(r.gameoverOverlay, Boolean(isGameplay && gameState.levelLost));
+    setOverlayVisible(gameState.pauseEls.pauseOverlay, Boolean(isGameplay && gameState.phase === 'PAUSED'));
+    if (gameState.pauseEls.pauseLevelSubtitle && level) {
+      gameState.pauseEls.pauseLevelSubtitle.textContent =
+        'Level ' + String(level.id) + ': ' + level.title + ' — Adjust conservatory audio or resume restoration.';
+    }
+    syncAudioSettings();
 
     if (isGameplay && gameState.levelCompleted && level) {
       const isGrand = Boolean(level.grandMode);
@@ -3314,6 +3595,13 @@
    * @returns {{tier: 'safe'|'caution'|'warning'|'danger', badge: string, text: string}}
    */
   function computeHazardTelemetry() {
+    if (gameState.phase === 'PAUSED') {
+      return {
+        tier: 'caution',
+        badge: 'PAUSED',
+        text: 'Game paused — timers and conservatory animations suspended'
+      };
+    }
     if (gameState.levelLost) {
       return {
         tier: 'danger',
@@ -3603,10 +3891,77 @@
     }
     if (hud.startBtn) {
       hud.startBtn.disabled =
-        gameState.phase === 'PLAYING' || gameState.levelCompleted || gameState.levelLost;
+        gameState.phase === 'PLAYING' || gameState.phase === 'PAUSED' || gameState.levelCompleted || gameState.levelLost;
+    }
+    if (hud.pauseBtn) {
+      const canPauseToggle = gameState.screenMode === 'GAMEPLAY' &&
+        (gameState.phase === 'PLAYING' || gameState.phase === 'PAUSED') &&
+        !gameState.levelCompleted &&
+        !gameState.levelLost;
+      hud.pauseBtn.disabled = !canPauseToggle;
+      hud.pauseBtn.textContent = gameState.phase === 'PAUSED' ? 'Resume' : 'Pause';
     }
     syncLiveHudTelemetry();
     syncMenuUI();
+  }
+
+  /**
+   * Pause active gameplay, freezing timers and animations and opening the Pause Menu.
+   * @returns {boolean}
+   */
+  function pauseGame() {
+    if (
+      gameState.screenMode !== 'GAMEPLAY' ||
+      gameState.phase !== 'PLAYING' ||
+      gameState.levelCompleted ||
+      gameState.levelLost
+    ) {
+      return false;
+    }
+    gameState.phase = 'PAUSED';
+    gameState.keys.left = false;
+    gameState.keys.right = false;
+    gameState.keys.jumpHeld = false;
+    const list = gameState.mechanisms && gameState.mechanisms.length > 0 ? gameState.mechanisms : [gameState.mechanism];
+    for (let i = 0; i < list.length; i += 1) {
+      list[i].isDragging = false;
+    }
+    playSound('pause');
+    syncHud();
+    return true;
+  }
+
+  /**
+   * Resume paused gameplay from the Pause Menu or Pause shortcut.
+   * @returns {boolean}
+   */
+  function resumeGame() {
+    if (gameState.phase !== 'PAUSED') {
+      return false;
+    }
+    ensureAudioContext();
+    gameState.screenMode = 'GAMEPLAY';
+    gameState.phase = 'PLAYING';
+    playSound('pause');
+    syncHud();
+    if (gameState.canvas && typeof gameState.canvas.focus === 'function') {
+      gameState.canvas.focus();
+    }
+    return true;
+  }
+
+  /**
+   * Toggle between PLAYING and PAUSED states cleanly.
+   * @returns {boolean}
+   */
+  function togglePause() {
+    if (gameState.phase === 'PAUSED') {
+      return resumeGame();
+    }
+    if (gameState.phase === 'PLAYING' && gameState.screenMode === 'GAMEPLAY') {
+      return pauseGame();
+    }
+    return false;
   }
 
   /**
@@ -3757,7 +4112,11 @@
    * Start gameplay for the active level.
    */
   function startGame() {
+    ensureAudioContext();
     gameState.screenMode = 'GAMEPLAY';
+    if (gameState.phase === 'PAUSED') {
+      return resumeGame();
+    }
     if (gameState.phase === 'PLAYING' || gameState.levelCompleted || gameState.levelLost) {
       syncHud();
       return;
@@ -3898,9 +4257,37 @@
     const key = event.key;
     const code = event.code;
 
+    if (isDown) {
+      ensureAudioContext();
+    }
+
     if (gameState.screenMode !== 'GAMEPLAY') {
       if (key === 'Escape' && isDown && gameState.screenMode === 'LEVEL_SELECT') {
         openMainMenu();
+      }
+      return;
+    }
+
+    // Keyboard shortcuts for Pause (P / Escape when no wheel active) and Restart (R)
+    if (isDown && (key === 'p' || key === 'P' || code === 'KeyP')) {
+      if (togglePause()) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        return;
+      }
+    }
+    if (isDown && (key === 'r' || key === 'R' || code === 'KeyR')) {
+      if (typeof event.preventDefault === 'function') event.preventDefault();
+      if (gameState.phase === 'IDLE') {
+        restartGame();
+      } else {
+        retryCurrentLevel();
+      }
+      return;
+    }
+
+    if (gameState.phase === 'PAUSED') {
+      if (isDown && key === 'Escape') {
+        resumeGame();
       }
       return;
     }
@@ -3934,8 +4321,13 @@
         event.preventDefault();
       }
     } else if (key === 'Escape') {
-      if (isDown && gameState.mechanism.selected) {
-        selectMechanism(false);
+      if (isDown) {
+        const list = gameState.mechanisms && gameState.mechanisms.length > 0 ? gameState.mechanisms : [gameState.mechanism];
+        if (list.some(function (m) { return m.selected; })) {
+          selectMechanism(false);
+        } else if (gameState.phase === 'PLAYING') {
+          pauseGame();
+        }
       }
     }
   }
@@ -3957,6 +4349,49 @@
 
     if (gameState.hud.restartBtn) {
       gameState.hud.restartBtn.addEventListener('click', restartGame);
+    }
+
+    if (gameState.hud.pauseBtn) {
+      gameState.hud.pauseBtn.addEventListener('click', function () {
+        ensureAudioContext();
+        togglePause();
+      });
+    }
+
+    if (gameState.pauseEls.resumeBtn) {
+      gameState.pauseEls.resumeBtn.addEventListener('click', resumeGame);
+    }
+    if (gameState.pauseEls.restartBtn) {
+      gameState.pauseEls.restartBtn.addEventListener('click', retryCurrentLevel);
+    }
+    if (gameState.pauseEls.menuBtn) {
+      gameState.pauseEls.menuBtn.addEventListener('click', openMainMenu);
+    }
+    if (gameState.pauseEls.musicSlider) {
+      gameState.pauseEls.musicSlider.addEventListener('input', function (event) {
+        const nextVal = Number(event.target.value);
+        ensureAudioContext();
+        setMusicVolume(nextVal);
+      });
+    }
+    if (gameState.pauseEls.sfxSlider) {
+      gameState.pauseEls.sfxSlider.addEventListener('input', function (event) {
+        const nextVal = Number(event.target.value);
+        ensureAudioContext();
+        setSfxVolume(nextVal);
+      });
+    }
+    if (gameState.pauseEls.musicToggleBtn) {
+      gameState.pauseEls.musicToggleBtn.addEventListener('click', function () {
+        ensureAudioContext();
+        toggleMusicMute();
+      });
+    }
+    if (gameState.pauseEls.sfxToggleBtn) {
+      gameState.pauseEls.sfxToggleBtn.addEventListener('click', function () {
+        ensureAudioContext();
+        toggleSfxMute();
+      });
     }
 
     if (gameState.hud.levelMenuBtn) {
@@ -4060,6 +4495,9 @@
 
     if (gameState.canvas) {
       gameState.canvas.addEventListener('pointermove', function (event) {
+        if (gameState.screenMode !== 'GAMEPLAY' || gameState.phase === 'PAUSED') {
+          return;
+        }
         const pt = clientToWorld(event);
         const list = gameState.mechanisms && gameState.mechanisms.length > 0 ? gameState.mechanisms : [gameState.mechanism];
         const hoveredMech = pt ? findMechanismAtPoint(pt.x, pt.y) : null;
@@ -4083,7 +4521,8 @@
       });
 
       gameState.canvas.addEventListener('pointerdown', function (event) {
-        if (gameState.screenMode !== 'GAMEPLAY') {
+        ensureAudioContext();
+        if (gameState.screenMode !== 'GAMEPLAY' || gameState.phase === 'PAUSED') {
           return;
         }
         const pt = clientToWorld(event);
@@ -4484,6 +4923,7 @@
     }
 
     spawnVictoryCelebration();
+    playSound('victory');
     selectMechanism(false);
     syncHud();
   }
@@ -4510,6 +4950,7 @@
     cp.collectedCount += parcel.volume;
     cp.pulse = 1;
     cp.deliveryAnimTimer = 0.85;
+    playSound('waterDelivery');
 
     // Spawn celebratory splash droplets & glowing water interaction burst
     for (let s = 0; s < 12; s += 1) {
@@ -4858,6 +5299,7 @@
               tip.arm.hasParcel = true;
               tip.arm.fill = 1;
               parcel.state = PARCEL_STATES.SCOOPED;
+              playSound('waterMove');
               parcel.attachedArmIndex = a;
               parcel.radialPos = mChannelMaxR;
               parcel.radialVel = 0;
@@ -4883,6 +5325,9 @@
           }
         }
       } else if (parcel.state === PARCEL_STATES.SCOOPED || parcel.state === PARCEL_STATES.LIFTING) {
+        if (Math.abs(parcelMech.angularVelocity || 0) > 0.28 || Math.abs(parcel.radialVel || 0) > 12) {
+          playSound('waterMove');
+        }
         const tip = armTips[parcel.attachedArmIndex];
         if (!tip) {
           parcel.state = PARCEL_STATES.IDLE;
@@ -5162,6 +5607,9 @@
         m.angle += angleDiff * Math.min(1, dt * 14);
       }
       m.angularVelocity = dt > 0 ? (m.angle - prevAngle) / dt : 0;
+      if (Math.abs(m.angularVelocity) > 0.25 && !m.frozen && gameState.phase === 'PLAYING') {
+        playSound('rotate');
+      }
 
       // 3. Smooth bucket tilt relaxation
       for (let i = 0; i < m.arms.length; i += 1) {
@@ -5197,6 +5645,10 @@
    * @param {number} dt
    */
   function update(dt) {
+    if (gameState.phase === 'PAUSED') {
+      syncLiveHudTelemetry();
+      return;
+    }
     gameState.animationTime += dt;
 
     if (gameState.restorationActive) {
@@ -9970,7 +10422,21 @@
       hazardBadgeEl: document.getElementById('hud-hazard-badge'),
       hazardTextEl: document.getElementById('hud-hazard-text'),
       startBtn: document.getElementById('btn-start'),
+      pauseBtn: document.getElementById('btn-pause'),
       restartBtn: document.getElementById('btn-restart')
+    };
+    gameState.pauseEls = {
+      pauseOverlay: document.getElementById('pause-overlay'),
+      pauseLevelSubtitle: document.getElementById('pause-level-subtitle'),
+      musicSlider: document.getElementById('slider-music-volume'),
+      musicValue: document.getElementById('val-music-volume'),
+      musicToggleBtn: document.getElementById('btn-toggle-music'),
+      sfxSlider: document.getElementById('slider-sfx-volume'),
+      sfxValue: document.getElementById('val-sfx-volume'),
+      sfxToggleBtn: document.getElementById('btn-toggle-sfx'),
+      resumeBtn: document.getElementById('btn-pause-resume'),
+      restartBtn: document.getElementById('btn-pause-restart'),
+      menuBtn: document.getElementById('btn-pause-menu')
     };
     gameState.menuEls = {
       mainMenuOverlay: document.getElementById('main-menu-overlay'),
@@ -10038,8 +10504,15 @@
   window.HerbariumArchimedes = Object.freeze({
     initGame: initGame,
     startGame: startGame,
+    pauseGame: pauseGame,
+    resumeGame: resumeGame,
+    togglePause: togglePause,
     restartGame: restartGame,
     retryLevel: retryCurrentLevel,
+    setMusicVolume: setMusicVolume,
+    setSfxVolume: setSfxVolume,
+    toggleMusicMute: toggleMusicMute,
+    toggleSfxMute: toggleSfxMute,
     failObjective: function (message) {
       triggerLoseCondition('OBJECTIVE_FAILED', message);
     },
@@ -10055,11 +10528,24 @@
       return {
         initialized: gameState.initialized,
         phase: gameState.phase,
+        isPaused: gameState.phase === 'PAUSED',
         screenMode: gameState.screenMode,
         menuPreviewLevelId: gameState.menuPreviewLevelId,
         level: level ? level.id : 1,
         levelTitle: level ? level.title : '',
         difficulty: level ? level.difficulty : 'Normal',
+        audio: {
+          unlocked: gameState.audio.unlocked,
+          musicVolume: Math.round(gameState.audio.musicVolume * 100) / 100,
+          sfxVolume: Math.round(gameState.audio.sfxVolume * 100) / 100,
+          musicMuted: gameState.audio.musicMuted,
+          sfxMuted: gameState.audio.sfxMuted,
+          musicActive: Boolean(gameState.audio.musicTimerId !== null && !gameState.audio.musicMuted && gameState.audio.musicVolume > 0),
+          lastSound: gameState.audio.lastSound,
+          eventCounts: Object.assign({}, gameState.audio.eventCounts)
+        },
+        animationTime: Math.round(gameState.animationTime * 1000) / 1000,
+        elapsedSeconds: Math.round(gameState.elapsedSeconds * 1000) / 1000,
         hudRotation: computeMechanismRotationTelemetry(),
         hudHazard: computeHazardTelemetry(),
         vfx: {

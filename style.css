@@ -1312,6 +1312,111 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
+.btn-pause {
+  border: 1px solid rgba(125, 228, 250, 0.48);
+  background: linear-gradient(180deg, rgba(24, 58, 66, 0.94) 0%, rgba(14, 34, 40, 0.96) 100%);
+  color: var(--aqua-glow);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(125, 228, 250, 0.16);
+}
+
+.btn-pause:hover:not(:disabled) {
+  filter: brightness(1.14);
+  border-color: var(--aqua-glow);
+}
+
+.btn-pause:disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+
+/* Pause Menu & Audio Volume Controls */
+.pause-overlay {
+  z-index: 6;
+  background: radial-gradient(circle at 50% 42%, rgba(8, 22, 26, 0.72) 0%, rgba(4, 10, 12, 0.88) 100%);
+}
+
+.pause-card {
+  border: 2px solid rgba(125, 228, 250, 0.62);
+  background: linear-gradient(180deg, rgba(11, 30, 32, 0.97) 0%, rgba(7, 18, 20, 0.98) 100%);
+}
+
+.pause-emblem {
+  color: var(--aqua-glow);
+  border: 1.5px solid rgba(125, 228, 250, 0.56);
+  background: radial-gradient(circle, rgba(125, 228, 250, 0.2) 0%, rgba(10, 26, 28, 0.95) 75%);
+  box-shadow: 0 0 20px rgba(125, 228, 250, 0.24);
+}
+
+.audio-settings-panel {
+  width: 100%;
+  padding: 0.78rem 0.95rem;
+  border-radius: 11px;
+  border: 1px solid rgba(216, 173, 94, 0.32);
+  background: rgba(8, 20, 18, 0.88);
+  display: flex;
+  flex-direction: column;
+  gap: 0.68rem;
+}
+
+.audio-control-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.audio-label-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.audio-mute-btn {
+  appearance: none;
+  border: 1px solid rgba(111, 211, 152, 0.38);
+  border-radius: 6px;
+  padding: 0.16rem 0.5rem;
+  background: rgba(18, 46, 34, 0.9);
+  color: var(--parchment);
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.audio-mute-btn.is-muted {
+  border-color: rgba(255, 118, 128, 0.55);
+  background: rgba(54, 18, 26, 0.88);
+  color: #ff9fa8;
+}
+
+.audio-pct {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-bright);
+}
+
+.audio-slider {
+  width: 100%;
+  accent-color: #6fd398;
+  cursor: pointer;
+  height: 6px;
+}
+
+.pause-shortcuts {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 0.7rem;
+  color: var(--sage-muted);
+}
+
+.pause-shortcuts strong {
+  color: var(--gold-bright);
+}
+
 .noscript-notice {
   margin-top: 0.85rem;
   padding: 0.7rem 1.1rem;

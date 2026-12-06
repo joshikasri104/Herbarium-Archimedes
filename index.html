@@ -107,7 +107,8 @@
             </select>
             <button id="btn-level-menu" type="button" class="btn btn-menu">Levels</button>
             <button id="btn-start" type="button" class="btn btn-start">Start Game</button>
-            <button id="btn-restart" type="button" class="btn btn-restart">Restart</button>
+            <button id="btn-pause" type="button" class="btn btn-pause" title="Pause Game (P)" disabled>Pause</button>
+            <button id="btn-restart" type="button" class="btn btn-restart" title="Restart Level (R)">Restart</button>
           </div>
         </div>
 
@@ -294,6 +295,44 @@
               <button id="btn-gameover-retry" type="button" class="btn btn-danger-cta btn-result-cta">Retry</button>
               <button id="btn-gameover-menu" type="button" class="btn btn-brass-outline">Main Menu</button>
             </div>
+          </div>
+        </section>
+
+        <!-- Pause & Audio Settings Overlay -->
+        <section id="pause-overlay" class="stage-overlay result-overlay pause-overlay is-hidden" aria-label="Pause Menu" hidden>
+          <div class="result-card pause-card">
+            <div class="result-emblem pause-emblem" aria-hidden="true">⏸</div>
+            <span class="menu-eyebrow">Conservatory Suspended • Timers Paused</span>
+            <h2 id="pause-title" class="result-title">Game Paused</h2>
+            <p id="pause-level-subtitle" class="result-message">
+              Level 1: The First Lift — Adjust conservatory audio or resume restoration.
+            </p>
+
+            <div class="audio-settings-panel" aria-label="Audio Volume Controls">
+              <div class="audio-control-row">
+                <div class="audio-label-group">
+                  <button id="btn-toggle-music" type="button" class="audio-mute-btn" aria-label="Toggle Background Music">♪ Music</button>
+                  <span id="val-music-volume" class="audio-pct">45%</span>
+                </div>
+                <input id="slider-music-volume" class="audio-slider" type="range" min="0" max="100" value="45" aria-label="Music Volume">
+              </div>
+
+              <div class="audio-control-row">
+                <div class="audio-label-group">
+                  <button id="btn-toggle-sfx" type="button" class="audio-mute-btn" aria-label="Toggle Sound Effects">✦ Sound SFX</button>
+                  <span id="val-sfx-volume" class="audio-pct">75%</span>
+                </div>
+                <input id="slider-sfx-volume" class="audio-slider" type="range" min="0" max="100" value="75" aria-label="Sound Effects Volume">
+              </div>
+            </div>
+
+            <div class="result-actions">
+              <button id="btn-pause-resume" type="button" class="btn btn-start btn-result-cta">Resume</button>
+              <button id="btn-pause-restart" type="button" class="btn btn-restart">Restart</button>
+              <button id="btn-pause-menu" type="button" class="btn btn-brass-outline">Main Menu</button>
+            </div>
+
+            <p class="pause-shortcuts">Shortcuts: <strong>P</strong> / <strong>Esc</strong> to Pause or Resume • <strong>R</strong> to Restart</p>
           </div>
         </section>
       </div>
