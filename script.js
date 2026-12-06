@@ -123,7 +123,30 @@
         exposureRate: 42
       }
     },
-    { id: 4, code: 'IV',   title: 'Archimedean Screw',   specimen: 'Vitis vinifera',       difficulty: 'Normal', isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, timeLimit: 165, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 6, 'left-siphon': 6 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
+    {
+      id: 4,
+      code: 'IV',
+      title: 'The Broken Aqueduct',
+      specimen: 'Vitis vinifera',
+      difficulty: 'Medium to Hard',
+      isTutorial: false,
+      grid: { cols: 7, rows: 6 },
+      water: 3,
+      maxParcels: 3,
+      timeLimit: 150,
+      cisternIds: ['aqueduct-west', 'cistern-funnel', 'aqueduct-east'],
+      cisternTargets: { 'aqueduct-west': 1, 'cistern-funnel': 1, 'aqueduct-east': 1 },
+      splitLanes: false,
+      aqueductMode: true,
+      enableUnstableTiles: true,
+      enableSporeHazards: true,
+      sporeConfig: {
+        calmDuration: 1.5,
+        warningDuration: 1.4,
+        activeDuration: 8.0,
+        exposureRate: 50
+      }
+    },
     { id: 5, code: 'V',    title: 'Canopy Fulcrum',      specimen: 'Quercus robur',        difficulty: 'Hard',   isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, timeLimit: 165, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 6, 'left-siphon': 6 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
     { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 6 }, water: 14, maxParcels: 4, timeLimit: 180, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 7, 'left-siphon': 7 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
     { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 7 }, water: 16, maxParcels: 4, timeLimit: 195, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 8, 'left-siphon': 8 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
@@ -272,6 +295,65 @@
     { id: 'east-canopy-turbine', label: 'TURBINE E', x: 1030, y: 152, radius: 28, speed: -1.75, phase: 1.8, isSluice: false, cpId: null }
   ]);
 
+  const AQUEDUCT_MECHANISM_SPECS = Object.freeze([
+    {
+      id: 'mech-1',
+      order: 1,
+      label: 'Mech I: West Wheel',
+      shortLabel: 'I: West',
+      pivotX: 238,
+      pivotY: 304,
+      armRadius: 84,
+      armCount: 6,
+      intakeX: 238,
+      intakeY: 388,
+      sumpSpawnX: 194,
+      sumpSpawnY: 396,
+      targetCpId: 'aqueduct-west'
+    },
+    {
+      id: 'mech-2',
+      order: 2,
+      label: 'Mech II: Central Wheel',
+      shortLabel: 'II: Center',
+      pivotX: 640,
+      pivotY: 274,
+      armRadius: 128,
+      armCount: 6,
+      intakeX: 640,
+      intakeY: 406,
+      sumpSpawnX: 564,
+      sumpSpawnY: 416,
+      targetCpId: 'cistern-funnel'
+    },
+    {
+      id: 'mech-3',
+      order: 3,
+      label: 'Mech III: East Wheel',
+      shortLabel: 'III: East',
+      pivotX: 1042,
+      pivotY: 304,
+      armRadius: 84,
+      armCount: 6,
+      intakeX: 1042,
+      intakeY: 388,
+      sumpSpawnX: 998,
+      sumpSpawnY: 396,
+      targetCpId: 'aqueduct-east'
+    }
+  ]);
+
+  const TEMPORARY_BRIDGE_SPECS = Object.freeze([
+    { id: 'temp-bridge-west', label: 'TEMP BRIDGE A', x: 356, y: 390, width: 112, height: 15, duration: 8.0, triggerStep: 2 },
+    { id: 'temp-bridge-east', label: 'TEMP BRIDGE B', x: 812, y: 390, width: 112, height: 15, duration: 8.0, triggerStep: 3 }
+  ]);
+
+  const BROKEN_CHANNEL_SPECS = Object.freeze([
+    { id: 'channel-gap-west', label: 'WEST AQUEDUCT BREACH', x1: 350, y1: 248, x2: 522, y2: 422, breachX: 430, breachY: 536, repairedAtStep: 2 },
+    { id: 'channel-gap-east', label: 'EAST AQUEDUCT BREACH', x1: 794, y1: 248, x2: 960, y2: 422, breachX: 850, breachY: 536, repairedAtStep: 3 },
+    { id: 'channel-gap-out',  label: 'OUTFLOW BREACH',       x1: 1140, y1: 248, x2: 1218, y2: 536, breachX: 1144, breachY: 536, repairedAtStep: 4 }
+  ]);
+
   /** Calibration and alignment constants for the Archimedes mechanism */
   const MECHANISM_LIMITS = Object.freeze({
     minAngle: -Math.PI,
@@ -336,11 +418,12 @@
    * collision bounds, radial lifting physics, and Phase 9 metadata.
    */
   class WaterParcel {
-    constructor(id, x, y, lane) {
+    constructor(id, x, y, lane, mechanismId) {
       this.id = id;
       this.x = x;
       this.y = y;
       this.lane = lane || 'center'; // 'center' | 'west' | 'east'
+      this.mechanismId = mechanismId || 'mech-2';
       this.vx = 0;
       this.vy = 0;
       this.radius = PARCEL_PHYSICS.parcelRadius;
@@ -462,7 +545,11 @@
     waterCollectionPoints: [],
     unstableTiles: [],
     tileDebris: [],
+    temporaryBridges: [],
+    brokenChannels: [],
     rotatingMechanisms: [],
+    mechanisms: [],
+    sequenceStep: 1,
     gateWaitCooldown: 0,
     liftFeedbacks: [],
     solidCollisionsResolved: 0,
@@ -497,10 +584,21 @@
       jumpBufferTimer: 0
     },
     mechanism: {
+      id: 'mech-2',
+      order: 2,
+      label: 'Central Wheel',
+      shortLabel: 'Central',
       pivotX: 640,
       pivotY: 274,
       armRadius: 128,
       armCount: 6,
+      intakeX: 640,
+      intakeY: 406,
+      sumpSpawnX: 564,
+      sumpSpawnY: 416,
+      targetCpId: 'cistern-funnel',
+      unlocked: true,
+      activated: false,
       angle: 0,
       targetAngle: 0,
       angularVelocity: 0,
@@ -540,13 +638,14 @@
         cisternIds: Array.isArray(bp.cisternIds) ? bp.cisternIds.slice() : ['cistern-funnel', 'left-siphon'],
         cisternTargets: bp.cisternTargets ? Object.assign({}, bp.cisternTargets) : null,
         splitLanes: Boolean(bp.splitLanes),
+        aqueductMode: Boolean(bp.aqueductMode),
         denseGarden: Boolean(bp.denseGarden),
         extraSafePlatforms: Boolean(bp.extraSafePlatforms),
         rotatingHazards: Boolean(bp.rotatingHazards),
         enableUnstableTiles: bp.enableUnstableTiles !== false,
         enableSporeHazards: bp.enableSporeHazards !== false,
         sporeConfig: bp.sporeConfig ? Object.assign({}, bp.sporeConfig) : null,
-        unlocked: index <= 2,
+        unlocked: index <= 3,
         completed: false
       };
     });
@@ -579,10 +678,11 @@
    * Build the 6 connected botanical mechanical arms around the central rotating axle.
    * @returns {Array<Object>}
    */
-  function createMechanismArms() {
+  function createMechanismArms(armCount) {
+    const count = armCount || gameState.mechanism.armCount || 6;
     const specimens = ['ginkgo', 'fern', 'lotus'];
     const arms = [];
-    for (let i = 0; i < gameState.mechanism.armCount; i += 1) {
+    for (let i = 0; i < count; i += 1) {
       arms.push({
         index: i,
         specimen: specimens[i % specimens.length],
@@ -595,6 +695,46 @@
   }
 
   /**
+   * Create an individual Archimedes mechanism instance for Level 4 multi-wheel sequences.
+   * @param {Object} spec
+   * @param {boolean} unlocked
+   * @returns {Object}
+   */
+  function createMechanismInstance(spec, unlocked) {
+    return {
+      id: spec.id,
+      order: spec.order,
+      label: spec.label,
+      shortLabel: spec.shortLabel,
+      pivotX: spec.pivotX,
+      pivotY: spec.pivotY,
+      armRadius: spec.armRadius,
+      armCount: spec.armCount,
+      intakeX: spec.intakeX,
+      intakeY: spec.intakeY,
+      sumpSpawnX: spec.sumpSpawnX,
+      sumpSpawnY: spec.sumpSpawnY,
+      targetCpId: spec.targetCpId,
+      unlocked: Boolean(unlocked),
+      activated: false,
+      angle: 0,
+      targetAngle: 0,
+      angularVelocity: 0,
+      selected: false,
+      isDragging: false,
+      dragLastPointerAngle: 0,
+      parcelAvailable: true,
+      intakeAligned: false,
+      pourAligned: false,
+      containerFill: 0.25,
+      liftedCount: 0,
+      hovered: false,
+      arms: createMechanismArms(spec.armCount),
+      waterDrops: []
+    };
+  }
+
+  /**
    * Clamp a mechanism target angle within [-180 deg, +180 deg] mechanical limits.
    * @param {number} rad
    * @returns {number}
@@ -604,33 +744,138 @@
   }
 
   /**
-   * Reset the central Pressed-Flora Archimedes water-lifting mechanism.
+   * Reset all Archimedes mechanisms, sequential activation state, temporary bridges,
+   * and broken water channels for the active level.
    */
   function resetMechanism() {
+    const level = gameState.levels[gameState.activeLevelIndex];
     const mech = gameState.mechanism;
+    mech.id = 'mech-2';
+    mech.order = 2;
+    mech.label = 'Central Wheel';
+    mech.shortLabel = 'Central';
+    mech.pivotX = 640;
+    mech.pivotY = 274;
+    mech.armRadius = 128;
+    mech.armCount = 6;
+    mech.intakeX = PARCEL_PHYSICS.intakeX;
+    mech.intakeY = PARCEL_PHYSICS.intakeY;
+    mech.sumpSpawnX = PARCEL_PHYSICS.sumpSpawnX;
+    mech.sumpSpawnY = PARCEL_PHYSICS.sumpSpawnY;
+    mech.targetCpId = 'cistern-funnel';
+    mech.unlocked = true;
+    mech.activated = false;
     mech.angle = 0;
     mech.targetAngle = 0;
     mech.angularVelocity = 0;
     mech.selected = false;
     mech.isDragging = false;
+    mech.hovered = false;
     mech.parcelAvailable = true;
     mech.intakeAligned = false;
     mech.pourAligned = false;
     mech.containerFill = 0.35;
     mech.liftedCount = 0;
-    mech.arms = createMechanismArms();
+    mech.arms = createMechanismArms(6);
     mech.waterDrops = [];
+
+    gameState.sequenceStep = 1;
+    if (level && level.aqueductMode) {
+      gameState.mechanisms = AQUEDUCT_MECHANISM_SPECS.map(function (spec) {
+        if (spec.id === 'mech-2') {
+          mech.id = spec.id;
+          mech.order = spec.order;
+          mech.label = spec.label;
+          mech.shortLabel = spec.shortLabel;
+          mech.unlocked = false;
+          mech.containerFill = 0.25;
+          return mech;
+        }
+        return createMechanismInstance(spec, spec.order === 1);
+      });
+      gameState.temporaryBridges = TEMPORARY_BRIDGE_SPECS.map(function (spec) {
+        return {
+          id: spec.id,
+          label: spec.label,
+          x: spec.x,
+          y: spec.y,
+          width: spec.width,
+          height: spec.height,
+          duration: spec.duration,
+          triggerStep: spec.triggerStep,
+          state: 'DORMANT',
+          collidable: false,
+          timer: 0
+        };
+      });
+      gameState.brokenChannels = BROKEN_CHANNEL_SPECS.map(function (spec) {
+        return {
+          id: spec.id,
+          label: spec.label,
+          x1: spec.x1,
+          y1: spec.y1,
+          x2: spec.x2,
+          y2: spec.y2,
+          breachX: spec.breachX,
+          breachY: spec.breachY,
+          repairedAtStep: spec.repairedAtStep,
+          repaired: false
+        };
+      });
+    } else {
+      gameState.mechanisms = [mech];
+      gameState.temporaryBridges = [];
+      gameState.brokenChannels = [];
+    }
   }
 
   /**
-   * Select or deselect the central Archimedes mechanism for keyboard rotation.
+   * Select or deselect an Archimedes mechanism for keyboard/drag rotation,
+   * enforcing sequential activation order in Level 4.
    * @param {boolean} isSelected
+   * @param {string} [mechId]
+   * @returns {boolean}
    */
-  function selectMechanism(isSelected) {
-    gameState.mechanism.selected = Boolean(isSelected);
-    if (!gameState.mechanism.selected) {
-      gameState.mechanism.isDragging = false;
+  function selectMechanism(isSelected, mechId) {
+    const list = gameState.mechanisms && gameState.mechanisms.length > 0
+      ? gameState.mechanisms
+      : [gameState.mechanism];
+
+    if (!isSelected) {
+      for (let i = 0; i < list.length; i += 1) {
+        list[i].selected = false;
+        list[i].isDragging = false;
+      }
+      return false;
     }
+
+    let chosen = null;
+    if (mechId) {
+      chosen = list.find(function (m) { return m.id === mechId; }) || null;
+    } else {
+      chosen = list.find(function (m) { return m.unlocked && !m.activated; }) || list[0];
+    }
+
+    if (!chosen || !chosen.unlocked) {
+      if (chosen) {
+        gameState.liftFeedbacks.push({
+          x: chosen.pivotX,
+          y: chosen.pivotY - chosen.armRadius - 14,
+          text: 'LOCKED — ACTIVATE MECH ' + String(gameState.sequenceStep) + ' FIRST!',
+          alpha: 1
+        });
+      }
+      return false;
+    }
+
+    for (let i = 0; i < list.length; i += 1) {
+      const match = list[i].id === chosen.id;
+      list[i].selected = match;
+      if (!match) {
+        list[i].isDragging = false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -648,8 +893,20 @@
 
     const allPoints = [
       new WaterCollectionPoint({
+        id: 'aqueduct-west',
+        label: 'Target 1: West Conduit',
+        x: 322,
+        y: 250,
+        radius: 28,
+        targetCount: targetsMap['aqueduct-west'] || 1
+      }),
+      new WaterCollectionPoint({
         id: 'cistern-funnel',
-        label: allowedIds.length === 1 ? 'Upper Cistern' : 'East Upper Cistern',
+        label: level && level.aqueductMode
+          ? 'Target 2: Central Cistern'
+          : allowedIds.length === 1
+            ? 'Upper Cistern'
+            : 'East Upper Cistern',
         x: 776,
         y: 238,
         radius: 30,
@@ -662,6 +919,14 @@
         y: 224,
         radius: 30,
         targetCount: targetsMap['left-siphon'] || defaultTarget
+      }),
+      new WaterCollectionPoint({
+        id: 'aqueduct-east',
+        label: 'Target 3: East Reservoir',
+        x: 1126,
+        y: 250,
+        radius: 28,
+        targetCount: targetsMap['aqueduct-east'] || 1
       })
     ];
 
@@ -676,12 +941,18 @@
    * @param {{x: number, y: number, vx: number, vy: number, radius: number}} body
    * @returns {boolean}
    */
-  function resolveSolidMechanicalCollisions(body) {
+  function resolveSolidMechanicalCollisions(body, mechRef) {
     let collided = false;
     const r = body.radius || 3;
+    const solids = mechRef && mechRef.id !== 'mech-2'
+      ? [
+          { id: mechRef.id + '-axle', type: 'circle', x: mechRef.pivotX, y: mechRef.pivotY, radius: 24 },
+          { id: mechRef.id + '-dais', type: 'rect', x: mechRef.pivotX - 90, y: 466, width: 180, height: 40 }
+        ]
+      : MECHANISM_SOLIDS;
 
-    for (let i = 0; i < MECHANISM_SOLIDS.length; i += 1) {
-      const solid = MECHANISM_SOLIDS[i];
+    for (let i = 0; i < solids.length; i += 1) {
+      const solid = solids[i];
       if (solid.type === 'circle') {
         const dx = body.x - solid.x;
         const dy = body.y - solid.y;
@@ -738,13 +1009,17 @@
    * @param {boolean} [instantAtIntake]
    * @returns {WaterParcel}
    */
-  function spawnWaterParcel(instantAtIntake, lane) {
+  function spawnWaterParcel(instantAtIntake, lane, mechRef) {
     const id = gameState.nextParcelId;
     gameState.nextParcelId += 1;
     const activeLane = lane || 'center';
+    const mechId = mechRef ? mechRef.id : 'mech-2';
     let startX;
     let startY;
-    if (activeLane === 'west') {
+    if (mechRef) {
+      startX = instantAtIntake ? mechRef.intakeX : mechRef.sumpSpawnX;
+      startY = instantAtIntake ? mechRef.intakeY : mechRef.sumpSpawnY;
+    } else if (activeLane === 'west') {
       startX = instantAtIntake ? PARCEL_PHYSICS.westIntakeX : PARCEL_PHYSICS.westSumpSpawnX;
       startY = instantAtIntake ? PARCEL_PHYSICS.splitIntakeY : PARCEL_PHYSICS.sumpSpawnY;
     } else if (activeLane === 'east') {
@@ -754,7 +1029,7 @@
       startX = instantAtIntake ? PARCEL_PHYSICS.intakeX : PARCEL_PHYSICS.sumpSpawnX;
       startY = instantAtIntake ? PARCEL_PHYSICS.intakeY : PARCEL_PHYSICS.sumpSpawnY;
     }
-    return new WaterParcel(id, startX, startY, activeLane);
+    return new WaterParcel(id, startX, startY, activeLane, mechId);
   }
 
   /**
@@ -846,7 +1121,46 @@
         list.push(tile);
       }
     }
+    for (let b = 0; b < gameState.temporaryBridges.length; b += 1) {
+      const bridge = gameState.temporaryBridges[b];
+      if (bridge.collidable) {
+        list.push(bridge);
+      }
+    }
     return list;
+  }
+
+  /**
+   * Activate a temporary bridge span for its configured duration.
+   * @param {Object} bridge
+   */
+  function activateTemporaryBridge(bridge) {
+    if (!bridge) {
+      return;
+    }
+    bridge.state = 'ACTIVE';
+    bridge.collidable = true;
+    bridge.timer = bridge.duration;
+  }
+
+  /**
+   * Update temporary bridge timers so they solidify temporarily and expire cleanly.
+   * @param {number} dt
+   */
+  function updateTemporaryBridges(dt) {
+    if (gameState.phase !== 'PLAYING' || gameState.levelCompleted || gameState.levelLost) {
+      return;
+    }
+    for (let i = 0; i < gameState.temporaryBridges.length; i += 1) {
+      const bridge = gameState.temporaryBridges[i];
+      if (bridge.state === 'ACTIVE') {
+        bridge.timer = Math.max(0, bridge.timer - dt);
+        if (bridge.timer === 0) {
+          bridge.state = 'EXPIRED';
+          bridge.collidable = false;
+        }
+      }
+    }
   }
 
   /**
@@ -1262,9 +1576,15 @@
     gameState.lastDeliveredLabel = '';
     gameState.nextParcelId = 1;
     gameState.waterCollectionPoints = createWaterCollectionPoints();
-    gameState.waterParcels = level && level.splitLanes
-      ? [spawnWaterParcel(true, 'west'), spawnWaterParcel(true, 'east')]
-      : [spawnWaterParcel(true, 'center')];
+    if (level && level.aqueductMode) {
+      gameState.waterParcels = gameState.mechanisms.map(function (m) {
+        return spawnWaterParcel(true, 'center', m);
+      });
+    } else if (level && level.splitLanes) {
+      gameState.waterParcels = [spawnWaterParcel(true, 'west'), spawnWaterParcel(true, 'east')];
+    } else {
+      gameState.waterParcels = [spawnWaterParcel(true, 'center')];
+    }
     gameState.liftFeedbacks = [];
     gameState.solidCollisionsResolved = 0;
   }
@@ -1275,18 +1595,33 @@
    * @param {number} wy
    * @returns {boolean}
    */
-  function isPointOnMechanism(wx, wy) {
-    const mech = gameState.mechanism;
-    const dx = wx - mech.pivotX;
-    const dy = wy - mech.pivotY;
-    const onWheel = Math.hypot(dx, dy) <= mech.armRadius + 28;
-    const onAngleBadge = wx >= mech.pivotX - 130 && wx <= mech.pivotX + 130 && wy >= 92 && wy <= 126;
+  function findMechanismAtPoint(wx, wy) {
+    const list = gameState.mechanisms && gameState.mechanisms.length > 0
+      ? gameState.mechanisms
+      : [gameState.mechanism];
+    for (let i = 0; i < list.length; i += 1) {
+      const mech = list[i];
+      const dx = wx - mech.pivotX;
+      const dy = wy - mech.pivotY;
+      if (Math.hypot(dx, dy) <= mech.armRadius + 28) {
+        return mech;
+      }
+    }
+    const center = gameState.mechanism;
+    const onAngleBadge = wx >= center.pivotX - 130 && wx <= center.pivotX + 130 && wy >= 92 && wy <= 126;
     const onContainer = wx >= 748 && wx <= 854 && wy >= 224 && wy <= 390;
     const hasLeftSiphon = gameState.waterCollectionPoints.some(function (pt) {
       return pt.id === 'left-siphon';
     });
     const onLeftSiphon = hasLeftSiphon && wx >= 476 && wx <= 544 && wy >= 196 && wy <= 284;
-    return onWheel || onAngleBadge || onContainer || onLeftSiphon;
+    if (onAngleBadge || onContainer || onLeftSiphon) {
+      return center;
+    }
+    return null;
+  }
+
+  function isPointOnMechanism(wx, wy) {
+    return Boolean(findMechanismAtPoint(wx, wy));
   }
 
   /**
@@ -1684,36 +2019,51 @@
     });
 
     window.addEventListener('pointerup', function () {
-      gameState.mechanism.isDragging = false;
+      const list = gameState.mechanisms && gameState.mechanisms.length > 0 ? gameState.mechanisms : [gameState.mechanism];
+      for (let i = 0; i < list.length; i += 1) {
+        list[i].isDragging = false;
+      }
     });
 
     window.addEventListener('pointercancel', function () {
-      gameState.mechanism.isDragging = false;
+      const list = gameState.mechanisms && gameState.mechanisms.length > 0 ? gameState.mechanisms : [gameState.mechanism];
+      for (let i = 0; i < list.length; i += 1) {
+        list[i].isDragging = false;
+      }
     });
 
     window.addEventListener('blur', function () {
       gameState.keys.left = false;
       gameState.keys.right = false;
       gameState.keys.jumpHeld = false;
-      gameState.mechanism.isDragging = false;
+      const list = gameState.mechanisms && gameState.mechanisms.length > 0 ? gameState.mechanisms : [gameState.mechanism];
+      for (let i = 0; i < list.length; i += 1) {
+        list[i].isDragging = false;
+      }
     });
 
     if (gameState.canvas) {
       gameState.canvas.addEventListener('pointermove', function (event) {
         const pt = clientToWorld(event);
-        const mech = gameState.mechanism;
-        mech.hovered = pt ? isPointOnMechanism(pt.x, pt.y) : false;
-
-        if (mech.isDragging && pt) {
-          const currAngle = Math.atan2(pt.y - mech.pivotY, pt.x - mech.pivotX);
-          const delta = normalizeAngle(currAngle - mech.dragLastPointerAngle);
-          mech.dragLastPointerAngle = currAngle;
-          mech.targetAngle = clampMechanismAngle(mech.targetAngle + delta);
+        const list = gameState.mechanisms && gameState.mechanisms.length > 0 ? gameState.mechanisms : [gameState.mechanism];
+        const hoveredMech = pt ? findMechanismAtPoint(pt.x, pt.y) : null;
+        for (let i = 0; i < list.length; i += 1) {
+          const m = list[i];
+          m.hovered = Boolean(hoveredMech && hoveredMech.id === m.id);
+          if (m.isDragging && m.unlocked && pt) {
+            const currAngle = Math.atan2(pt.y - m.pivotY, pt.x - m.pivotX);
+            const delta = normalizeAngle(currAngle - m.dragLastPointerAngle);
+            m.dragLastPointerAngle = currAngle;
+            m.targetAngle = clampMechanismAngle(m.targetAngle + delta);
+          }
         }
       });
 
       gameState.canvas.addEventListener('pointerleave', function () {
-        gameState.mechanism.hovered = false;
+        const list = gameState.mechanisms && gameState.mechanisms.length > 0 ? gameState.mechanisms : [gameState.mechanism];
+        for (let i = 0; i < list.length; i += 1) {
+          list[i].hovered = false;
+        }
       });
 
       gameState.canvas.addEventListener('pointerdown', function (event) {
@@ -1722,7 +2072,6 @@
           return;
         }
 
-        const mech = gameState.mechanism;
         if (gameState.levelCompleted) {
           const nextIdx = gameState.activeLevelIndex + 1;
           const nextLvl = gameState.levels[nextIdx];
@@ -1731,10 +2080,14 @@
             return;
           }
         }
-        if (!gameState.levelCompleted && !gameState.levelLost && isPointOnMechanism(pt.x, pt.y)) {
-          selectMechanism(true);
-          mech.isDragging = true;
-          mech.dragLastPointerAngle = Math.atan2(pt.y - mech.pivotY, pt.x - mech.pivotX);
+        const hitMech = !gameState.levelCompleted && !gameState.levelLost
+          ? findMechanismAtPoint(pt.x, pt.y)
+          : null;
+        if (hitMech) {
+          if (selectMechanism(true, hitMech.id)) {
+            hitMech.isDragging = true;
+            hitMech.dragLastPointerAngle = Math.atan2(pt.y - hitMech.pivotY, pt.x - hitMech.pivotX);
+          }
         } else {
           selectMechanism(false);
         }
@@ -1757,8 +2110,11 @@
       return;
     }
 
-    // 1. Horizontal velocity (routed to explorer when mechanism is not selected)
-    const moveDir = gameState.mechanism.selected
+    // 1. Horizontal velocity (routed to explorer when no mechanism is selected)
+    const anyMechSelected = (gameState.mechanisms && gameState.mechanisms.length > 0
+      ? gameState.mechanisms
+      : [gameState.mechanism]).some(function (m) { return m.selected; });
+    const moveDir = anyMechSelected
       ? 0
       : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     const accel = p.onGround ? PLAYER_CONFIG.groundAccel : PLAYER_CONFIG.airAccel;
@@ -1991,7 +2347,13 @@
    * @param {WaterCollectionPoint} cp
    */
   function completeParcelDelivery(parcel, cp) {
-    const mech = gameState.mechanism;
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const mechList = gameState.mechanisms && gameState.mechanisms.length > 0
+      ? gameState.mechanisms
+      : [gameState.mechanism];
+    const mech = mechList.find(function (m) {
+      return m.id === parcel.mechanismId;
+    }) || gameState.mechanism;
     parcel.state = PARCEL_STATES.DELIVERED;
     parcel.deliveredAlpha = 1;
     parcel.vx = 0;
@@ -2024,6 +2386,32 @@
     mech.liftedCount += parcel.volume;
     if (cp.id === 'cistern-funnel') {
       mech.containerFill = Math.min(0.95, mech.containerFill + 0.14);
+    }
+
+    // Sequential mechanism activation, broken channel repair & temporary bridge activation (Level 4)
+    if (level && level.aqueductMode && !mech.activated) {
+      mech.activated = true;
+      mech.selected = false;
+      mech.isDragging = false;
+      gameState.sequenceStep = Math.max(gameState.sequenceStep, mech.order + 1);
+
+      for (let ch = 0; ch < gameState.brokenChannels.length; ch += 1) {
+        if (gameState.brokenChannels[ch].repairedAtStep <= gameState.sequenceStep) {
+          gameState.brokenChannels[ch].repaired = true;
+        }
+      }
+      for (let br = 0; br < gameState.temporaryBridges.length; br += 1) {
+        if (gameState.temporaryBridges[br].triggerStep === gameState.sequenceStep) {
+          activateTemporaryBridge(gameState.temporaryBridges[br]);
+        }
+      }
+
+      const nextMech = mechList.find(function (m) {
+        return m.order === gameState.sequenceStep;
+      });
+      if (nextMech) {
+        nextMech.unlocked = true;
+      }
     }
 
     let feedbackText = '+' + String(parcel.volume) + ' DELIVERED';
@@ -2106,7 +2494,40 @@
     const level = gameState.levels[gameState.activeLevelIndex];
     const maxConcurrent = level && typeof level.maxParcels === 'number' ? level.maxParcels : 4;
 
-    if (level && level.splitLanes) {
+    const mechList = gameState.mechanisms && gameState.mechanisms.length > 0
+      ? gameState.mechanisms
+      : [gameState.mechanism];
+
+    if (level && level.aqueductMode) {
+      for (let mi = 0; mi < mechList.length; mi += 1) {
+        const m = mechList[mi];
+        const targetCp = gameState.waterCollectionPoints.find(function (pt) {
+          return pt.id === m.targetCpId;
+        });
+        if (!targetCp) {
+          m.parcelAvailable = false;
+          continue;
+        }
+        let mIdle = false;
+        let mInFlight = 0;
+        for (let p = 0; p < gameState.waterParcels.length; p += 1) {
+          const pr = gameState.waterParcels[p];
+          if (pr.mechanismId === m.id && pr.state !== PARCEL_STATES.DELIVERED) {
+            mInFlight += pr.volume;
+            if (pr.state === PARCEL_STATES.IDLE) {
+              mIdle = true;
+            }
+          }
+        }
+        if (!mIdle && !gameState.levelCompleted && targetCp.collectedCount + mInFlight < targetCp.targetCount) {
+          gameState.waterParcels.push(spawnWaterParcel(false, 'center', m));
+          mIdle = true;
+        }
+        m.parcelAvailable = mIdle;
+        m.intakeAligned = false;
+        m.pourAligned = false;
+      }
+    } else if (level && level.splitLanes) {
       const laneSpecs = [
         { lane: 'west', cpId: 'left-siphon' },
         { lane: 'east', cpId: 'cistern-funnel' }
@@ -2167,35 +2588,54 @@
       mech.parcelAvailable = hasIdleParcel;
     }
 
-    // Precompute arm angles and tip bucket positions
-    const armTips = [];
-    for (let a = 0; a < mech.arms.length; a += 1) {
-      const armAngle = normalizeAngle(mech.angle + a * step);
-      armTips.push({
-        arm: mech.arms[a],
-        angle: armAngle,
-        x: mech.pivotX + Math.cos(armAngle) * mech.armRadius,
-        y: mech.pivotY + Math.sin(armAngle) * mech.armRadius
-      });
+    // Precompute arm angles and tip bucket positions per mechanism
+    const armTipsByMech = {};
+    for (let mi = 0; mi < mechList.length; mi += 1) {
+      const m = mechList[mi];
+      const mStep = (Math.PI * 2) / m.armCount;
+      const tips = [];
+      for (let a = 0; a < m.arms.length; a += 1) {
+        const armAngle = normalizeAngle(m.angle + a * mStep);
+        tips.push({
+          arm: m.arms[a],
+          angle: armAngle,
+          x: m.pivotX + Math.cos(armAngle) * m.armRadius,
+          y: m.pivotY + Math.sin(armAngle) * m.armRadius
+        });
+      }
+      armTipsByMech[m.id] = tips;
+      m.intakeAligned = false;
+      m.pourAligned = false;
     }
-
-    mech.intakeAligned = false;
-    mech.pourAligned = false;
 
     for (let i = gameState.waterParcels.length - 1; i >= 0; i -= 1) {
       const parcel = gameState.waterParcels[i];
+      const parcelMech = mechList.find(function (m) {
+        return m.id === parcel.mechanismId;
+      }) || mech;
+      const armTips = armTipsByMech[parcelMech.id] || armTipsByMech[mech.id];
+      const mChannelMaxR = parcelMech.armRadius;
+      const mChannelMinR = Math.round(parcelMech.armRadius * 0.78);
+      const mBucketRadius = Math.max(15, Math.round(parcelMech.armRadius * 0.14));
+      const mLiftThresholdY = (parcelMech.intakeY || PARCEL_PHYSICS.intakeY) - 18;
       parcel.scale = Math.min(1, parcel.scale + dt * 4.5);
 
       if (parcel.state === PARCEL_STATES.IDLE) {
         // Glide smoothly from sump spawn toward its lane's intake gate with gentle wave bob
         const targetIntakeX =
-          parcel.lane === 'west'
-            ? PARCEL_PHYSICS.westIntakeX
-            : parcel.lane === 'east'
-              ? PARCEL_PHYSICS.eastIntakeX
-              : PARCEL_PHYSICS.intakeX;
+          level && level.aqueductMode
+            ? parcelMech.intakeX
+            : parcel.lane === 'west'
+              ? PARCEL_PHYSICS.westIntakeX
+              : parcel.lane === 'east'
+                ? PARCEL_PHYSICS.eastIntakeX
+                : PARCEL_PHYSICS.intakeX;
         const baseIntakeY =
-          parcel.lane === 'center' ? PARCEL_PHYSICS.intakeY : PARCEL_PHYSICS.splitIntakeY;
+          level && level.aqueductMode
+            ? parcelMech.intakeY
+            : parcel.lane === 'center'
+              ? PARCEL_PHYSICS.intakeY
+              : PARCEL_PHYSICS.splitIntakeY;
         const dx = targetIntakeX - parcel.x;
         const targetY =
           baseIntakeY + Math.sin(gameState.animationTime * 3.2 + parcel.phase) * 2.5;
@@ -2209,44 +2649,46 @@
         parcel.vy = (targetY - parcel.y) * 8;
         parcel.y += parcel.vy * dt;
 
-        if (resolveSolidMechanicalCollisions(parcel)) {
+        if (resolveSolidMechanicalCollisions(parcel, parcelMech)) {
           gameState.solidCollisionsResolved += 1;
         }
 
-        // Circle collision between IDLE water parcel and empty mechanism buckets
+        // Circle collision between IDLE water parcel and empty mechanism buckets (when mechanism unlocked)
         const parcelCircle = parcel.getCollisionCircle();
-        for (let a = 0; a < armTips.length; a += 1) {
-          const tip = armTips[a];
-          if (tip.arm.hasParcel) {
-            continue;
-          }
-          const bucketCircle = { x: tip.x, y: tip.y + 8, radius: PARCEL_PHYSICS.bucketRadius };
-          if (circlesOverlap(parcelCircle, bucketCircle)) {
-            mech.intakeAligned = true;
-            tip.arm.hasParcel = true;
-            tip.arm.fill = 1;
-            parcel.state = PARCEL_STATES.SCOOPED;
-            parcel.attachedArmIndex = a;
-            parcel.radialPos = PARCEL_PHYSICS.channelMaxR;
-            parcel.radialVel = 0;
-            parcel.sloshAngle = 0;
-            parcel.trail = [];
-            if (gameState.deliveryTimer <= 0) {
-              gameState.waterDeliveryState = DELIVERY_STATES.CARRYING;
+        if (parcelMech.unlocked) {
+          for (let a = 0; a < armTips.length; a += 1) {
+            const tip = armTips[a];
+            if (tip.arm.hasParcel) {
+              continue;
             }
+            const bucketCircle = { x: tip.x, y: tip.y + 8, radius: mBucketRadius };
+            if (circlesOverlap(parcelCircle, bucketCircle)) {
+              parcelMech.intakeAligned = true;
+              tip.arm.hasParcel = true;
+              tip.arm.fill = 1;
+              parcel.state = PARCEL_STATES.SCOOPED;
+              parcel.attachedArmIndex = a;
+              parcel.radialPos = mChannelMaxR;
+              parcel.radialVel = 0;
+              parcel.sloshAngle = 0;
+              parcel.trail = [];
+              if (gameState.deliveryTimer <= 0) {
+                gameState.waterDeliveryState = DELIVERY_STATES.CARRYING;
+              }
 
-            gameState.ripples.push({ x: tip.x, y: tip.y + 10, radius: 8, alpha: 0.9 });
-            for (let d = -1; d <= 1; d += 2) {
-              mech.waterDrops.push({
-                x: tip.x + d * 6,
-                y: 414,
-                vx: d * 28,
-                vy: -55,
-                radius: 2.4,
-                alpha: 0.85
-              });
+              gameState.ripples.push({ x: tip.x, y: tip.y + 10, radius: 8, alpha: 0.9 });
+              for (let d = -1; d <= 1; d += 2) {
+                parcelMech.waterDrops.push({
+                  x: tip.x + d * 6,
+                  y: (parcelMech.intakeY || 406) + 8,
+                  vx: d * 28,
+                  vy: -55,
+                  radius: 2.4,
+                  alpha: 0.85
+                });
+              }
+              break;
             }
-            break;
           }
         }
       } else if (parcel.state === PARCEL_STATES.SCOOPED || parcel.state === PARCEL_STATES.LIFTING) {
@@ -2257,50 +2699,47 @@
           continue;
         }
 
-        // Phase 9 Angle-Coupled Radial & Slosh Physics along the Archimedes arm chamber:
-        // Gravity projection along the arm axis (g * sin(armAngle)) shifts water inward
-        // in the upper hemisphere and settles outward against the solid bucket wall below.
+        // Phase 9 Angle-Coupled Radial & Slosh Physics along the Archimedes arm chamber
         const gravityAlongArm = Math.sin(tip.angle) * PARCEL_PHYSICS.radialGravityAccel;
-        const centrifugalPush = Math.min(35, Math.abs(mech.angularVelocity) * 14);
+        const centrifugalPush = Math.min(35, Math.abs(parcelMech.angularVelocity) * 14);
         parcel.radialVel += (gravityAlongArm + centrifugalPush) * dt;
         parcel.radialVel *= Math.exp(-PARCEL_PHYSICS.radialDamping * dt);
         parcel.radialPos += parcel.radialVel * dt;
 
-        // Solid mechanical containment inside [channelMinR, channelMaxR]
-        if (parcel.radialPos < PARCEL_PHYSICS.channelMinR) {
-          parcel.radialPos = PARCEL_PHYSICS.channelMinR;
+        // Solid mechanical containment inside [mChannelMinR, mChannelMaxR]
+        if (parcel.radialPos < mChannelMinR) {
+          parcel.radialPos = mChannelMinR;
           if (parcel.radialVel < 0) {
             parcel.radialVel = 0;
             gameState.solidCollisionsResolved += 1;
           }
-        } else if (parcel.radialPos > PARCEL_PHYSICS.channelMaxR) {
-          parcel.radialPos = PARCEL_PHYSICS.channelMaxR;
+        } else if (parcel.radialPos > mChannelMaxR) {
+          parcel.radialPos = mChannelMaxR;
           if (parcel.radialVel > 0) {
             parcel.radialVel = 0;
           }
         }
 
         // Tangential slosh lag coupled to rotation velocity
-        const targetSlosh = Math.max(-0.22, Math.min(0.22, -mech.angularVelocity * 0.09));
+        const targetSlosh = Math.max(-0.22, Math.min(0.22, -parcelMech.angularVelocity * 0.09));
         parcel.sloshAngle += (targetSlosh - parcel.sloshAngle) * Math.min(1, dt * 10);
 
         const prevX = parcel.x;
         const prevY = parcel.y;
         const effectiveAngle = tip.angle + parcel.sloshAngle * 0.15;
-        parcel.x = mech.pivotX + Math.cos(effectiveAngle) * parcel.radialPos;
-        parcel.y = mech.pivotY + Math.sin(effectiveAngle) * parcel.radialPos + 5;
+        parcel.x = parcelMech.pivotX + Math.cos(effectiveAngle) * parcel.radialPos;
+        parcel.y = parcelMech.pivotY + Math.sin(effectiveAngle) * parcel.radialPos + 5;
         parcel.vx = dt > 0 ? (parcel.x - prevX) / dt : 0;
         parcel.vy = dt > 0 ? (parcel.y - prevY) / dt : 0;
-        parcel.liftHeight = Math.max(0, PARCEL_PHYSICS.sumpSpawnY - parcel.y);
-        parcel.angularMoment = mech.angularVelocity;
+        parcel.liftHeight = Math.max(0, (parcelMech.sumpSpawnY || PARCEL_PHYSICS.sumpSpawnY) - parcel.y);
+        parcel.angularMoment = parcelMech.angularVelocity;
 
-        // Prevent passing through solid central axle / counter-gear even under extreme slosh
-        if (resolveSolidMechanicalCollisions(parcel)) {
+        if (resolveSolidMechanicalCollisions(parcel, parcelMech)) {
           gameState.solidCollisionsResolved += 1;
         }
 
         // Transition into LIFTING once raised out of the lower sump
-        if (parcel.y < PARCEL_PHYSICS.liftThresholdY) {
+        if (parcel.y < mLiftThresholdY) {
           parcel.state = PARCEL_STATES.LIFTING;
         } else {
           parcel.state = PARCEL_STATES.SCOOPED;
@@ -2311,11 +2750,14 @@
           parcel.trail.shift();
         }
 
-        // Collision detection against upper WaterCollectionPoints matching the parcel's lane & remaining capacity
+        // Collision detection against upper WaterCollectionPoints matching the parcel's target/lane
         const parcelCircle = parcel.getCollisionCircle();
         for (let c = 0; c < gameState.waterCollectionPoints.length; c += 1) {
           const cp = gameState.waterCollectionPoints[c];
           if (cp.collectedCount >= cp.targetCount) {
+            continue;
+          }
+          if (level && level.aqueductMode && cp.id !== parcelMech.targetCpId) {
             continue;
           }
           if (parcel.lane === 'west' && cp.id !== 'left-siphon') {
@@ -2325,8 +2767,7 @@
             continue;
           }
           if (circlesOverlap(parcelCircle, cp.getCollisionCircle())) {
-            const levelRef = gameState.levels[gameState.activeLevelIndex];
-            if (levelRef && levelRef.rotatingHazards) {
+            if (level && level.rotatingHazards) {
               const sluiceRotor = gameState.rotatingMechanisms.find(function (rm) {
                 return rm.isSluice && rm.cpId === cp.id;
               });
@@ -2344,7 +2785,7 @@
                 break;
               }
             }
-            mech.pourAligned = true;
+            parcelMech.pourAligned = true;
             tip.arm.hasParcel = false;
             tip.arm.fill = 0;
             tip.arm.bucketTilt = cp.x >= tip.x ? 1.12 : -1.12;
@@ -2361,7 +2802,7 @@
             gameState.waterDeliveryState = DELIVERY_STATES.DELIVERING;
 
             for (let k = 0; k < 6; k += 1) {
-              mech.waterDrops.push({
+              parcelMech.waterDrops.push({
                 x: tip.x + (cp.x > tip.x ? 8 : -8),
                 y: tip.y + 4,
                 vx: (cp.x - tip.x) * 1.8 + (k - 2) * 8,
@@ -2445,58 +2886,61 @@
    * @param {number} dt
    */
   function updateMechanism(dt) {
-    const mech = gameState.mechanism;
     const keys = gameState.keys;
+    const mechList = gameState.mechanisms && gameState.mechanisms.length > 0
+      ? gameState.mechanisms
+      : [gameState.mechanism];
 
-    // 1. Keyboard rotation when mechanism is selected (A/Left = counter-clockwise, D/Right = clockwise)
-    if (mech.selected && !mech.isDragging) {
-      const rotDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      if (rotDir !== 0) {
-        mech.targetAngle = clampMechanismAngle(
-          mech.targetAngle + rotDir * MECHANISM_LIMITS.keyRotateSpeed * dt
-        );
+    for (let mi = 0; mi < mechList.length; mi += 1) {
+      const m = mechList[mi];
+
+      // 1. Keyboard rotation when this mechanism is selected & unlocked
+      if (m.selected && m.unlocked && !m.isDragging) {
+        const rotDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        if (rotDir !== 0) {
+          m.targetAngle = clampMechanismAngle(
+            m.targetAngle + rotDir * MECHANISM_LIMITS.keyRotateSpeed * dt
+          );
+        }
+      }
+
+      // 2. Smooth damped rotation animation toward targetAngle
+      const prevAngle = m.angle;
+      const angleDiff = m.targetAngle - m.angle;
+      if (Math.abs(angleDiff) < 0.0005) {
+        m.angle = m.targetAngle;
+      } else {
+        m.angle += angleDiff * Math.min(1, dt * 14);
+      }
+      m.angularVelocity = dt > 0 ? (m.angle - prevAngle) / dt : 0;
+
+      // 3. Smooth bucket tilt relaxation
+      for (let i = 0; i < m.arms.length; i += 1) {
+        const arm = m.arms[i];
+        const targetTilt = Math.sin(m.angle * 2 + i) * 0.04;
+        arm.bucketTilt += (targetTilt - arm.bucketTilt) * Math.min(1, dt * 8);
+      }
+
+      m.containerFill = Math.max(0.28, m.containerFill - dt * 0.025);
+
+      for (let i = m.waterDrops.length - 1; i >= 0; i -= 1) {
+        const drop = m.waterDrops[i];
+        drop.vy += PARCEL_PHYSICS.gravity * dt;
+        drop.x += drop.vx * dt;
+        drop.y += drop.vy * dt;
+        drop.alpha -= dt * 1.35;
+
+        resolveSolidMechanicalCollisions(drop, m);
+
+        const hitSump = drop.y >= 426 && drop.vy > 0;
+        if (hitSump || drop.alpha <= 0) {
+          m.waterDrops.splice(i, 1);
+        }
       }
     }
 
-    // 2. Smooth damped rotation animation toward targetAngle
-    const prevAngle = mech.angle;
-    const angleDiff = mech.targetAngle - mech.angle;
-    if (Math.abs(angleDiff) < 0.0005) {
-      mech.angle = mech.targetAngle;
-    } else {
-      mech.angle += angleDiff * Math.min(1, dt * 14);
-    }
-    mech.angularVelocity = dt > 0 ? (mech.angle - prevAngle) / dt : 0;
-
-    // 3. Smooth bucket tilt relaxation
-    for (let i = 0; i < mech.arms.length; i += 1) {
-      const arm = mech.arms[i];
-      const targetTilt = Math.sin(mech.angle * 2 + i) * 0.04;
-      arm.bucketTilt += (targetTilt - arm.bucketTilt) * Math.min(1, dt * 8);
-    }
-
-    // 4. Update separate WaterParcel and WaterCollectionPoint objects
+    // 4. Update separate WaterParcel and WaterCollectionPoint objects across active mechanisms
     updateWaterParcels(dt);
-
-    // Gentle outflow from the collection container into the conservatory aqueduct
-    mech.containerFill = Math.max(0.28, mech.containerFill - dt * 0.025);
-
-    // Update falling splash water droplets with solid mechanical collisions
-    for (let i = mech.waterDrops.length - 1; i >= 0; i -= 1) {
-      const drop = mech.waterDrops[i];
-      drop.vy += PARCEL_PHYSICS.gravity * dt;
-      drop.x += drop.vx * dt;
-      drop.y += drop.vy * dt;
-      drop.alpha -= dt * 1.35;
-
-      resolveSolidMechanicalCollisions(drop);
-
-      const hitFunnel = drop.x >= 756 && drop.x <= 838 && drop.y >= 252 && drop.vy > 0;
-      const hitSump = drop.y >= 426 && drop.vy > 0;
-      if (hitFunnel || hitSump || drop.alpha <= 0) {
-        mech.waterDrops.splice(i, 1);
-      }
-    }
   }
 
   /**
@@ -2524,6 +2968,7 @@
 
     updatePlayer(dt);
     updateUnstableTiles(dt);
+    updateTemporaryBridges(dt);
     updateRotatingMechanisms(dt);
     updateMechanism(dt);
     updateContaminationSystem(dt);
@@ -3112,6 +3557,37 @@
     ctx.fillStyle = pal.stoneEdge;
     ctx.fillRect(24, chanY + chanH, w - 48, 3);
 
+    // Level 4 Broken Water Channels (fractured aqueduct masonry + leaking water breaches)
+    const levelAq = gameState.levels[gameState.activeLevelIndex];
+    if (levelAq && levelAq.aqueductMode && gameState.brokenChannels.length > 0) {
+      for (let bc = 0; bc < gameState.brokenChannels.length; bc += 1) {
+        const ch = gameState.brokenChannels[bc];
+        // Cracked stone breach gap in the lower aqueduct trough
+        ctx.fillStyle = ch.repaired ? 'rgba(95, 211, 236, 0.35)' : '#050c09';
+        ctx.fillRect(ch.breachX - 24, chanY - 2, 48, chanH + 4);
+        ctx.strokeStyle = ch.repaired ? pal.emerald : '#ff8a65';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ch.breachX - 24, chanY);
+        ctx.lineTo(ch.breachX - 18, chanY + 12);
+        ctx.lineTo(ch.breachX - 22, chanY + chanH);
+        ctx.moveTo(ch.breachX + 24, chanY);
+        ctx.lineTo(ch.breachX + 18, chanY + 14);
+        ctx.lineTo(ch.breachX + 22, chanY + chanH);
+        ctx.stroke();
+
+        // Overhead aqueduct conduit segment (broken until repaired at sequence step)
+        ctx.setLineDash(ch.repaired ? [] : [7, 6]);
+        ctx.strokeStyle = ch.repaired ? pal.aqua : 'rgba(244, 176, 76, 0.55)';
+        ctx.lineWidth = ch.repaired ? 4.5 : 2.5;
+        ctx.beginPath();
+        ctx.moveTo(ch.x1, ch.y1);
+        ctx.quadraticCurveTo((ch.x1 + ch.x2) * 0.5, ch.y1 + 26, ch.x2, ch.y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
     // 4. Raised central stone bridge spanning the water channel below the puzzle board
     const bridgeW = 466;
     const bridgeX = (w - bridgeW) / 2;
@@ -3188,6 +3664,10 @@
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderHydroVessel(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (level && level.aqueductMode) {
+      return;
+    }
     const pal = GAME_CONFIG.palette;
     const x = 68;
     const y = 92;
@@ -3995,16 +4475,338 @@
    * rotating axle, 6 botanical arms, water collection points, and parcels.
    * @param {CanvasRenderingContext2D} ctx
    */
+  /**
+   * Render temporary botanical/water bridges spanning aqueduct breaches (Level 4).
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderTemporaryBridges(ctx) {
+    if (!gameState.temporaryBridges || gameState.temporaryBridges.length === 0) {
+      return;
+    }
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+    for (let i = 0; i < gameState.temporaryBridges.length; i += 1) {
+      const br = gameState.temporaryBridges[i];
+      const active = br.state === 'ACTIVE';
+      if (!active) {
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = 'rgba(125, 228, 250, 0.38)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        traceRoundedRect(ctx, br.x, br.y, br.width, br.height, 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(167, 200, 178, 0.65)';
+        ctx.font = 'bold 8.5px "Trebuchet MS", sans-serif';
+        ctx.fillText(br.label + ' (MECH ' + String(br.triggerStep - 1) + ')', br.x + br.width / 2, br.y - 5);
+      } else {
+        const ratio = Math.max(0, Math.min(1, br.timer / br.duration));
+        const flicker = ratio < 0.28 ? 0.5 + 0.5 * Math.sin(gameState.animationTime * 16) : 1;
+        ctx.globalAlpha = flicker;
+        ctx.fillStyle = 'rgba(42, 148, 168, 0.85)';
+        ctx.strokeStyle = ratio < 0.28 ? '#f4b04c' : pal.aqua;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        traceRoundedRect(ctx, br.x, br.y, br.width, br.height, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = pal.emerald;
+        ctx.fillRect(br.x + 6, br.y + br.height - 4, (br.width - 12) * ratio, 2.5);
+
+        ctx.globalAlpha = 1;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = pal.aqua;
+        ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+        ctx.fillText(br.label + ' • ' + br.timer.toFixed(1) + 's', br.x + br.width / 2, br.y - 5);
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Render West Conduit Target 1 and East Reservoir Target 3 receptacles in Level 4.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderAqueductWingTargets(ctx) {
+    const pal = GAME_CONFIG.palette;
+    const wingDefs = [
+      { id: 'aqueduct-west', title: 'TARGET 1' },
+      { id: 'aqueduct-east', title: 'TARGET 3' }
+    ];
+    ctx.save();
+    for (let i = 0; i < wingDefs.length; i += 1) {
+      const def = wingDefs[i];
+      const cp = gameState.waterCollectionPoints.find(function (pt) { return pt.id === def.id; });
+      if (!cp) {
+        continue;
+      }
+      const isFull = cp.collectedCount >= cp.targetCount;
+      const boxW = 54;
+      const boxH = 68;
+      const boxX = cp.x - boxW / 2;
+      const boxY = cp.y + 12;
+
+      ctx.fillStyle = 'rgba(6, 20, 15, 0.9)';
+      ctx.strokeStyle = isFull ? pal.emerald : pal.brass;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      traceRoundedRect(ctx, boxX, boxY, boxW, boxH, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      if (isFull) {
+        ctx.fillStyle = pal.aquaMid;
+        ctx.beginPath();
+        traceRoundedRect(ctx, boxX + 4, boxY + 12, boxW - 8, boxH - 16, 6);
+        ctx.fill();
+      }
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isFull ? pal.emerald : pal.brassBright;
+      ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+      ctx.fillText(def.title + (isFull ? ' ✓' : ''), cp.x, boxY + boxH + 14);
+      ctx.fillStyle = pal.aqua;
+      ctx.fillText(String(cp.collectedCount) + ' / ' + String(cp.targetCount), cp.x, boxY + boxH + 26);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Render sequential mechanism activation progress and targets cards in Level 4
+   * cleanly flanking the top banner without overlapping any Archimedes wheels.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderAqueductSequenceHUD(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (!level || !level.aqueductMode) {
+      return;
+    }
+    const pal = GAME_CONFIG.palette;
+    const activatedCount = gameState.mechanisms.filter(function (m) { return m.activated; }).length;
+    const repairedCount = gameState.brokenChannels.filter(function (c) { return c.repaired; }).length;
+
+    ctx.save();
+
+    // Top-Left Card: Mechanism Activation Sequence (1 -> 2 -> 3)
+    const lx = 34;
+    const ly = 52;
+    const lw = 418;
+    const lh = 64;
+    ctx.fillStyle = 'rgba(8, 22, 16, 0.9)';
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, lx, ly, lw, lh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = pal.brassBright;
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('MECHANISM SEQUENCE  •  ACTIVATED: ' + String(activatedCount) + ' / 3', lx + 12, ly + 19);
+
+    for (let i = 0; i < gameState.mechanisms.length; i += 1) {
+      const m = gameState.mechanisms[i];
+      const pillX = lx + 12 + i * 134;
+      const pillY = ly + 28;
+      const pillW = 124;
+      const pillH = 26;
+      ctx.fillStyle = m.activated
+        ? 'rgba(111, 211, 152, 0.2)'
+        : m.unlocked
+          ? 'rgba(240, 201, 108, 0.16)'
+          : 'rgba(20, 28, 24, 0.8)';
+      ctx.strokeStyle = m.activated ? pal.emerald : m.unlocked ? pal.brassBright : 'rgba(167, 200, 178, 0.25)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, pillX, pillY, pillW, pillH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = m.activated ? pal.emerald : m.unlocked ? pal.parchment : pal.sageMuted;
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      const stLabel = m.activated ? ' ✓' : m.unlocked ? ' • READY' : ' • LOCKED';
+      ctx.fillText(m.shortLabel + stLabel, pillX + pillW / 2, pillY + 17);
+    }
+
+    // Top-Right Card: Aqueduct Targets & Channel Repair Status
+    const rx = 828;
+    const ry = 52;
+    const rw = 418;
+    const rh = 64;
+    ctx.fillStyle = 'rgba(8, 22, 16, 0.9)';
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, rx, ry, rw, rh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = pal.aqua;
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText(
+      'TARGETS: ' + String(gameState.deliveredCount) + ' / 3  •  CHANNELS REPAIRED: ' + String(repairedCount) + ' / 3',
+      rx + 12,
+      ry + 19
+    );
+
+    const cpLabels = [
+      { id: 'aqueduct-west', name: 'Target 1' },
+      { id: 'cistern-funnel', name: 'Target 2' },
+      { id: 'aqueduct-east', name: 'Target 3' }
+    ];
+    for (let c = 0; c < cpLabels.length; c += 1) {
+      const info = cpLabels[c];
+      const cp = gameState.waterCollectionPoints.find(function (pt) { return pt.id === info.id; });
+      const done = cp ? cp.collectedCount >= cp.targetCount : false;
+      const pillX = rx + 12 + c * 134;
+      const pillY = ry + 28;
+      const pillW = 124;
+      const pillH = 26;
+
+      ctx.fillStyle = done ? 'rgba(111, 211, 152, 0.2)' : 'rgba(15, 34, 28, 0.85)';
+      ctx.strokeStyle = done ? pal.emerald : 'rgba(125, 228, 250, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, pillX, pillY, pillW, pillH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = done ? pal.emerald : pal.aqua;
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(info.name + ': ' + (done ? '1 / 1 ✓' : '0 / 1'), pillX + pillW / 2, pillY + 17);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Render one Archimedes wheel assembly (shared by center wheel and Level 4 wing wheels).
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {Object} mech
+   */
+  function renderArchimedesWheelAssembly(ctx, mech) {
+    const pal = GAME_CONFIG.palette;
+    const cx = mech.pivotX;
+    const cy = mech.pivotY;
+
+    // Stone dais & sump basin for wing wheels (Level 4)
+    if (mech.id !== 'mech-2') {
+      ctx.fillStyle = pal.stoneFace;
+      ctx.strokeStyle = pal.brassSoft;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      traceRoundedRect(ctx, cx - 86, 466, 172, 40, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0d2018';
+      ctx.strokeStyle = mech.activated ? pal.emerald : mech.unlocked ? pal.brass : pal.ironHighlight;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      traceRoundedRect(ctx, cx - 64, 396, 128, 70, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = pal.ironHighlight;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 48, 466);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + 48, 466);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = mech.activated ? pal.emerald : mech.unlocked ? pal.brassBright : pal.sageMuted;
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      const badgeText = mech.activated
+        ? mech.shortLabel + ' ✓'
+        : mech.unlocked
+          ? mech.shortLabel + ' (CLICK)'
+          : mech.shortLabel + ' LOCKED';
+      ctx.fillText(badgeText, cx, cy - mech.armRadius - 14);
+    }
+
+    if (mech.selected || mech.hovered) {
+      ctx.strokeStyle = mech.selected ? 'rgba(111, 211, 152, 0.5)' : 'rgba(242, 207, 131, 0.35)';
+      ctx.lineWidth = mech.selected ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, mech.armRadius + 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Wheel rim
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(mech.angle);
+    ctx.strokeStyle = !mech.unlocked
+      ? 'rgba(130, 145, 136, 0.45)'
+      : mech.selected
+        ? pal.emerald
+        : mech.activated
+          ? pal.aqua
+          : pal.brass;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, mech.armRadius * 0.75, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Mechanical arms & buckets
+    const armStep = (Math.PI * 2) / mech.armCount;
+    for (let i = 0; i < mech.arms.length; i += 1) {
+      const arm = mech.arms[i];
+      const armAngle = mech.angle + i * armStep;
+      const tipX = cx + Math.cos(armAngle) * mech.armRadius;
+      const tipY = cy + Math.sin(armAngle) * mech.armRadius;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(armAngle);
+      ctx.strokeStyle = mech.unlocked ? pal.brassBright : pal.ironHighlight;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(mech.armRadius - 4, 0);
+      ctx.stroke();
+      ctx.restore();
+
+      drawMechanismBucket(ctx, tipX, tipY, arm.bucketTilt, arm.fill, arm.hasParcel);
+    }
+
+    // Central axle hub
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(mech.angle);
+    ctx.fillStyle = '#14261e';
+    ctx.strokeStyle = mech.unlocked ? pal.brassBright : pal.ironHighlight;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, mech.id === 'mech-2' ? 21 : 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function renderArchimedesMechanism(ctx) {
     const level = gameState.levels[gameState.activeLevelIndex];
+    const activeMech = (gameState.mechanisms && gameState.mechanisms.find(function (m) {
+      return m.selected;
+    })) || gameState.mechanism;
     const mech = gameState.mechanism;
     const pal = GAME_CONFIG.palette;
     const cx = mech.pivotX;
     const cy = mech.pivotY;
-    const angleDeg = Math.round((mech.angle * 180) / Math.PI);
+    const angleDeg = Math.round((activeMech.angle * 180) / Math.PI);
     const atLimit =
-      Math.abs(mech.targetAngle - MECHANISM_LIMITS.minAngle) < 0.02 ||
-      Math.abs(mech.targetAngle - MECHANISM_LIMITS.maxAngle) < 0.02;
+      Math.abs(activeMech.targetAngle - MECHANISM_LIMITS.minAngle) < 0.02 ||
+      Math.abs(activeMech.targetAngle - MECHANISM_LIMITS.maxAngle) < 0.02;
 
     ctx.save();
 
@@ -4132,17 +4934,54 @@
       brass: true
     });
 
-    // 5. Upper Water Collection Points, Split Delivery Lanes & Rotating Sluice Mechanisms
+    // 5. Upper Water Collection Points, Split Delivery Lanes, Wing Targets & Rotating Mechanisms
     renderWaterDeliveryLanes(ctx);
     renderWaterCollectionContainer(ctx);
     if (gameState.waterCollectionPoints.some(function (pt) { return pt.id === 'left-siphon'; })) {
       renderLeftHydroSiphon(ctx);
     }
+    if (level && level.aqueductMode) {
+      renderAqueductWingTargets(ctx);
+      renderAqueductSequenceHUD(ctx);
+    }
     renderWaterCollectionPoints(ctx);
     renderRotatingMechanisms(ctx);
 
     // 6. Intake alignment reticle(s) at bottom sump gate
-    if (level && level.splitLanes) {
+    const mechList = gameState.mechanisms && gameState.mechanisms.length > 0
+      ? gameState.mechanisms
+      : [gameState.mechanism];
+
+    if (level && level.aqueductMode) {
+      for (let mi = 0; mi < mechList.length; mi += 1) {
+        const m = mechList[mi];
+        const targetCp = gameState.waterCollectionPoints.find(function (pt) {
+          return pt.id === m.targetCpId;
+        });
+        if (!targetCp) {
+          m.parcelAvailable = false;
+          continue;
+        }
+        let mIdle = false;
+        let mInFlight = 0;
+        for (let p = 0; p < gameState.waterParcels.length; p += 1) {
+          const pr = gameState.waterParcels[p];
+          if (pr.mechanismId === m.id && pr.state !== PARCEL_STATES.DELIVERED) {
+            mInFlight += pr.volume;
+            if (pr.state === PARCEL_STATES.IDLE) {
+              mIdle = true;
+            }
+          }
+        }
+        if (!mIdle && !gameState.levelCompleted && targetCp.collectedCount + mInFlight < targetCp.targetCount) {
+          gameState.waterParcels.push(spawnWaterParcel(false, 'center', m));
+          mIdle = true;
+        }
+        m.parcelAvailable = mIdle;
+        m.intakeAligned = false;
+        m.pourAligned = false;
+      }
+    } else if (level && level.splitLanes) {
       ctx.strokeStyle = 'rgba(125, 228, 250, 0.55)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -4292,6 +5131,15 @@
     ctx.fill();
     ctx.restore();
 
+    // Wing wheels in Level 4 (render Mech I & Mech III assemblies)
+    if (level && level.aqueductMode && gameState.mechanisms.length > 1) {
+      for (let wi = 0; wi < gameState.mechanisms.length; wi += 1) {
+        if (gameState.mechanisms[wi].id !== 'mech-2') {
+          renderArchimedesWheelAssembly(ctx, gameState.mechanisms[wi]);
+        }
+      }
+    }
+
     // 10. Separate WaterParcel objects, droplets, and alignment ripples
     renderWaterParcels(ctx);
 
@@ -4339,6 +5187,9 @@
    */
   function renderSpecimenPlaque(ctx) {
     const level = gameState.levels[gameState.activeLevelIndex];
+    if (level && level.aqueductMode) {
+      return;
+    }
     const pal = GAME_CONFIG.palette;
     const x = 972;
     const y = 92;
@@ -4539,11 +5390,13 @@
     ctx.fillText(
       isTutorial
         ? 'The First Lift mastered! You lifted the water parcel into the upper cistern.'
-        : level && level.denseGarden
-          ? 'Spore Garden purified! Both upper cisterns filled through timed routes.'
-          : level && level.splitLanes
-            ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
-            : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
+        : level && level.aqueductMode
+          ? 'Broken Aqueduct restored! All 3 mechanisms activated and all 3 targets filled.'
+          : level && level.denseGarden
+            ? 'Spore Garden purified! Both upper cisterns filled through timed routes.'
+            : level && level.splitLanes
+              ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
+              : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
       w / 2,
       cardY + 104
     );
@@ -4578,7 +5431,7 @@
     }
 
     const nextLvl = gameState.levels[gameState.activeLevelIndex + 1];
-    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 3) {
+    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 4) {
       const btnW = 280;
       const btnH = 36;
       const btnX = (w - btnW) / 2;
@@ -5594,6 +6447,7 @@
     renderSafeZones(ctx);
     renderConservatoryPlatforms(ctx);
     renderUnstableTiles(ctx);
+    renderTemporaryBridges(ctx);
     renderPlayer(ctx);
     renderSporeClouds(ctx);
     renderFooterPrompt(ctx);
@@ -5691,6 +6545,9 @@
         difficulty: level ? level.difficulty : 'Normal',
         isTutorial: Boolean(level && level.isTutorial),
         splitLanes: Boolean(level && level.splitLanes),
+        aqueductMode: Boolean(level && level.aqueductMode),
+        sequenceStep: gameState.sequenceStep,
+        activatedMechanismsCount: gameState.mechanisms.filter(function (m) { return m.activated; }).length,
         denseGarden: Boolean(level && level.denseGarden),
         rotatingHazards: Boolean(level && level.rotatingHazards),
         timeLimit: gameState.timeLimit,
@@ -5782,21 +6639,51 @@
         },
         playerOnGround: gameState.player.onGround,
         playerBounds: getPlayerBounds(),
-        mechanism: {
-          pivotX: gameState.mechanism.pivotX,
-          pivotY: gameState.mechanism.pivotY,
-          angle: Math.round(gameState.mechanism.angle * 1000) / 1000,
-          targetAngle: Math.round(gameState.mechanism.targetAngle * 1000) / 1000,
-          angleDegrees: Math.round((gameState.mechanism.angle * 180) / Math.PI),
-          selected: gameState.mechanism.selected,
-          isDragging: gameState.mechanism.isDragging,
-          parcelAvailable: gameState.mechanism.parcelAvailable,
-          intakeAligned: gameState.mechanism.intakeAligned,
-          pourAligned: gameState.mechanism.pourAligned,
-          armCount: gameState.mechanism.armCount,
-          liftedCount: gameState.mechanism.liftedCount,
-          containerFill: Math.round(gameState.mechanism.containerFill * 1000) / 1000
-        }
+        mechanisms: gameState.mechanisms.map(function (m) {
+          return {
+            id: m.id,
+            order: m.order,
+            label: m.label,
+            pivotX: m.pivotX,
+            pivotY: m.pivotY,
+            armRadius: m.armRadius,
+            angleDegrees: Math.round((m.angle * 180) / Math.PI),
+            selected: m.selected,
+            unlocked: m.unlocked,
+            activated: m.activated,
+            targetCpId: m.targetCpId
+          };
+        }),
+        temporaryBridges: gameState.temporaryBridges.map(function (br) {
+          return {
+            id: br.id,
+            state: br.state,
+            collidable: br.collidable,
+            timer: Math.round(br.timer * 100) / 100
+          };
+        }),
+        brokenChannels: gameState.brokenChannels.map(function (ch) {
+          return { id: ch.id, repaired: ch.repaired };
+        }),
+        mechanism: (function () {
+          const sel = gameState.mechanisms.find(function (m) { return m.selected; }) || gameState.mechanism;
+          return {
+            id: sel.id,
+            pivotX: sel.pivotX,
+            pivotY: sel.pivotY,
+            angle: Math.round(sel.angle * 1000) / 1000,
+            targetAngle: Math.round(sel.targetAngle * 1000) / 1000,
+            angleDegrees: Math.round((sel.angle * 180) / Math.PI),
+            selected: sel.selected,
+            isDragging: sel.isDragging,
+            parcelAvailable: sel.parcelAvailable,
+            intakeAligned: sel.intakeAligned,
+            pourAligned: sel.pourAligned,
+            armCount: sel.armCount,
+            liftedCount: sel.liftedCount,
+            containerFill: Math.round(sel.containerFill * 1000) / 1000
+          };
+        })()
       };
     }
   });
