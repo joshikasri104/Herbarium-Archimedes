@@ -198,8 +198,62 @@
         exposureRate: 58
       }
     },
-    { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 7 }, water: 16, maxParcels: 4, timeLimit: 195, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 8, 'left-siphon': 8 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
-    { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 9, rows: 7 }, water: 18, maxParcels: 4, timeLimit: 210, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 9, 'left-siphon': 9 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true }
+    {
+      id: 7,
+      code: 'VII',
+      title: 'The Ancient Root System',
+      specimen: 'Passiflora caerulea',
+      difficulty: 'Very Hard',
+      isTutorial: false,
+      grid: { cols: 8, rows: 7 },
+      water: 4,
+      maxParcels: 4,
+      timeLimit: 180,
+      cisternIds: ['root-west-cistern', 'cistern-funnel', 'root-east-cistern'],
+      cisternTargets: { 'root-west-cistern': 1, 'cistern-funnel': 2, 'root-east-cistern': 1 },
+      splitLanes: false,
+      aqueductMode: false,
+      frozenMode: false,
+      hiddenMode: false,
+      rootMode: true,
+      grandMode: false,
+      enableUnstableTiles: true,
+      enableSporeHazards: true,
+      sporeConfig: {
+        calmDuration: 1.0,
+        warningDuration: 1.1,
+        activeDuration: 8.8,
+        exposureRate: 62
+      }
+    },
+    {
+      id: 8,
+      code: 'VIII',
+      title: 'The Grand Herbarium',
+      specimen: 'Archimedes Specimen',
+      difficulty: 'Final Challenge',
+      isTutorial: false,
+      grid: { cols: 9, rows: 7 },
+      water: 4,
+      maxParcels: 4,
+      timeLimit: 210,
+      cisternIds: ['grand-cistern-1', 'grand-cistern-2', 'grand-cistern-3', 'grand-cistern-4'],
+      cisternTargets: { 'grand-cistern-1': 1, 'grand-cistern-2': 1, 'grand-cistern-3': 1, 'grand-cistern-4': 1 },
+      splitLanes: false,
+      aqueductMode: false,
+      frozenMode: false,
+      hiddenMode: false,
+      rootMode: false,
+      grandMode: true,
+      enableUnstableTiles: true,
+      enableSporeHazards: true,
+      sporeConfig: {
+        calmDuration: 1.0,
+        warningDuration: 1.0,
+        activeDuration: 9.0,
+        exposureRate: 64
+      }
+    }
   ]);
 
   /** Static conservatory botanical and mechanical prop layout */
@@ -408,6 +462,155 @@
     { id: 'spore-hidden-low-e',  pathType: 'patrolX', centerX: 834, centerY: 468, ampX: 74,  ampY: 16, speed: 1.45, phase: Math.PI, radius: 38 },
     { id: 'spore-hidden-mid',    pathType: 'figure8', centerX: 640, centerY: 368, ampX: 250, ampY: 34, speed: 1.15, phase: 0.6,     radius: 36 },
     { id: 'spore-hidden-canopy', pathType: 'figure8', centerX: 640, centerY: 226, ampX: 340, ampY: 28, speed: 1.25, phase: 2.1,     radius: 34 }
+  ]);
+
+  const ROOT_MECHANISM_SPECS = Object.freeze([
+    {
+      id: 'mech-root-west',
+      order: 1,
+      label: 'West Root Wheel',
+      shortLabel: 'West Root',
+      pivotX: 224,
+      pivotY: 306,
+      armRadius: 82,
+      armCount: 6,
+      intakeX: 224,
+      intakeY: 388,
+      sumpSpawnX: 176,
+      sumpSpawnY: 396,
+      targetCpId: 'root-west-cistern',
+      coupledTo: 'mech-2',
+      couplingRatio: 0.22
+    },
+    {
+      id: 'mech-2',
+      order: 2,
+      label: 'Heartwood Wheel',
+      shortLabel: 'Heartwood',
+      pivotX: 640,
+      pivotY: 274,
+      armRadius: 128,
+      armCount: 6,
+      intakeX: 640,
+      intakeY: 406,
+      sumpSpawnX: 564,
+      sumpSpawnY: 416,
+      targetCpId: 'cistern-funnel',
+      requiresAlignedId: 'mech-root-west',
+      coupledTo: 'mech-root-east',
+      couplingRatio: -0.22
+    },
+    {
+      id: 'mech-root-east',
+      order: 3,
+      label: 'East Root Wheel',
+      shortLabel: 'East Root',
+      pivotX: 1056,
+      pivotY: 306,
+      armRadius: 82,
+      armCount: 6,
+      intakeX: 1056,
+      intakeY: 388,
+      sumpSpawnX: 1008,
+      sumpSpawnY: 396,
+      targetCpId: 'root-east-cistern',
+      requiresAlignedId: 'mech-2'
+    }
+  ]);
+
+  const ROOT_MOVING_PLATFORMS = Object.freeze([
+    { id: 'root-plat-w',   baseX: 420, baseY: 424, ampX: 58, ampY: -12, speed: 1.45, phase: 0.2, width: 90,  height: 16 },
+    { id: 'root-plat-mid', baseX: 640, baseY: 348, ampX: 78, ampY: -20, speed: 1.3,  phase: 1.4, width: 96,  height: 16 },
+    { id: 'root-plat-e',   baseX: 860, baseY: 424, ampX: 58, ampY: -12, speed: 1.45, phase: 3.1, width: 90,  height: 16 }
+  ]);
+
+  const SPORE_CLOUD_SPECS_ROOT = Object.freeze([
+    { id: 'spore-root-liss-1',  pathType: 'lissajous', centerX: 390, centerY: 446, ampX: 145, ampY: 42, speed: 1.35, phase: 0.0, radius: 36 },
+    { id: 'spore-root-liss-2',  pathType: 'lissajous', centerX: 890, centerY: 446, ampX: 145, ampY: 42, speed: 1.35, phase: 1.8, radius: 36 },
+    { id: 'spore-root-orbit-1', pathType: 'orbit',     centerX: 640, centerY: 342, ampX: 240, ampY: 64, speed: 1.15, phase: 0.5, radius: 35 },
+    { id: 'spore-root-orbit-2', pathType: 'orbit',     centerX: 640, centerY: 258, ampX: 320, ampY: 48, speed: -1.2, phase: 2.3, radius: 34 },
+    { id: 'spore-root-fig',     pathType: 'figure8',   centerX: 640, centerY: 454, ampX: 290, ampY: 24, speed: 1.45, phase: 1.1, radius: 34 }
+  ]);
+
+  const GRAND_MECHANISM_SPECS = Object.freeze([
+    {
+      id: 'mech-grand-1',
+      order: 1,
+      stage: 1,
+      label: 'Wheel I: Outer West',
+      shortLabel: 'I: Outer W',
+      pivotX: 196,
+      pivotY: 336,
+      armRadius: 72,
+      armCount: 6,
+      intakeX: 196,
+      intakeY: 408,
+      sumpSpawnX: 152,
+      sumpSpawnY: 416,
+      targetCpId: 'grand-cistern-1',
+      coupledTo: 'mech-grand-2',
+      couplingRatio: 0.18
+    },
+    {
+      id: 'mech-grand-2',
+      order: 2,
+      stage: 2,
+      label: 'Wheel II: Canopy West',
+      shortLabel: 'II: Canopy W',
+      pivotX: 464,
+      pivotY: 260,
+      armRadius: 78,
+      armCount: 6,
+      intakeX: 464,
+      intakeY: 338,
+      sumpSpawnX: 416,
+      sumpSpawnY: 346,
+      targetCpId: 'grand-cistern-2',
+      coupledTo: 'mech-grand-3',
+      couplingRatio: -0.18
+    },
+    {
+      id: 'mech-grand-3',
+      order: 3,
+      stage: 2,
+      label: 'Wheel III: Canopy East',
+      shortLabel: 'III: Canopy E',
+      pivotX: 816,
+      pivotY: 260,
+      armRadius: 78,
+      armCount: 6,
+      intakeX: 816,
+      intakeY: 338,
+      sumpSpawnX: 768,
+      sumpSpawnY: 346,
+      targetCpId: 'grand-cistern-3',
+      coupledTo: 'mech-grand-4',
+      couplingRatio: 0.18
+    },
+    {
+      id: 'mech-grand-4',
+      order: 4,
+      stage: 1,
+      label: 'Wheel IV: Outer East',
+      shortLabel: 'IV: Outer E',
+      pivotX: 1084,
+      pivotY: 336,
+      armRadius: 72,
+      armCount: 6,
+      intakeX: 1084,
+      intakeY: 408,
+      sumpSpawnX: 1040,
+      sumpSpawnY: 416,
+      targetCpId: 'grand-cistern-4',
+      coupledTo: 'mech-grand-1',
+      couplingRatio: -0.15
+    }
+  ]);
+
+  const GRAND_MOVING_PLATFORMS = Object.freeze([
+    { id: 'grand-plat-w',   baseX: 330, baseY: 426, ampX: 46, ampY: -10, speed: 1.4,  phase: 0.0,     width: 88,  height: 15 },
+    { id: 'grand-plat-mid', baseX: 640, baseY: 368, ampX: 64, ampY: -22, speed: 1.25, phase: 1.1,     width: 102, height: 15 },
+    { id: 'grand-plat-e',   baseX: 950, baseY: 426, ampX: 46, ampY: -10, speed: 1.4,  phase: Math.PI, width: 88,  height: 15 }
   ]);
   /** Unstable floor tile states, timings, and placement blueprints */
   const UNSTABLE_TILE_STATES = Object.freeze({
@@ -740,6 +943,10 @@
     rotatingMechanisms: [],
     mechanisms: [],
     sequenceStep: 1,
+    grandStage: 1,
+    restorationActive: false,
+    restorationProgress: 0,
+    restorationBlooms: [],
     gateWaitCooldown: 0,
     liftFeedbacks: [],
     solidCollisionsResolved: 0,
@@ -832,13 +1039,15 @@
         aqueductMode: Boolean(bp.aqueductMode),
         frozenMode: Boolean(bp.frozenMode),
         hiddenMode: Boolean(bp.hiddenMode),
+        rootMode: Boolean(bp.rootMode),
+        grandMode: Boolean(bp.grandMode),
         denseGarden: Boolean(bp.denseGarden),
         extraSafePlatforms: Boolean(bp.extraSafePlatforms),
         rotatingHazards: Boolean(bp.rotatingHazards),
         enableUnstableTiles: bp.enableUnstableTiles !== false,
         enableSporeHazards: bp.enableSporeHazards !== false,
         sporeConfig: bp.sporeConfig ? Object.assign({}, bp.sporeConfig) : null,
-        unlocked: index <= 5,
+        unlocked: index <= 7,
         completed: false
       };
     });
@@ -911,6 +1120,11 @@
       unlocked: Boolean(unlocked),
       activated: false,
       hidden: Boolean(spec.hidden),
+      aligned: Boolean(spec.aligned),
+      stage: spec.stage || 1,
+      coupledTo: spec.coupledTo || null,
+      couplingRatio: typeof spec.couplingRatio === 'number' ? spec.couplingRatio : 0,
+      requiresAlignedId: spec.requiresAlignedId || null,
       frozen: Boolean(spec.frozen),
       iceHealth: typeof spec.iceHealth === 'number' ? spec.iceHealth : 0,
       iceMaxHealth: typeof spec.iceHealth === 'number' ? spec.iceHealth : 0,
@@ -1035,6 +1249,11 @@
     mech.unlocked = true;
     mech.activated = false;
     mech.hidden = false;
+    mech.aligned = false;
+    mech.stage = 1;
+    mech.coupledTo = null;
+    mech.couplingRatio = 0;
+    mech.requiresAlignedId = null;
     mech.frozen = false;
     mech.iceHealth = 0;
     mech.iceMaxHealth = 0;
@@ -1054,8 +1273,84 @@
     mech.waterDrops = [];
 
     gameState.sequenceStep = 1;
+    gameState.grandStage = 1;
+    gameState.restorationActive = false;
+    gameState.restorationProgress = 0;
+    gameState.restorationBlooms = [];
     gameState.iceShards = [];
-    if (level && level.hiddenMode) {
+    if (level && level.grandMode) {
+      gameState.iceObstacles = [];
+      gameState.temporaryBridges = [];
+      gameState.brokenChannels = [];
+      gameState.hiddenPassages = [];
+      gameState.interactiveDoors = [];
+      gameState.hiddenSwitches = [];
+      gameState.mechanisms = GRAND_MECHANISM_SPECS.map(function (spec) {
+        return createMechanismInstance(spec, spec.stage === 1);
+      });
+      gameState.movingPlatforms = GRAND_MOVING_PLATFORMS.map(function (spec) {
+        return {
+          id: spec.id,
+          x: spec.baseX - spec.width / 2,
+          y: spec.baseY,
+          baseX: spec.baseX,
+          baseY: spec.baseY,
+          ampX: spec.ampX,
+          ampY: spec.ampY,
+          speed: spec.speed,
+          phase: spec.phase,
+          width: spec.width,
+          height: spec.height,
+          dx: 0,
+          dy: 0,
+          solid: true,
+          visibleLedge: true,
+          isMoving: true
+        };
+      });
+    } else if (level && level.rootMode) {
+      gameState.iceObstacles = [];
+      gameState.temporaryBridges = [];
+      gameState.brokenChannels = [];
+      gameState.hiddenPassages = [];
+      gameState.interactiveDoors = [];
+      gameState.hiddenSwitches = [];
+      gameState.mechanisms = ROOT_MECHANISM_SPECS.map(function (spec) {
+        if (spec.id === 'mech-2') {
+          mech.id = spec.id;
+          mech.order = spec.order;
+          mech.label = spec.label;
+          mech.shortLabel = spec.shortLabel;
+          mech.unlocked = true;
+          mech.requiresAlignedId = spec.requiresAlignedId;
+          mech.coupledTo = spec.coupledTo;
+          mech.couplingRatio = spec.couplingRatio;
+          mech.containerFill = 0.3;
+          return mech;
+        }
+        return createMechanismInstance(spec, true);
+      });
+      gameState.movingPlatforms = ROOT_MOVING_PLATFORMS.map(function (spec) {
+        return {
+          id: spec.id,
+          x: spec.baseX - spec.width / 2,
+          y: spec.baseY,
+          baseX: spec.baseX,
+          baseY: spec.baseY,
+          ampX: spec.ampX,
+          ampY: spec.ampY,
+          speed: spec.speed,
+          phase: spec.phase,
+          width: spec.width,
+          height: spec.height,
+          dx: 0,
+          dy: 0,
+          solid: true,
+          visibleLedge: true,
+          isMoving: true
+        };
+      });
+    } else if (level && level.hiddenMode) {
       gameState.iceObstacles = [];
       gameState.temporaryBridges = [];
       gameState.brokenChannels = [];
@@ -1246,9 +1541,11 @@
     if (!chosen || !chosen.unlocked) {
       if (chosen) {
         const levelNow = gameState.levels[gameState.activeLevelIndex];
-        const lockedMsg = levelNow && levelNow.hiddenMode
-          ? 'ACTIVATE SWITCH TO UNLOCK!'
-          : 'LOCKED — ACTIVATE MECH ' + String(gameState.sequenceStep) + ' FIRST!';
+        const lockedMsg = levelNow && levelNow.grandMode
+          ? 'COMPLETE STAGE 1 (WHEELS I & IV) FIRST!'
+          : levelNow && levelNow.hiddenMode
+            ? 'ACTIVATE SWITCH TO UNLOCK!'
+            : 'LOCKED — ACTIVATE MECH ' + String(gameState.sequenceStep) + ' FIRST!';
         gameState.liftFeedbacks.push({
           x: chosen.pivotX,
           y: chosen.pivotY - chosen.armRadius - 14,
@@ -1283,6 +1580,54 @@
     const targetsMap = level && level.cisternTargets ? level.cisternTargets : {};
 
     const allPoints = [
+      new WaterCollectionPoint({
+        id: 'root-west-cistern',
+        label: 'West Root Cistern',
+        x: 132,
+        y: 248,
+        radius: 28,
+        targetCount: targetsMap['root-west-cistern'] || 1
+      }),
+      new WaterCollectionPoint({
+        id: 'root-east-cistern',
+        label: 'East Root Cistern',
+        x: 1148,
+        y: 248,
+        radius: 28,
+        targetCount: targetsMap['root-east-cistern'] || 1
+      }),
+      new WaterCollectionPoint({
+        id: 'grand-cistern-1',
+        label: 'Imperial Cistern I',
+        x: 112,
+        y: 286,
+        radius: 26,
+        targetCount: targetsMap['grand-cistern-1'] || 1
+      }),
+      new WaterCollectionPoint({
+        id: 'grand-cistern-2',
+        label: 'Imperial Cistern II',
+        x: 374,
+        y: 208,
+        radius: 26,
+        targetCount: targetsMap['grand-cistern-2'] || 1
+      }),
+      new WaterCollectionPoint({
+        id: 'grand-cistern-3',
+        label: 'Imperial Cistern III',
+        x: 906,
+        y: 208,
+        radius: 26,
+        targetCount: targetsMap['grand-cistern-3'] || 1
+      }),
+      new WaterCollectionPoint({
+        id: 'grand-cistern-4',
+        label: 'Imperial Cistern IV',
+        x: 1168,
+        y: 286,
+        radius: 26,
+        targetCount: targetsMap['grand-cistern-4'] || 1
+      }),
       new WaterCollectionPoint({
         id: 'hidden-west-cistern',
         label: 'West Vault Cistern',
@@ -1795,6 +2140,18 @@
    */
   function getSporeCloudPosition(spec, t) {
     const theta = t * spec.speed + spec.phase;
+    if (spec.pathType === 'lissajous') {
+      return {
+        x: spec.centerX + Math.sin(theta * 2) * spec.ampX,
+        y: spec.centerY + Math.cos(theta * 3) * spec.ampY
+      };
+    }
+    if (spec.pathType === 'orbit') {
+      return {
+        x: spec.centerX + Math.cos(theta) * spec.ampX,
+        y: spec.centerY + Math.sin(theta) * spec.ampY
+      };
+    }
     if (spec.pathType === 'figure8') {
       return {
         x: spec.centerX + Math.sin(theta) * spec.ampX,
@@ -1813,11 +2170,13 @@
    */
   function createSporeClouds() {
     const level = gameState.levels[gameState.activeLevelIndex];
-    const specs = level && level.hiddenMode
-      ? SPORE_CLOUD_SPECS_HIDDEN
-      : level && (level.denseGarden || level.frozenMode)
-        ? SPORE_CLOUD_SPECS_GARDEN
-        : SPORE_CLOUD_SPECS;
+    const specs = level && (level.rootMode || level.grandMode)
+      ? SPORE_CLOUD_SPECS_ROOT
+      : level && level.hiddenMode
+        ? SPORE_CLOUD_SPECS_HIDDEN
+        : level && (level.denseGarden || level.frozenMode)
+          ? SPORE_CLOUD_SPECS_GARDEN
+          : SPORE_CLOUD_SPECS;
     return specs.map(function (spec) {
       const pos = getSporeCloudPosition(spec, 0);
       return {
@@ -2088,7 +2447,7 @@
     gameState.lastDeliveredLabel = '';
     gameState.nextParcelId = 1;
     gameState.waterCollectionPoints = createWaterCollectionPoints();
-    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode)) {
+    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode || level.rootMode || level.grandMode)) {
       gameState.waterParcels = gameState.mechanisms.map(function (m) {
         return spawnWaterParcel(true, 'center', m);
       });
@@ -2900,6 +3259,22 @@
 
     if (level) {
       level.completed = true;
+      if (level.grandMode) {
+        gameState.grandStage = 3;
+        gameState.restorationActive = true;
+        gameState.restorationProgress = 0;
+        gameState.contamination = 0;
+        gameState.restorationBlooms = [];
+        for (let b = 0; b < 24; b += 1) {
+          gameState.restorationBlooms.push({
+            x: 110 + ((b * 137) % 1060),
+            y: 120 + ((b * 89) % 360),
+            radius: 7 + (b % 4) * 3,
+            color: b % 3 === 0 ? '#f2cf83' : b % 3 === 1 ? '#6fd398' : '#7de4fa',
+            delay: (b % 8) * 0.08
+          });
+        }
+      }
     }
     const nextLevel = gameState.levels[gameState.activeLevelIndex + 1];
     if (nextLevel) {
@@ -2958,8 +3333,43 @@
       mech.containerFill = Math.min(0.95, mech.containerFill + 0.14);
     }
 
-    // Sequential mechanism activation (Level 4) or Hidden Greenhouse mechanism activation (Level 6)
-    if (level && level.hiddenMode) {
+    if (level && level.grandMode) {
+      const targetCpObj = gameState.waterCollectionPoints.find(function (pt) {
+        return pt.id === mech.targetCpId;
+      });
+      if (targetCpObj && targetCpObj.collectedCount >= targetCpObj.targetCount) {
+        mech.activated = true;
+      }
+      // Stage 1 -> Stage 2 progression when both Outer Wheels (1 & 4) are filled
+      const cp1 = gameState.waterCollectionPoints.find(function (pt) { return pt.id === 'grand-cistern-1'; });
+      const cp4 = gameState.waterCollectionPoints.find(function (pt) { return pt.id === 'grand-cistern-4'; });
+      if (
+        gameState.grandStage === 1 &&
+        cp1 && cp1.collectedCount >= cp1.targetCount &&
+        cp4 && cp4.collectedCount >= cp4.targetCount
+      ) {
+        gameState.grandStage = 2;
+        for (let mi = 0; mi < mechList.length; mi += 1) {
+          if (mechList[mi].stage === 2) {
+            mechList[mi].unlocked = true;
+          }
+        }
+        gameState.liftFeedbacks.push({
+          x: 640,
+          y: 196,
+          text: 'STAGE 2 AWAKENED: CANOPY WHEELS UNLOCKED!',
+          alpha: 1
+        });
+      }
+    } else if (level && level.rootMode) {
+      mech.aligned = true;
+      const targetCpObj = gameState.waterCollectionPoints.find(function (pt) {
+        return pt.id === mech.targetCpId;
+      });
+      if (targetCpObj && targetCpObj.collectedCount >= targetCpObj.targetCount) {
+        mech.activated = true;
+      }
+    } else if (level && level.hiddenMode) {
       const targetCpObj = gameState.waterCollectionPoints.find(function (pt) {
         return pt.id === mech.targetCpId;
       });
@@ -3075,7 +3485,7 @@
       ? gameState.mechanisms
       : [gameState.mechanism];
 
-    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode)) {
+    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode || level.rootMode || level.grandMode)) {
       for (let mi = 0; mi < mechList.length; mi += 1) {
         const m = mechList[mi];
         const targetCp = gameState.waterCollectionPoints.find(function (pt) {
@@ -3200,7 +3610,7 @@
       if (parcel.state === PARCEL_STATES.IDLE) {
         // Glide smoothly from sump spawn toward its lane's intake gate with gentle wave bob
         const targetIntakeX =
-          level && (level.aqueductMode || level.frozenMode || level.hiddenMode)
+          level && (level.aqueductMode || level.frozenMode || level.hiddenMode || level.rootMode || level.grandMode)
             ? parcelMech.intakeX
             : parcel.lane === 'west'
               ? PARCEL_PHYSICS.westIntakeX
@@ -3208,7 +3618,7 @@
                 ? PARCEL_PHYSICS.eastIntakeX
                 : PARCEL_PHYSICS.intakeX;
         const baseIntakeY =
-          level && (level.aqueductMode || level.frozenMode || level.hiddenMode)
+          level && (level.aqueductMode || level.frozenMode || level.hiddenMode || level.rootMode || level.grandMode)
             ? parcelMech.intakeY
             : parcel.lane === 'center'
               ? PARCEL_PHYSICS.intakeY
@@ -3334,7 +3744,7 @@
           if (cp.collectedCount >= cp.targetCount) {
             continue;
           }
-          if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode) && cp.id !== parcelMech.targetCpId) {
+          if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode || level.rootMode || level.grandMode) && cp.id !== parcelMech.targetCpId) {
             continue;
           }
           if (parcel.lane === 'west' && cp.id !== 'left-siphon') {
@@ -3344,6 +3754,24 @@
             continue;
           }
           if (circlesOverlap(parcelCircle, cp.getCollisionCircle())) {
+            if (level && level.rootMode && parcelMech.requiresAlignedId) {
+              const reqMech = mechList.find(function (m) {
+                return m.id === parcelMech.requiresAlignedId;
+              });
+              const isCoordAligned = reqMech && (reqMech.activated || reqMech.aligned || Math.abs(reqMech.angle) >= 0.45);
+              if (!isCoordAligned) {
+                if (gameState.gateWaitCooldown <= 0) {
+                  gameState.gateWaitCooldown = 0.9;
+                  gameState.liftFeedbacks.push({
+                    x: cp.x,
+                    y: cp.y - 18,
+                    text: 'ALIGN ' + (reqMech ? reqMech.shortLabel.toUpperCase() : 'ROOT WHEEL') + ' FIRST!',
+                    alpha: 1
+                  });
+                }
+                break;
+              }
+            }
             if (level && level.rotatingHazards) {
               const sluiceRotor = gameState.rotatingMechanisms.find(function (rm) {
                 return rm.isSluice && rm.cpId === cp.id;
@@ -3498,9 +3926,19 @@
               crackMechanismIce(m);
             }
           } else {
+            const prevTarget = m.targetAngle;
             m.targetAngle = clampMechanismAngle(
               m.targetAngle + rotDir * MECHANISM_LIMITS.keyRotateSpeed * dt
             );
+            const appliedDelta = m.targetAngle - prevTarget;
+            if (appliedDelta !== 0 && m.coupledTo) {
+              const linked = mechList.find(function (other) { return other.id === m.coupledTo; });
+              if (linked && linked.unlocked && !linked.activated) {
+                linked.targetAngle = clampMechanismAngle(
+                  linked.targetAngle + appliedDelta * (m.couplingRatio || 0.2)
+                );
+              }
+            }
           }
         }
       } else if (m.frozen && m.isDragging) {
@@ -3556,6 +3994,10 @@
    */
   function update(dt) {
     gameState.animationTime += dt;
+
+    if (gameState.restorationActive) {
+      gameState.restorationProgress = Math.min(1, gameState.restorationProgress + dt * 0.65);
+    }
 
     if (gameState.phase === 'PLAYING' && !gameState.levelCompleted && !gameState.levelLost) {
       const prevDisplayed = gameState.timeLimit > 0
@@ -4108,6 +4550,68 @@
       }
     }
 
+    // Level 7 Ancient Root System: subterranean cavern skylight, giant gnarled roots & pulsing sap veins
+    if (levelBg && levelBg.rootMode) {
+      const rootCavern = ctx.createLinearGradient(0, 18, 0, 510);
+      rootCavern.addColorStop(0, 'rgba(32, 20, 12, 0.56)');
+      rootCavern.addColorStop(0.55, 'rgba(18, 40, 26, 0.34)');
+      rootCavern.addColorStop(1, 'rgba(8, 16, 12, 0.54)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = rootCavern;
+      ctx.fillRect(34, 24, w - 68, 484);
+
+      const rootPaths = [
+        { sx: 36,   sy: 120, cx: 290, cy: 190, ex: 640, ey: 80 },
+        { sx: 1244, sy: 120, cx: 990, cy: 190, ex: 640, ey: 80 },
+        { sx: 110,  sy: 506, cx: 280, cy: 380, ex: 510, ey: 506 },
+        { sx: 1170, sy: 506, cx: 1000, cy: 380, ex: 770, ey: 506 }
+      ];
+      for (let rp = 0; rp < rootPaths.length; rp += 1) {
+        const r = rootPaths[rp];
+        ctx.strokeStyle = '#3a2718';
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(r.sx, r.sy);
+        ctx.quadraticCurveTo(r.cx, r.cy, r.ex, r.ey);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(111, 211, 152, 0.45)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(r.sx, r.sy);
+        ctx.quadraticCurveTo(r.cx, r.cy, r.ex, r.ey);
+        ctx.stroke();
+      }
+    }
+
+    // Level 8 The Grand Herbarium: imperial sunbeams & towering Tree of Life canopy
+    if (levelBg && levelBg.grandMode) {
+      const grandGlow = ctx.createRadialGradient(w / 2, 160, 40, w / 2, 260, 560);
+      grandGlow.addColorStop(0, gameState.restorationActive ? 'rgba(242, 207, 131, 0.38)' : 'rgba(242, 207, 131, 0.16)');
+      grandGlow.addColorStop(0.55, 'rgba(65, 168, 114, 0.14)');
+      grandGlow.addColorStop(1, 'rgba(8, 22, 16, 0.35)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = grandGlow;
+      ctx.fillRect(34, 24, w - 68, 484);
+
+      // Towering Tree of Life silhouette in central atrium
+      ctx.fillStyle = 'rgba(34, 58, 42, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(614, 506);
+      ctx.quadraticCurveTo(626, 360, 620, 220);
+      ctx.lineTo(660, 220);
+      ctx.quadraticCurveTo(654, 360, 666, 506);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = gameState.restorationActive ? 'rgba(111, 211, 152, 0.42)' : 'rgba(52, 118, 82, 0.32)';
+      ctx.beginPath();
+      ctx.arc(640, 198, 96, 0, Math.PI * 2);
+      ctx.arc(566, 224, 62, 0, Math.PI * 2);
+      ctx.arc(714, 224, 62, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
@@ -4336,7 +4840,7 @@
    */
   function renderHydroVessel(ctx) {
     const level = gameState.levels[gameState.activeLevelIndex];
-    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode)) {
+    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode || level.rootMode || level.grandMode)) {
       return;
     }
     const pal = GAME_CONFIG.palette;
@@ -4613,7 +5117,7 @@
    */
   function renderWaterCollectionContainer(ctx) {
     const level = gameState.levels[gameState.activeLevelIndex];
-    if (level && level.frozenMode) {
+    if (level && (level.frozenMode || level.grandMode)) {
       return;
     }
     const mech = gameState.mechanism;
@@ -5545,8 +6049,8 @@
     ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
     ctx.fillText('ANGLE: ' + angleLabel + '  •  ' + modeLabel, cx, 108);
 
-    // 3. Center mechanism assembly (rendered on Levels 1-4; Level 5 uses dual wing Frost Wheels)
-    if (!level || !level.frozenMode) {
+    // 3. Center mechanism assembly (Levels 1-4, 6, 7; Levels 5 & 8 render custom wing layouts)
+    if (!level || (!level.frozenMode && !level.grandMode)) {
       ctx.fillStyle = pal.stoneFace;
       ctx.strokeStyle = pal.brassSoft;
       ctx.lineWidth = 1.5;
@@ -5639,6 +6143,11 @@
       if (level && level.hiddenMode) {
         renderHiddenWingCisterns(ctx);
         renderHiddenGreenhouseHUD(ctx);
+      }
+      if (level && level.rootMode) {
+        renderRootInterconnections(ctx);
+        renderRootWingCisterns(ctx);
+        renderRootSystemHUD(ctx);
       }
       renderWaterCollectionPoints(ctx);
       renderRotatingMechanisms(ctx);
@@ -5784,12 +6293,20 @@
       ctx.fill();
       ctx.restore();
 
-      if (level && (level.aqueductMode || level.hiddenMode) && gameState.mechanisms.length > 1) {
+      if (level && (level.aqueductMode || level.hiddenMode || level.rootMode) && gameState.mechanisms.length > 1) {
         for (let wi = 0; wi < gameState.mechanisms.length; wi += 1) {
           if (gameState.mechanisms[wi].id !== 'mech-2') {
             renderArchimedesWheelAssembly(ctx, gameState.mechanisms[wi]);
           }
         }
+      }
+    } else if (level && level.grandMode) {
+      renderGrandInterconnections(ctx);
+      renderGrandHerbariumHUD(ctx);
+      renderGrandCisterns(ctx);
+      renderWaterCollectionPoints(ctx);
+      for (let gi = 0; gi < gameState.mechanisms.length; gi += 1) {
+        renderArchimedesWheelAssembly(ctx, gameState.mechanisms[gi]);
       }
     } else {
       renderFrozenHerbariumHUD(ctx);
@@ -6257,9 +6774,333 @@
     ctx.restore();
   }
 
+  /**
+   * Render interconnected root drive-shafts, root wing cisterns, coordinated alignment HUD (Level 7),
+   * and Grand Herbarium 4-wheel conduits, stage progress, and restoration animation (Level 8).
+   */
+  function renderRootInterconnections(ctx) {
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(130, 92, 54, 0.85)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(224, 306);
+    ctx.lineTo(640, 274);
+    ctx.lineTo(1056, 306);
+    ctx.stroke();
+
+    ctx.setLineDash([7, 6]);
+    ctx.lineDashOffset = -gameState.animationTime * 22;
+    ctx.strokeStyle = pal.emerald;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(224, 306);
+    ctx.lineTo(640, 274);
+    ctx.lineTo(1056, 306);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function renderRootWingCisterns(ctx) {
+    const pal = GAME_CONFIG.palette;
+    const defs = [
+      { id: 'root-west-cistern', title: 'ROOT WEST' },
+      { id: 'root-east-cistern', title: 'ROOT EAST' }
+    ];
+    ctx.save();
+    for (let i = 0; i < defs.length; i += 1) {
+      const cp = gameState.waterCollectionPoints.find(function (pt) { return pt.id === defs[i].id; });
+      if (!cp) {
+        continue;
+      }
+      const done = cp.collectedCount >= cp.targetCount;
+      const bx = cp.x - 27;
+      const by = cp.y + 12;
+      ctx.fillStyle = 'rgba(14, 22, 16, 0.9)';
+      ctx.strokeStyle = done ? pal.emerald : '#d69548';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      traceRoundedRect(ctx, bx, by, 54, 68, 8);
+      ctx.fill();
+      ctx.stroke();
+      if (done) {
+        ctx.fillStyle = pal.aquaMid;
+        ctx.beginPath();
+        traceRoundedRect(ctx, bx + 4, by + 12, 46, 52, 6);
+        ctx.fill();
+      }
+      ctx.textAlign = 'center';
+      ctx.fillStyle = done ? pal.emerald : pal.brassBright;
+      ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+      ctx.fillText(defs[i].title + (done ? ' ✓' : ''), cp.x, by + 82);
+      ctx.fillStyle = pal.aqua;
+      ctx.fillText(String(cp.collectedCount) + ' / ' + String(cp.targetCount), cp.x, by + 94);
+    }
+    ctx.restore();
+  }
+
+  function renderRootSystemHUD(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (!level || !level.rootMode) {
+      return;
+    }
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+
+    ctx.fillStyle = 'rgba(14, 20, 14, 0.9)';
+    ctx.strokeStyle = '#d69548';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, 34, 52, 418, 64, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = pal.brassBright;
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('INTERCONNECTED ROOT ALIGNMENT  •  SYNC VALVES', 46, 71);
+
+    for (let i = 0; i < gameState.mechanisms.length; i += 1) {
+      const m = gameState.mechanisms[i];
+      const isSync = m.activated || m.aligned || Math.abs(m.angle) >= 0.45;
+      const px = 46 + i * 134;
+      ctx.fillStyle = m.activated ? 'rgba(111, 211, 152, 0.2)' : isSync ? 'rgba(240, 201, 108, 0.16)' : 'rgba(20, 18, 14, 0.85)';
+      ctx.strokeStyle = m.activated ? pal.emerald : isSync ? pal.brassBright : 'rgba(214, 149, 72, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, 80, 124, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = m.activated ? pal.emerald : isSync ? pal.parchment : '#d69548';
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(m.shortLabel + (m.activated ? ' ✓' : isSync ? ' • SYNC' : ' • TURN'), px + 62, 97);
+    }
+
+    ctx.fillStyle = 'rgba(14, 20, 14, 0.9)';
+    ctx.strokeStyle = '#d69548';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, 828, 52, 418, 64, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = pal.aqua;
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('ROOT CISTERNS  •  DELIVERED: ' + String(gameState.deliveredCount) + ' / 4', 840, 71);
+
+    const cpDefs = [
+      { id: 'root-west-cistern', name: 'West' },
+      { id: 'cistern-funnel', name: 'Heart' },
+      { id: 'root-east-cistern', name: 'East' }
+    ];
+    for (let c = 0; c < cpDefs.length; c += 1) {
+      const cp = gameState.waterCollectionPoints.find(function (pt) { return pt.id === cpDefs[c].id; });
+      const count = cp ? cp.collectedCount : 0;
+      const tgt = cp ? cp.targetCount : 1;
+      const done = count >= tgt;
+      const px = 840 + c * 134;
+      ctx.fillStyle = done ? 'rgba(111, 211, 152, 0.2)' : 'rgba(14, 28, 26, 0.85)';
+      ctx.strokeStyle = done ? pal.emerald : '#7de4fa';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, 80, 124, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = done ? pal.emerald : pal.aqua;
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(cpDefs[c].name + ': ' + String(count) + ' / ' + String(tgt) + (done ? ' ✓' : ''), px + 62, 97);
+    }
+
+    ctx.restore();
+  }
+
+  function renderGrandInterconnections(ctx) {
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(201, 157, 78, 0.55)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(196, 336);
+    ctx.lineTo(464, 260);
+    ctx.lineTo(640, 210);
+    ctx.lineTo(816, 260);
+    ctx.lineTo(1084, 336);
+    ctx.stroke();
+
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -gameState.animationTime * 26;
+    ctx.strokeStyle = gameState.grandStage >= 2 ? pal.emerald : pal.aqua;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(196, 336);
+    ctx.lineTo(464, 260);
+    ctx.lineTo(640, 210);
+    ctx.lineTo(816, 260);
+    ctx.lineTo(1084, 336);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function renderGrandCisterns(ctx) {
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+    for (let i = 0; i < gameState.waterCollectionPoints.length; i += 1) {
+      const cp = gameState.waterCollectionPoints[i];
+      const done = cp.collectedCount >= cp.targetCount;
+      const bw = 50;
+      const bh = 62;
+      const bx = cp.x - bw / 2;
+      const by = cp.y + 12;
+
+      ctx.fillStyle = 'rgba(10, 26, 20, 0.9)';
+      ctx.strokeStyle = done ? pal.emerald : pal.brassBright;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      traceRoundedRect(ctx, bx, by, bw, bh, 8);
+      ctx.fill();
+      ctx.stroke();
+      if (done) {
+        ctx.fillStyle = pal.aquaMid;
+        ctx.beginPath();
+        traceRoundedRect(ctx, bx + 4, by + 10, bw - 8, bh - 14, 6);
+        ctx.fill();
+      }
+      ctx.textAlign = 'center';
+      ctx.fillStyle = done ? pal.emerald : pal.brassBright;
+      ctx.font = 'bold 8.5px "Trebuchet MS", sans-serif';
+      ctx.fillText('CISTERN ' + String(i + 1) + (done ? ' ✓' : ''), cp.x, by + bh + 13);
+      ctx.fillStyle = pal.aqua;
+      ctx.fillText(String(cp.collectedCount) + ' / ' + String(cp.targetCount), cp.x, by + bh + 24);
+    }
+    ctx.restore();
+  }
+
+  function renderGrandHerbariumHUD(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (!level || !level.grandMode) {
+      return;
+    }
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+
+    ctx.fillStyle = 'rgba(10, 24, 18, 0.92)';
+    ctx.strokeStyle = pal.brassBright;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, 34, 52, 418, 64, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = pal.brassBright;
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('FINAL STAGE ' + String(gameState.grandStage) + ' / 3  •  4 INTERCONNECTED WHEELS', 46, 71);
+
+    for (let i = 0; i < gameState.mechanisms.length; i += 1) {
+      const m = gameState.mechanisms[i];
+      const px = 46 + i * 99;
+      ctx.fillStyle = m.activated ? 'rgba(111, 211, 152, 0.2)' : m.unlocked ? 'rgba(240, 201, 108, 0.16)' : 'rgba(20, 26, 22, 0.85)';
+      ctx.strokeStyle = m.activated ? pal.emerald : m.unlocked ? pal.brassBright : 'rgba(167, 200, 178, 0.25)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, 80, 92, 26, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = m.activated ? pal.emerald : m.unlocked ? pal.parchment : pal.sageMuted;
+      ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
+      ctx.fillText('W' + String(i + 1) + (m.activated ? ' ✓' : m.unlocked ? ' ON' : ' LOCK'), px + 46, 97);
+    }
+
+    ctx.fillStyle = 'rgba(10, 24, 18, 0.92)';
+    ctx.strokeStyle = pal.brassBright;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, 828, 52, 418, 64, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = pal.aqua;
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('IMPERIAL CISTERNS  •  FILLED: ' + String(gameState.deliveredCount) + ' / 4', 840, 71);
+
+    for (let c = 0; c < gameState.waterCollectionPoints.length; c += 1) {
+      const cp = gameState.waterCollectionPoints[c];
+      const done = cp.collectedCount >= cp.targetCount;
+      const px = 840 + c * 99;
+      ctx.fillStyle = done ? 'rgba(111, 211, 152, 0.2)' : 'rgba(14, 32, 34, 0.85)';
+      ctx.strokeStyle = done ? pal.emerald : '#7de4fa';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, 80, 92, 26, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = done ? pal.emerald : pal.aqua;
+      ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
+      ctx.fillText('C' + String(c + 1) + ': ' + String(cp.collectedCount) + '/1' + (done ? '✓' : ''), px + 46, 97);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Render the Epic Greenhouse Restoration Animation upon completing Level 8.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderGrandRestorationOverlay(ctx) {
+    if (!gameState.restorationActive) {
+      return;
+    }
+    const prog = gameState.restorationProgress;
+    const w = GAME_CONFIG.worldWidth;
+    const h = GAME_CONFIG.worldHeight;
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+    // Radiant golden-emerald restoration shockwave from Tree of Life
+    const waveR = 40 + prog * 680;
+    ctx.strokeStyle = 'rgba(242, 207, 131, ' + String(Math.max(0.15, (1 - prog * 0.65) * 0.75)) + ')';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(w / 2, 240, waveR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Glowing sunbeams celebrating full conservatory restoration
+    ctx.globalAlpha = Math.min(0.45, prog * 0.45);
+    const beamGrad = ctx.createRadialGradient(w / 2, 180, 20, w / 2, 260, 540);
+    beamGrad.addColorStop(0, '#fff4cc');
+    beamGrad.addColorStop(0.5, pal.emerald);
+    beamGrad.addColorStop(1, 'rgba(111, 211, 152, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Blooming botanical restoration flowers across the conservatory
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < gameState.restorationBlooms.length; i += 1) {
+      const bl = gameState.restorationBlooms[i];
+      const localP = Math.max(0, Math.min(1, (prog - bl.delay) * 1.8));
+      if (localP <= 0) {
+        continue;
+      }
+      drawBlossom(ctx, bl.x, bl.y, bl.radius * localP, bl.color);
+    }
+    ctx.restore();
+  }
+
   function renderSpecimenPlaque(ctx) {
     const level = gameState.levels[gameState.activeLevelIndex];
-    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode)) {
+    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode || level.rootMode || level.grandMode)) {
       return;
     }
     const pal = GAME_CONFIG.palette;
@@ -6436,23 +7277,28 @@
     ctx.stroke();
 
     const isTutorial = Boolean(level && level.isTutorial);
+    const isGrandVictory = Boolean(level && level.grandMode);
     ctx.textAlign = 'center';
-    ctx.fillStyle = pal.emerald;
+    ctx.fillStyle = isGrandVictory ? pal.brassBright : pal.emerald;
     ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
     ctx.fillText(
-      isTutorial
-        ? 'TUTORIAL COMPLETE • LEVEL ' + (level ? level.id : 1) + ' CLEARED'
-        : 'CONSERVATORY MILESTONE ACHIEVED',
+      isGrandVictory
+        ? 'FINAL VICTORY • ALL 8 CONSERVATORY STAGES MASTERED'
+        : isTutorial
+          ? 'TUTORIAL COMPLETE • LEVEL ' + (level ? level.id : 1) + ' CLEARED'
+          : 'CONSERVATORY MILESTONE ACHIEVED',
       w / 2,
       cardY + 38
     );
 
     ctx.fillStyle = pal.parchment;
-    ctx.font = 'bold 28px Georgia, serif';
+    ctx.font = 'bold 26px Georgia, serif';
     ctx.fillText(
-      isTutorial
-        ? 'Tutorial Complete!'
-        : 'Level ' + (level ? level.id : 1) + ' Complete!',
+      isGrandVictory
+        ? 'Grand Herbarium Restored!'
+        : isTutorial
+          ? 'Tutorial Complete!'
+          : 'Level ' + (level ? level.id : 1) + ' Complete!',
       w / 2,
       cardY + 74
     );
@@ -6460,19 +7306,23 @@
     ctx.fillStyle = pal.brassBright;
     ctx.font = 'italic 15px Georgia, serif';
     ctx.fillText(
-      isTutorial
-        ? 'The First Lift mastered! You lifted the water parcel into the upper cistern.'
-        : level && level.hiddenMode
-          ? 'Hidden Greenhouse uncovered! All secret passages & 3 cisterns completed.'
-          : level && level.frozenMode
-            ? 'Frozen Herbarium thawed! All glacier cisterns filled.'
-            : level && level.aqueductMode
-              ? 'Broken Aqueduct restored! All 3 mechanisms activated and all 3 targets filled.'
-              : level && level.denseGarden
-                ? 'Spore Garden purified! Both upper cisterns filled through timed routes.'
-                : level && level.splitLanes
-                  ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
-                  : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
+      isGrandVictory
+        ? 'Epic restoration complete! All 4 Imperial Cisterns bloom in harmony.'
+        : isTutorial
+          ? 'The First Lift mastered! You lifted the water parcel into the upper cistern.'
+          : level && level.rootMode
+            ? 'Ancient Root System harmonized! All interconnected root cisterns filled.'
+            : level && level.hiddenMode
+              ? 'Hidden Greenhouse uncovered! All secret passages & 3 cisterns completed.'
+              : level && level.frozenMode
+                ? 'Frozen Herbarium thawed! All glacier cisterns filled.'
+                : level && level.aqueductMode
+                  ? 'Broken Aqueduct restored! All 3 mechanisms activated and all 3 targets filled.'
+                  : level && level.denseGarden
+                    ? 'Spore Garden purified! Both upper cisterns filled through timed routes.'
+                    : level && level.splitLanes
+                      ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
+                      : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
       w / 2,
       cardY + 104
     );
@@ -6507,7 +7357,7 @@
     }
 
     const nextLvl = gameState.levels[gameState.activeLevelIndex + 1];
-    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 6) {
+    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 8) {
       const btnW = 280;
       const btnH = 36;
       const btnX = (w - btnW) / 2;
@@ -6524,10 +7374,12 @@
       ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
       ctx.fillText('Next: Level ' + nextLvl.id + ' — ' + nextLvl.title + ' →', w / 2, btnY + 23);
     } else {
-      ctx.fillStyle = pal.sageMuted;
-      ctx.font = '13px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = isGrandVictory ? pal.emerald : pal.sageMuted;
+      ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
       ctx.fillText(
-        'Press "Restart" or choose a stage in the top bar',
+        isGrandVictory
+          ? 'Victory! Use Stage Selector or Restart to replay any conservatory.'
+          : 'Press "Restart" or choose a stage in the top bar',
         w / 2,
         cardY + 210
       );
@@ -7532,6 +8384,7 @@
     renderSporeClouds(ctx);
     renderFooterPrompt(ctx);
     renderForegroundLayer(ctx);
+    renderGrandRestorationOverlay(ctx);
     renderLevelCompletionOverlay(ctx);
     renderGameOverOverlay(ctx);
 
@@ -7628,6 +8481,11 @@
         aqueductMode: Boolean(level && level.aqueductMode),
         frozenMode: Boolean(level && level.frozenMode),
         hiddenMode: Boolean(level && level.hiddenMode),
+        rootMode: Boolean(level && level.rootMode),
+        grandMode: Boolean(level && level.grandMode),
+        grandStage: gameState.grandStage,
+        restorationActive: gameState.restorationActive,
+        restorationProgress: Math.round(gameState.restorationProgress * 100) / 100,
         sequenceStep: gameState.sequenceStep,
         activatedMechanismsCount: gameState.mechanisms.filter(function (m) { return m.activated; }).length,
         denseGarden: Boolean(level && level.denseGarden),
