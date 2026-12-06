@@ -172,7 +172,32 @@
         exposureRate: 60
       }
     },
-    { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 6 }, water: 14, maxParcels: 4, timeLimit: 180, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 7, 'left-siphon': 7 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
+    {
+      id: 6,
+      code: 'VI',
+      title: 'The Hidden Greenhouse',
+      specimen: 'Dryopteris filix-mas',
+      difficulty: 'Hard',
+      isTutorial: false,
+      grid: { cols: 8, rows: 6 },
+      water: 4,
+      maxParcels: 4,
+      timeLimit: 165,
+      cisternIds: ['hidden-west-cistern', 'cistern-funnel', 'hidden-east-cistern'],
+      cisternTargets: { 'hidden-west-cistern': 1, 'cistern-funnel': 2, 'hidden-east-cistern': 1 },
+      splitLanes: false,
+      aqueductMode: false,
+      frozenMode: false,
+      hiddenMode: true,
+      enableUnstableTiles: true,
+      enableSporeHazards: true,
+      sporeConfig: {
+        calmDuration: 1.2,
+        warningDuration: 1.2,
+        activeDuration: 8.5,
+        exposureRate: 58
+      }
+    },
     { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 7 }, water: 16, maxParcels: 4, timeLimit: 195, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 8, 'left-siphon': 8 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
     { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 9, rows: 7 }, water: 18, maxParcels: 4, timeLimit: 210, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 9, 'left-siphon': 9 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true }
   ]);
@@ -301,6 +326,88 @@
     { id: 'ice-pillar-shelf', kind: 'monolith', x: 624, y: 362, width: 32, height: 46, solid: true },
     { id: 'ice-seal-west',    kind: 'seal',     x: 218, y: 244, width: 42, height: 22, cpId: 'ice-west-cistern', solid: false },
     { id: 'ice-seal-east',    kind: 'seal',     x: 1062, y: 244, width: 42, height: 22, cpId: 'ice-east-cistern', solid: false }
+  ]);
+
+  const HIDDEN_MECHANISM_SPECS = Object.freeze([
+    {
+      id: 'mech-hidden-west',
+      order: 1,
+      label: 'Hidden West Wheel',
+      shortLabel: 'West Vault',
+      pivotX: 214,
+      pivotY: 310,
+      armRadius: 80,
+      armCount: 6,
+      intakeX: 214,
+      intakeY: 390,
+      sumpSpawnX: 168,
+      sumpSpawnY: 398,
+      targetCpId: 'hidden-west-cistern',
+      hidden: true
+    },
+    {
+      id: 'mech-2',
+      order: 2,
+      label: 'Sanctum Wheel',
+      shortLabel: 'Sanctum',
+      pivotX: 640,
+      pivotY: 274,
+      armRadius: 128,
+      armCount: 6,
+      intakeX: 640,
+      intakeY: 406,
+      sumpSpawnX: 564,
+      sumpSpawnY: 416,
+      targetCpId: 'cistern-funnel',
+      hidden: true
+    },
+    {
+      id: 'mech-hidden-east',
+      order: 3,
+      label: 'Hidden East Wheel',
+      shortLabel: 'East Vault',
+      pivotX: 1066,
+      pivotY: 310,
+      armRadius: 80,
+      armCount: 6,
+      intakeX: 1066,
+      intakeY: 390,
+      sumpSpawnX: 1020,
+      sumpSpawnY: 398,
+      targetCpId: 'hidden-east-cistern',
+      hidden: true
+    }
+  ]);
+
+  const MOVING_PLATFORM_SPECS = Object.freeze([
+    { id: 'move-plat-west',   baseX: 432, baseY: 422, ampX: 48, ampY: 0,   speed: 1.35, phase: 0,       width: 92,  height: 16 },
+    { id: 'move-plat-center', baseX: 640, baseY: 354, ampX: 64, ampY: -18, speed: 1.15, phase: 1.0,     width: 100, height: 16 },
+    { id: 'move-plat-east',   baseX: 848, baseY: 422, ampX: 48, ampY: 0,   speed: 1.35, phase: Math.PI, width: 92,  height: 16 }
+  ]);
+
+  const HIDDEN_PASSAGE_SPECS = Object.freeze([
+    { id: 'passage-west',   label: 'HIDDEN WEST ALCOVE',   x: 34,  y: 160, width: 304, height: 346, mechId: 'mech-hidden-west' },
+    { id: 'passage-center', label: 'SECRET CANOPY VAULT',  x: 492, y: 144, width: 296, height: 266, mechId: 'mech-2' },
+    { id: 'passage-east',   label: 'HIDDEN EAST ALCOVE',   x: 942, y: 160, width: 304, height: 346, mechId: 'mech-hidden-east' }
+  ]);
+
+  const INTERACTIVE_DOOR_SPECS = Object.freeze([
+    { id: 'door-west-vault',   label: 'WEST GATE',    x: 342, y: 318, width: 18, height: 188, solid: true },
+    { id: 'door-sanctum-seal', label: 'SANCTUM SEAL', x: 742, y: 204, width: 14, height: 92,  solid: false },
+    { id: 'door-east-vault',   label: 'EAST GATE',    x: 924, y: 318, width: 18, height: 188, solid: true }
+  ]);
+
+  const HIDDEN_SWITCH_SPECS = Object.freeze([
+    { id: 'switch-west',   label: 'WEST RUNE',   x: 424, y: 490, width: 30, height: 16, doorId: 'door-west-vault',   passageId: 'passage-west',   mechId: 'mech-hidden-west' },
+    { id: 'switch-center', label: 'CANOPY RUNE', x: 640, y: 334, width: 30, height: 16, doorId: 'door-sanctum-seal', passageId: 'passage-center', mechId: 'mech-2' },
+    { id: 'switch-east',   label: 'EAST RUNE',   x: 856, y: 490, width: 30, height: 16, doorId: 'door-east-vault',   passageId: 'passage-east',   mechId: 'mech-hidden-east' }
+  ]);
+
+  const SPORE_CLOUD_SPECS_HIDDEN = Object.freeze([
+    { id: 'spore-hidden-low-w',  pathType: 'patrolX', centerX: 446, centerY: 468, ampX: 74,  ampY: 16, speed: 1.45, phase: 0.0,     radius: 38 },
+    { id: 'spore-hidden-low-e',  pathType: 'patrolX', centerX: 834, centerY: 468, ampX: 74,  ampY: 16, speed: 1.45, phase: Math.PI, radius: 38 },
+    { id: 'spore-hidden-mid',    pathType: 'figure8', centerX: 640, centerY: 368, ampX: 250, ampY: 34, speed: 1.15, phase: 0.6,     radius: 36 },
+    { id: 'spore-hidden-canopy', pathType: 'figure8', centerX: 640, centerY: 226, ampX: 340, ampY: 28, speed: 1.25, phase: 2.1,     radius: 34 }
   ]);
   /** Unstable floor tile states, timings, and placement blueprints */
   const UNSTABLE_TILE_STATES = Object.freeze({
@@ -626,6 +733,10 @@
     brokenChannels: [],
     iceObstacles: [],
     iceShards: [],
+    movingPlatforms: [],
+    hiddenPassages: [],
+    interactiveDoors: [],
+    hiddenSwitches: [],
     rotatingMechanisms: [],
     mechanisms: [],
     sequenceStep: 1,
@@ -720,13 +831,14 @@
         splitLanes: Boolean(bp.splitLanes),
         aqueductMode: Boolean(bp.aqueductMode),
         frozenMode: Boolean(bp.frozenMode),
+        hiddenMode: Boolean(bp.hiddenMode),
         denseGarden: Boolean(bp.denseGarden),
         extraSafePlatforms: Boolean(bp.extraSafePlatforms),
         rotatingHazards: Boolean(bp.rotatingHazards),
         enableUnstableTiles: bp.enableUnstableTiles !== false,
         enableSporeHazards: bp.enableSporeHazards !== false,
         sporeConfig: bp.sporeConfig ? Object.assign({}, bp.sporeConfig) : null,
-        unlocked: index <= 4,
+        unlocked: index <= 5,
         completed: false
       };
     });
@@ -798,6 +910,7 @@
       targetCpId: spec.targetCpId,
       unlocked: Boolean(unlocked),
       activated: false,
+      hidden: Boolean(spec.hidden),
       frozen: Boolean(spec.frozen),
       iceHealth: typeof spec.iceHealth === 'number' ? spec.iceHealth : 0,
       iceMaxHealth: typeof spec.iceHealth === 'number' ? spec.iceHealth : 0,
@@ -921,6 +1034,7 @@
     mech.targetCpId = 'cistern-funnel';
     mech.unlocked = true;
     mech.activated = false;
+    mech.hidden = false;
     mech.frozen = false;
     mech.iceHealth = 0;
     mech.iceMaxHealth = 0;
@@ -941,7 +1055,90 @@
 
     gameState.sequenceStep = 1;
     gameState.iceShards = [];
-    if (level && level.frozenMode) {
+    if (level && level.hiddenMode) {
+      gameState.iceObstacles = [];
+      gameState.temporaryBridges = [];
+      gameState.brokenChannels = [];
+      gameState.mechanisms = HIDDEN_MECHANISM_SPECS.map(function (spec) {
+        if (spec.id === 'mech-2') {
+          mech.id = spec.id;
+          mech.order = spec.order;
+          mech.label = spec.label;
+          mech.shortLabel = spec.shortLabel;
+          mech.unlocked = false;
+          mech.hidden = true;
+          mech.containerFill = 0.25;
+          return mech;
+        }
+        return createMechanismInstance(spec, false);
+      });
+      gameState.movingPlatforms = MOVING_PLATFORM_SPECS.map(function (spec) {
+        const initX = spec.baseX - spec.width / 2;
+        return {
+          id: spec.id,
+          x: initX,
+          y: spec.baseY,
+          baseX: spec.baseX,
+          baseY: spec.baseY,
+          ampX: spec.ampX,
+          ampY: spec.ampY,
+          speed: spec.speed,
+          phase: spec.phase,
+          width: spec.width,
+          height: spec.height,
+          dx: 0,
+          dy: 0,
+          solid: true,
+          visibleLedge: true,
+          isMoving: true
+        };
+      });
+      gameState.hiddenPassages = HIDDEN_PASSAGE_SPECS.map(function (spec) {
+        return {
+          id: spec.id,
+          label: spec.label,
+          x: spec.x,
+          y: spec.y,
+          width: spec.width,
+          height: spec.height,
+          mechId: spec.mechId,
+          revealed: false,
+          revealAlpha: 0.88
+        };
+      });
+      gameState.interactiveDoors = INTERACTIVE_DOOR_SPECS.map(function (spec) {
+        return {
+          id: spec.id,
+          label: spec.label,
+          x: spec.x,
+          y: spec.y,
+          width: spec.width,
+          height: spec.height,
+          solid: spec.solid,
+          isDoor: true,
+          open: false,
+          openProgress: 0
+        };
+      });
+      gameState.hiddenSwitches = HIDDEN_SWITCH_SPECS.map(function (spec) {
+        return {
+          id: spec.id,
+          label: spec.label,
+          x: spec.x,
+          y: spec.y,
+          width: spec.width,
+          height: spec.height,
+          doorId: spec.doorId,
+          passageId: spec.passageId,
+          mechId: spec.mechId,
+          activated: false
+        };
+      });
+    } else if (level && level.frozenMode) {
+      gameState.movingPlatforms = [];
+      gameState.hiddenPassages = [];
+      gameState.interactiveDoors = [];
+      gameState.hiddenSwitches = [];
       gameState.mechanisms = FROZEN_MECHANISM_SPECS.map(function (spec) {
         return createMechanismInstance(spec, true);
       });
@@ -961,6 +1158,10 @@
         };
       });
     } else if (level && level.aqueductMode) {
+      gameState.movingPlatforms = [];
+      gameState.hiddenPassages = [];
+      gameState.interactiveDoors = [];
+      gameState.hiddenSwitches = [];
       gameState.iceObstacles = [];
       gameState.mechanisms = AQUEDUCT_MECHANISM_SPECS.map(function (spec) {
         if (spec.id === 'mech-2') {
@@ -1008,6 +1209,10 @@
       gameState.temporaryBridges = [];
       gameState.brokenChannels = [];
       gameState.iceObstacles = [];
+      gameState.movingPlatforms = [];
+      gameState.hiddenPassages = [];
+      gameState.interactiveDoors = [];
+      gameState.hiddenSwitches = [];
     }
   }
 
@@ -1040,10 +1245,14 @@
 
     if (!chosen || !chosen.unlocked) {
       if (chosen) {
+        const levelNow = gameState.levels[gameState.activeLevelIndex];
+        const lockedMsg = levelNow && levelNow.hiddenMode
+          ? 'ACTIVATE SWITCH TO UNLOCK!'
+          : 'LOCKED — ACTIVATE MECH ' + String(gameState.sequenceStep) + ' FIRST!';
         gameState.liftFeedbacks.push({
           x: chosen.pivotX,
           y: chosen.pivotY - chosen.armRadius - 14,
-          text: 'LOCKED — ACTIVATE MECH ' + String(gameState.sequenceStep) + ' FIRST!',
+          text: lockedMsg,
           alpha: 1
         });
       }
@@ -1074,6 +1283,22 @@
     const targetsMap = level && level.cisternTargets ? level.cisternTargets : {};
 
     const allPoints = [
+      new WaterCollectionPoint({
+        id: 'hidden-west-cistern',
+        label: 'West Vault Cistern',
+        x: 128,
+        y: 254,
+        radius: 28,
+        targetCount: targetsMap['hidden-west-cistern'] || 1
+      }),
+      new WaterCollectionPoint({
+        id: 'hidden-east-cistern',
+        label: 'East Vault Cistern',
+        x: 1152,
+        y: 254,
+        radius: 28,
+        targetCount: targetsMap['hidden-east-cistern'] || 1
+      }),
       new WaterCollectionPoint({
         id: 'ice-west-cistern',
         label: 'West Glacier Cistern',
@@ -1336,7 +1561,81 @@
         list.push(obs);
       }
     }
+    for (let mp = 0; mp < gameState.movingPlatforms.length; mp += 1) {
+      list.push(gameState.movingPlatforms[mp]);
+    }
+    for (let dr = 0; dr < gameState.interactiveDoors.length; dr += 1) {
+      const door = gameState.interactiveDoors[dr];
+      if (door.solid && !door.open) {
+        list.push(door);
+      }
+    }
     return list;
+  }
+
+  /**
+   * Activate a botanical rune switch, opening its interactive door and revealing
+   * its hidden passage & Archimedes mechanism.
+   * @param {Object} sw
+   */
+  function activateHiddenSwitch(sw) {
+    if (!sw || sw.activated) {
+      return;
+    }
+    sw.activated = true;
+    const door = gameState.interactiveDoors.find(function (d) { return d.id === sw.doorId; });
+    if (door) {
+      door.open = true;
+      door.solid = false;
+    }
+    const passage = gameState.hiddenPassages.find(function (p) { return p.id === sw.passageId; });
+    if (passage) {
+      passage.revealed = true;
+    }
+    const mech = gameState.mechanisms.find(function (m) { return m.id === sw.mechId; });
+    if (mech) {
+      mech.hidden = false;
+      mech.unlocked = true;
+    }
+    gameState.ripples.push({ x: sw.x, y: sw.y, radius: 14, alpha: 0.95 });
+    gameState.liftFeedbacks.push({
+      x: sw.x,
+      y: sw.y - 20,
+      text: sw.label + ' ACTIVATED!',
+      alpha: 1
+    });
+  }
+
+  /**
+   * Update moving platforms, interactive doors, and hidden passage fade-outs (Level 6).
+   * @param {number} dt
+   */
+  function updateHiddenGreenhouseSystems(dt) {
+    const t = gameState.animationTime;
+    for (let i = 0; i < gameState.movingPlatforms.length; i += 1) {
+      const plat = gameState.movingPlatforms[i];
+      const prevX = plat.x;
+      const prevY = plat.y;
+      const wave = Math.sin(t * plat.speed + plat.phase);
+      const nextCenterX = plat.baseX + wave * plat.ampX;
+      const nextY = plat.baseY + Math.cos(t * plat.speed + plat.phase) * plat.ampY;
+      plat.x = nextCenterX - plat.width / 2;
+      plat.y = nextY;
+      plat.dx = plat.x - prevX;
+      plat.dy = plat.y - prevY;
+    }
+
+    for (let d = 0; d < gameState.interactiveDoors.length; d += 1) {
+      const door = gameState.interactiveDoors[d];
+      const targetProg = door.open ? 1 : 0;
+      door.openProgress += (targetProg - door.openProgress) * Math.min(1, dt * 8);
+    }
+
+    for (let p = 0; p < gameState.hiddenPassages.length; p += 1) {
+      const pas = gameState.hiddenPassages[p];
+      const targetAlpha = pas.revealed ? 0.1 : 0.88;
+      pas.revealAlpha += (targetAlpha - pas.revealAlpha) * Math.min(1, dt * 6);
+    }
   }
 
   /**
@@ -1514,7 +1813,11 @@
    */
   function createSporeClouds() {
     const level = gameState.levels[gameState.activeLevelIndex];
-    const specs = level && (level.denseGarden || level.frozenMode) ? SPORE_CLOUD_SPECS_GARDEN : SPORE_CLOUD_SPECS;
+    const specs = level && level.hiddenMode
+      ? SPORE_CLOUD_SPECS_HIDDEN
+      : level && (level.denseGarden || level.frozenMode)
+        ? SPORE_CLOUD_SPECS_GARDEN
+        : SPORE_CLOUD_SPECS;
     return specs.map(function (spec) {
       const pos = getSporeCloudPosition(spec, 0);
       return {
@@ -1785,7 +2088,7 @@
     gameState.lastDeliveredLabel = '';
     gameState.nextParcelId = 1;
     gameState.waterCollectionPoints = createWaterCollectionPoints();
-    if (level && (level.aqueductMode || level.frozenMode)) {
+    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode)) {
       gameState.waterParcels = gameState.mechanisms.map(function (m) {
         return spawnWaterParcel(true, 'center', m);
       });
@@ -1918,8 +2221,9 @@
    * Reset the botanical explorer to the starting conservatory terrace position.
    */
   function resetPlayer() {
+    const level = gameState.levels[gameState.activeLevelIndex];
     const p = gameState.player;
-    p.x = PLAYER_CONFIG.spawnX;
+    p.x = level && level.hiddenMode ? 640 : PLAYER_CONFIG.spawnX;
     p.y = PLAYER_CONFIG.spawnY;
     p.vx = 0;
     p.vy = 0;
@@ -2289,6 +2593,16 @@
             return;
           }
         }
+        // Check clickable rune switches in Level 6
+        if (!gameState.levelCompleted && !gameState.levelLost && gameState.hiddenSwitches.length > 0) {
+          for (let si = 0; si < gameState.hiddenSwitches.length; si += 1) {
+            const sw = gameState.hiddenSwitches[si];
+            if (!sw.activated && Math.abs(pt.x - sw.x) <= 26 && Math.abs(pt.y - sw.y) <= 26) {
+              activateHiddenSwitch(sw);
+              return;
+            }
+          }
+        }
         const hitMech = !gameState.levelCompleted && !gameState.levelLost
           ? findMechanismAtPoint(pt.x, pt.y)
           : null;
@@ -2466,7 +2780,45 @@
     if (p.onGround && standingPlatform && standingPlatform.isUnstable) {
       triggerUnstableTile(standingPlatform);
     }
+    if (p.onGround && standingPlatform && standingPlatform.isMoving) {
+      p.x = Math.max(24 + halfW, Math.min(GAME_CONFIG.worldWidth - 24 - halfW, p.x + standingPlatform.dx));
+      p.y += standingPlatform.dy;
+    }
     p.onIce = Boolean(p.onGround && standingPlatform && standingPlatform.isIcy);
+
+    // Trigger hidden switches and reveal hidden passages on explorer contact (Level 6)
+    if (gameState.hiddenSwitches.length > 0 || gameState.hiddenPassages.length > 0) {
+      const pBounds = getPlayerBounds();
+      for (let si = 0; si < gameState.hiddenSwitches.length; si += 1) {
+        const sw = gameState.hiddenSwitches[si];
+        if (
+          !sw.activated &&
+          pBounds.right >= sw.x - sw.width / 2 - 4 &&
+          pBounds.left <= sw.x + sw.width / 2 + 4 &&
+          pBounds.bottom >= sw.y - 10 &&
+          pBounds.top <= sw.y + sw.height + 6
+        ) {
+          activateHiddenSwitch(sw);
+        }
+      }
+      for (let pi = 0; pi < gameState.hiddenPassages.length; pi += 1) {
+        const pas = gameState.hiddenPassages[pi];
+        if (
+          !pas.revealed &&
+          pBounds.right >= pas.x + 8 &&
+          pBounds.left <= pas.x + pas.width - 8 &&
+          pBounds.bottom >= pas.y &&
+          pBounds.top <= pas.y + pas.height
+        ) {
+          pas.revealed = true;
+          const relMech = gameState.mechanisms.find(function (m) { return m.id === pas.mechId; });
+          if (relMech) {
+            relMech.hidden = false;
+            relMech.unlocked = true;
+          }
+        }
+      }
+    }
 
     if (!wasOnGround && p.onGround) {
       p.scaleX = 1.14;
@@ -2606,8 +2958,15 @@
       mech.containerFill = Math.min(0.95, mech.containerFill + 0.14);
     }
 
-    // Sequential mechanism activation, broken channel repair & temporary bridge activation (Level 4)
-    if (level && level.aqueductMode && !mech.activated) {
+    // Sequential mechanism activation (Level 4) or Hidden Greenhouse mechanism activation (Level 6)
+    if (level && level.hiddenMode) {
+      const targetCpObj = gameState.waterCollectionPoints.find(function (pt) {
+        return pt.id === mech.targetCpId;
+      });
+      if (targetCpObj && targetCpObj.collectedCount >= targetCpObj.targetCount) {
+        mech.activated = true;
+      }
+    } else if (level && level.aqueductMode && !mech.activated) {
       mech.activated = true;
       mech.selected = false;
       mech.isDragging = false;
@@ -2716,7 +3075,7 @@
       ? gameState.mechanisms
       : [gameState.mechanism];
 
-    if (level && (level.aqueductMode || level.frozenMode)) {
+    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode)) {
       for (let mi = 0; mi < mechList.length; mi += 1) {
         const m = mechList[mi];
         const targetCp = gameState.waterCollectionPoints.find(function (pt) {
@@ -2841,7 +3200,7 @@
       if (parcel.state === PARCEL_STATES.IDLE) {
         // Glide smoothly from sump spawn toward its lane's intake gate with gentle wave bob
         const targetIntakeX =
-          level && (level.aqueductMode || level.frozenMode)
+          level && (level.aqueductMode || level.frozenMode || level.hiddenMode)
             ? parcelMech.intakeX
             : parcel.lane === 'west'
               ? PARCEL_PHYSICS.westIntakeX
@@ -2849,7 +3208,7 @@
                 ? PARCEL_PHYSICS.eastIntakeX
                 : PARCEL_PHYSICS.intakeX;
         const baseIntakeY =
-          level && (level.aqueductMode || level.frozenMode)
+          level && (level.aqueductMode || level.frozenMode || level.hiddenMode)
             ? parcelMech.intakeY
             : parcel.lane === 'center'
               ? PARCEL_PHYSICS.intakeY
@@ -2975,7 +3334,7 @@
           if (cp.collectedCount >= cp.targetCount) {
             continue;
           }
-          if (level && (level.aqueductMode || level.frozenMode) && cp.id !== parcelMech.targetCpId) {
+          if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode) && cp.id !== parcelMech.targetCpId) {
             continue;
           }
           if (parcel.lane === 'west' && cp.id !== 'left-siphon') {
@@ -3217,6 +3576,7 @@
     updatePlayer(dt);
     updateUnstableTiles(dt);
     updateTemporaryBridges(dt);
+    updateHiddenGreenhouseSystems(dt);
     updateIceShards(dt);
     updateRotatingMechanisms(dt);
     updateMechanism(dt);
@@ -3727,6 +4087,27 @@
       }
     }
 
+    // Level 6 Hidden Greenhouse mysterious twilight-indigo mist & overgrown arch vines
+    if (levelBg && levelBg.hiddenMode) {
+      const hiddenSky = ctx.createLinearGradient(0, 18, 0, 510);
+      hiddenSky.addColorStop(0, 'rgba(38, 22, 68, 0.34)');
+      hiddenSky.addColorStop(0.55, 'rgba(18, 52, 46, 0.24)');
+      hiddenSky.addColorStop(1, 'rgba(8, 20, 16, 0.45)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = hiddenSky;
+      ctx.fillRect(34, 24, w - 68, 484);
+
+      const secretVines = [
+        { x: 140, y: 20, length: 168, sway: 4, phase: 0.5, leaves: 7, flowerColor: '#b77dff' },
+        { x: 472, y: 20, length: 142, sway: 4, phase: 1.6, leaves: 5, flowerColor: '#6fd398' },
+        { x: 808, y: 20, length: 142, sway: 4, phase: 2.1, leaves: 5, flowerColor: '#6fd398' },
+        { x: 1140, y: 20, length: 168, sway: 4, phase: 1.1, leaves: 7, flowerColor: '#b77dff' }
+      ];
+      for (let sv = 0; sv < secretVines.length; sv += 1) {
+        drawHangingVine(ctx, secretVines[sv]);
+      }
+    }
+
     ctx.restore();
   }
 
@@ -3955,7 +4336,7 @@
    */
   function renderHydroVessel(ctx) {
     const level = gameState.levels[gameState.activeLevelIndex];
-    if (level && (level.aqueductMode || level.frozenMode)) {
+    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode)) {
       return;
     }
     const pal = GAME_CONFIG.palette;
@@ -5255,6 +5636,10 @@
         renderAqueductWingTargets(ctx);
         renderAqueductSequenceHUD(ctx);
       }
+      if (level && level.hiddenMode) {
+        renderHiddenWingCisterns(ctx);
+        renderHiddenGreenhouseHUD(ctx);
+      }
       renderWaterCollectionPoints(ctx);
       renderRotatingMechanisms(ctx);
 
@@ -5399,7 +5784,7 @@
       ctx.fill();
       ctx.restore();
 
-      if (level && level.aqueductMode && gameState.mechanisms.length > 1) {
+      if (level && (level.aqueductMode || level.hiddenMode) && gameState.mechanisms.length > 1) {
         for (let wi = 0; wi < gameState.mechanisms.length; wi += 1) {
           if (gameState.mechanisms[wi].id !== 'mech-2') {
             renderArchimedesWheelAssembly(ctx, gameState.mechanisms[wi]);
@@ -5638,9 +6023,243 @@
     ctx.restore();
   }
 
+  /**
+   * Render hidden West/East vault cisterns, moving platforms, rune switches,
+   * interactive vault doors, veiled hidden passages, and top HUD (Level 6).
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderHiddenWingCisterns(ctx) {
+    const pal = GAME_CONFIG.palette;
+    const defs = [
+      { id: 'hidden-west-cistern', title: 'WEST VAULT' },
+      { id: 'hidden-east-cistern', title: 'EAST VAULT' }
+    ];
+    ctx.save();
+    for (let i = 0; i < defs.length; i += 1) {
+      const cp = gameState.waterCollectionPoints.find(function (pt) { return pt.id === defs[i].id; });
+      if (!cp) {
+        continue;
+      }
+      const done = cp.collectedCount >= cp.targetCount;
+      const bw = 54;
+      const bh = 68;
+      const bx = cp.x - bw / 2;
+      const by = cp.y + 12;
+
+      ctx.fillStyle = 'rgba(10, 22, 24, 0.9)';
+      ctx.strokeStyle = done ? pal.emerald : '#b77dff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      traceRoundedRect(ctx, bx, by, bw, bh, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      if (done) {
+        ctx.fillStyle = pal.aquaMid;
+        ctx.beginPath();
+        traceRoundedRect(ctx, bx + 4, by + 12, bw - 8, bh - 16, 6);
+        ctx.fill();
+      }
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = done ? pal.emerald : '#dbb4ff';
+      ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+      ctx.fillText(defs[i].title + (done ? ' ✓' : ''), cp.x, by + bh + 14);
+      ctx.fillStyle = pal.aqua;
+      ctx.fillText(String(cp.collectedCount) + ' / ' + String(cp.targetCount), cp.x, by + bh + 26);
+    }
+    ctx.restore();
+  }
+
+  function renderHiddenGreenhouseHUD(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (!level || !level.hiddenMode) {
+      return;
+    }
+    const pal = GAME_CONFIG.palette;
+    const revealedCount = gameState.hiddenPassages.filter(function (p) { return p.revealed; }).length;
+    ctx.save();
+
+    ctx.fillStyle = 'rgba(14, 22, 28, 0.92)';
+    ctx.strokeStyle = '#b77dff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, 34, 52, 418, 64, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#dbb4ff';
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('HIDDEN PASSAGES & MECHANISMS  •  FOUND: ' + String(revealedCount) + ' / 3', 46, 71);
+
+    for (let i = 0; i < gameState.mechanisms.length; i += 1) {
+      const m = gameState.mechanisms[i];
+      const px = 46 + i * 134;
+      ctx.fillStyle = m.activated
+        ? 'rgba(111, 211, 152, 0.2)'
+        : !m.hidden
+          ? 'rgba(183, 125, 255, 0.2)'
+          : 'rgba(18, 22, 28, 0.85)';
+      ctx.strokeStyle = m.activated ? pal.emerald : !m.hidden ? '#d2a2ff' : 'rgba(167, 200, 178, 0.25)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, 80, 124, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = m.activated ? pal.emerald : !m.hidden ? '#edd4ff' : pal.sageMuted;
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(m.shortLabel + (m.activated ? ' ✓' : !m.hidden ? ' • OPEN' : ' • HIDDEN'), px + 62, 97);
+    }
+
+    ctx.fillStyle = 'rgba(14, 22, 28, 0.92)';
+    ctx.strokeStyle = '#b77dff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    traceRoundedRect(ctx, 828, 52, 418, 64, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = pal.aqua;
+    ctx.font = 'bold 10.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('3 CISTERN TARGETS  •  DELIVERED: ' + String(gameState.deliveredCount) + ' / 4', 840, 71);
+
+    const cpDefs = [
+      { id: 'hidden-west-cistern', name: 'West' },
+      { id: 'cistern-funnel', name: 'Sanctum' },
+      { id: 'hidden-east-cistern', name: 'East' }
+    ];
+    for (let c = 0; c < cpDefs.length; c += 1) {
+      const cp = gameState.waterCollectionPoints.find(function (pt) { return pt.id === cpDefs[c].id; });
+      const count = cp ? cp.collectedCount : 0;
+      const tgt = cp ? cp.targetCount : 1;
+      const done = count >= tgt;
+      const px = 840 + c * 134;
+      ctx.fillStyle = done ? 'rgba(111, 211, 152, 0.2)' : 'rgba(14, 30, 38, 0.85)';
+      ctx.strokeStyle = done ? pal.emerald : '#7de4fa';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, 80, 124, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = done ? pal.emerald : pal.aqua;
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(cpDefs[c].name + ': ' + String(count) + ' / ' + String(tgt) + (done ? ' ✓' : ''), px + 62, 97);
+    }
+
+    ctx.restore();
+  }
+
+  function renderMovingPlatforms(ctx) {
+    if (!gameState.movingPlatforms || gameState.movingPlatforms.length === 0) {
+      return;
+    }
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+    for (let i = 0; i < gameState.movingPlatforms.length; i += 1) {
+      const mp = gameState.movingPlatforms[i];
+      ctx.fillStyle = '#284a3c';
+      ctx.strokeStyle = pal.brassBright;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      traceRoundedRect(ctx, mp.x, mp.y, mp.width, mp.height, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#6fd398';
+      ctx.fillRect(mp.x + 4, mp.y + 1, mp.width - 8, 3);
+
+      ctx.fillStyle = pal.aqua;
+      ctx.beginPath();
+      ctx.arc(mp.x + 12, mp.y + 9, 2.2, 0, Math.PI * 2);
+      ctx.arc(mp.x + mp.width - 12, mp.y + 9, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function renderInteractiveDoorsAndSwitches(ctx) {
+    const pal = GAME_CONFIG.palette;
+    ctx.save();
+
+    for (let d = 0; d < gameState.interactiveDoors.length; d += 1) {
+      const door = gameState.interactiveDoors[d];
+      const slideY = door.y - door.openProgress * (door.height - 14);
+      const visH = Math.max(14, door.height * (1 - door.openProgress * 0.92));
+
+      ctx.fillStyle = door.open ? 'rgba(65, 130, 98, 0.45)' : 'rgba(56, 36, 68, 0.92)';
+      ctx.strokeStyle = door.open ? pal.emerald : '#d28eff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      traceRoundedRect(ctx, door.x, slideY, door.width, visH, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      if (!door.open) {
+        ctx.fillStyle = '#e5b8ff';
+        ctx.beginPath();
+        ctx.arc(door.x + door.width / 2, slideY + visH / 2, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    for (let s = 0; s < gameState.hiddenSwitches.length; s += 1) {
+      const sw = gameState.hiddenSwitches[s];
+      ctx.fillStyle = sw.activated ? 'rgba(111, 211, 152, 0.9)' : 'rgba(183, 125, 255, 0.88)';
+      ctx.strokeStyle = sw.activated ? '#e2fff0' : pal.brassBright;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      traceRoundedRect(ctx, sw.x - sw.width / 2, sw.y, sw.width, sw.height, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = sw.activated ? pal.emerald : '#e5b8ff';
+      ctx.font = 'bold 8.5px "Trebuchet MS", sans-serif';
+      ctx.fillText(sw.activated ? 'OPEN ✓' : sw.label, sw.x, sw.y - 5);
+    }
+
+    ctx.restore();
+  }
+
+  function renderHiddenPassages(ctx) {
+    if (!gameState.hiddenPassages || gameState.hiddenPassages.length === 0) {
+      return;
+    }
+    ctx.save();
+    for (let i = 0; i < gameState.hiddenPassages.length; i += 1) {
+      const pas = gameState.hiddenPassages[i];
+      if (pas.revealAlpha <= 0.14) {
+        continue;
+      }
+      ctx.globalAlpha = pas.revealAlpha;
+      ctx.fillStyle = '#0d241b';
+      ctx.strokeStyle = 'rgba(130, 198, 152, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      traceRoundedRect(ctx, pas.x, pas.y, pas.width, pas.height, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#b4e4c4';
+      ctx.font = 'bold 12px Georgia, serif';
+      ctx.fillText('✦ ' + pas.label + ' ✦', pas.x + pas.width / 2, pas.y + pas.height / 2);
+      ctx.font = '11px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#dbb4ff';
+      ctx.fillText('(Step on Rune Switch or Explore to Reveal)', pas.x + pas.width / 2, pas.y + pas.height / 2 + 20);
+    }
+    ctx.restore();
+  }
+
   function renderSpecimenPlaque(ctx) {
     const level = gameState.levels[gameState.activeLevelIndex];
-    if (level && (level.aqueductMode || level.frozenMode)) {
+    if (level && (level.aqueductMode || level.frozenMode || level.hiddenMode)) {
       return;
     }
     const pal = GAME_CONFIG.palette;
@@ -5843,15 +6462,17 @@
     ctx.fillText(
       isTutorial
         ? 'The First Lift mastered! You lifted the water parcel into the upper cistern.'
-        : level && level.frozenMode
-          ? 'Frozen Herbarium thawed! All glacier cisterns filled.'
-          : level && level.aqueductMode
-            ? 'Broken Aqueduct restored! All 3 mechanisms activated and all 3 targets filled.'
-            : level && level.denseGarden
-              ? 'Spore Garden purified! Both upper cisterns filled through timed routes.'
-              : level && level.splitLanes
-                ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
-                : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
+        : level && level.hiddenMode
+          ? 'Hidden Greenhouse uncovered! All secret passages & 3 cisterns completed.'
+          : level && level.frozenMode
+            ? 'Frozen Herbarium thawed! All glacier cisterns filled.'
+            : level && level.aqueductMode
+              ? 'Broken Aqueduct restored! All 3 mechanisms activated and all 3 targets filled.'
+              : level && level.denseGarden
+                ? 'Spore Garden purified! Both upper cisterns filled through timed routes.'
+                : level && level.splitLanes
+                  ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
+                  : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
       w / 2,
       cardY + 104
     );
@@ -5886,7 +6507,7 @@
     }
 
     const nextLvl = gameState.levels[gameState.activeLevelIndex + 1];
-    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 5) {
+    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 6) {
       const btnW = 280;
       const btnH = 36;
       const btnX = (w - btnW) / 2;
@@ -6901,10 +7522,13 @@
     renderTutorialGuide(ctx);
     renderSafeZones(ctx);
     renderConservatoryPlatforms(ctx);
+    renderMovingPlatforms(ctx);
     renderUnstableTiles(ctx);
     renderTemporaryBridges(ctx);
     renderIceObstaclesAndShards(ctx);
+    renderInteractiveDoorsAndSwitches(ctx);
     renderPlayer(ctx);
+    renderHiddenPassages(ctx);
     renderSporeClouds(ctx);
     renderFooterPrompt(ctx);
     renderForegroundLayer(ctx);
@@ -7003,6 +7627,7 @@
         splitLanes: Boolean(level && level.splitLanes),
         aqueductMode: Boolean(level && level.aqueductMode),
         frozenMode: Boolean(level && level.frozenMode),
+        hiddenMode: Boolean(level && level.hiddenMode),
         sequenceStep: gameState.sequenceStep,
         activatedMechanismsCount: gameState.mechanisms.filter(function (m) { return m.activated; }).length,
         denseGarden: Boolean(level && level.denseGarden),
@@ -7102,6 +7727,18 @@
           return { id: o.id, kind: o.kind, solid: o.solid, broken: o.broken };
         }),
         iceShardsCount: gameState.iceShards.length,
+        movingPlatforms: gameState.movingPlatforms.map(function (mp) {
+          return { id: mp.id, x: Math.round(mp.x * 100) / 100, y: Math.round(mp.y * 100) / 100, width: mp.width };
+        }),
+        hiddenPassages: gameState.hiddenPassages.map(function (hp) {
+          return { id: hp.id, revealed: hp.revealed, mechId: hp.mechId };
+        }),
+        interactiveDoors: gameState.interactiveDoors.map(function (dr) {
+          return { id: dr.id, open: dr.open, solid: dr.solid };
+        }),
+        hiddenSwitches: gameState.hiddenSwitches.map(function (sw) {
+          return { id: sw.id, activated: sw.activated, doorId: sw.doorId, mechId: sw.mechId };
+        }),
         mechanisms: gameState.mechanisms.map(function (m) {
           return {
             id: m.id,
@@ -7114,6 +7751,7 @@
             selected: m.selected,
             unlocked: m.unlocked,
             activated: m.activated,
+            hidden: Boolean(m.hidden),
             frozen: m.frozen,
             iceHealth: m.iceHealth,
             targetCpId: m.targetCpId
