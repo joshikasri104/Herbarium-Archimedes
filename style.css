@@ -1,17 +1,22 @@
 /* ==========================================================================
-   G0689: Herbarium Archimedes — Base Stylesheet
-   Responsive 16:9 Canvas Container & Archival Botanical Palette
+   G0689: Herbarium Archimedes — Botanical Fantasy Main Game Screen
+   Single-Screen Landscape Layout, Top HUD & Responsive Canvas Stage
    ========================================================================== */
 
 :root {
-  --bg-deep: #0b120f;
-  --bg-radial: #16241d;
-  --frame-border: #3a4a3f;
-  --brass-accent: #c89f54;
-  --parchment-text: #efe8d8;
-  --sage-muted: #7b9a84;
-  --shadow-color: rgba(0, 0, 0, 0.55);
-  --canvas-radius: 12px;
+  --bg-abyss: #06100b;
+  --bg-canopy: #0d2118;
+  --bg-hud: rgba(9, 23, 17, 0.92);
+  --bg-pill: rgba(15, 36, 27, 0.85);
+  --border-brass: #c99d4e;
+  --border-brass-soft: rgba(201, 157, 78, 0.34);
+  --border-moss: rgba(114, 184, 140, 0.28);
+  --emerald-glow: #6fd398;
+  --aqua-glow: #7de4fa;
+  --gold-bright: #f2cf83;
+  --parchment: #f3ecda;
+  --sage-muted: #9ec0aa;
+  --shadow-heavy: rgba(0, 0, 0, 0.65);
 }
 
 *,
@@ -27,13 +32,17 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--bg-deep);
-  background-image: radial-gradient(circle at 50% 42%, var(--bg-radial) 0%, var(--bg-deep) 78%);
-  color: var(--parchment-text);
+  background-color: var(--bg-abyss);
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(44, 110, 74, 0.18) 0%, transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(201, 157, 78, 0.12) 0%, transparent 45%),
+    radial-gradient(circle at 50% 45%, var(--bg-canopy) 0%, var(--bg-abyss) 78%);
+  color: var(--parchment);
   font-family: Georgia, "Times New Roman", serif;
   -webkit-font-smoothing: antialiased;
 }
 
+/* Single-screen centered shell */
 .game-shell {
   width: 100%;
   height: 100dvh;
@@ -41,22 +50,234 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: clamp(0.5rem, 2vw, 1.5rem);
+  padding: clamp(0.4rem, 1.5vw, 1.15rem);
 }
 
+/* Landscape 16:9 game frame */
 .game-container {
   position: relative;
-  /* Maintain 16:9 aspect ratio while fitting cleanly inside any viewport */
+  display: flex;
+  flex-direction: column;
   aspect-ratio: 16 / 9;
-  width: min(96vw, calc((100dvh - 3rem) * 16 / 9), 1280px);
-  max-height: 100%;
-  border-radius: var(--canvas-radius);
-  border: 2px solid var(--frame-border);
+  width: min(97vw, calc((100dvh - 1.5rem) * 16 / 9), 1344px);
+  max-height: calc(100dvh - 1rem);
+  border-radius: 14px;
+  border: 2px solid var(--border-brass-soft);
+  background: linear-gradient(180deg, #0b1c14 0%, #07130d 100%);
   box-shadow:
-    0 20px 50px var(--shadow-color),
-    0 0 0 1px rgba(200, 159, 84, 0.18);
-  background-color: #101914;
+    0 24px 60px var(--shadow-heavy),
+    inset 0 0 0 1px rgba(111, 211, 152, 0.12);
   overflow: hidden;
+}
+
+/* Top HUD Bar */
+.hud-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(0.5rem, 1.2vw, 1.25rem);
+  padding: clamp(0.45rem, 0.9vw, 0.75rem) clamp(0.7rem, 1.5vw, 1.35rem);
+  background:
+    linear-gradient(180deg, rgba(16, 40, 29, 0.96) 0%, var(--bg-hud) 100%);
+  border-bottom: 1px solid var(--border-brass-soft);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  z-index: 2;
+}
+
+/* Title & Conservatory Crest */
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.brand-emblem {
+  flex-shrink: 0;
+  width: clamp(30px, 2.8vw, 38px);
+  height: clamp(30px, 2.8vw, 38px);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(111, 211, 152, 0.16) 0%, rgba(10, 26, 19, 0.9) 75%);
+  box-shadow: 0 0 12px rgba(201, 157, 78, 0.22);
+}
+
+.brand-emblem svg {
+  width: 100%;
+  height: 100%;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  min-width: 0;
+}
+
+.brand-tag {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: clamp(0.58rem, 0.75vw, 0.7rem);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.game-title {
+  font-size: clamp(0.95rem, 1.55vw, 1.38rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--parchment);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* HUD Stat Readouts */
+.hud-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.35rem, 0.8vw, 0.75rem);
+  flex-wrap: nowrap;
+}
+
+.hud-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: clamp(0.28rem, 0.5vw, 0.42rem) clamp(0.55rem, 0.95vw, 0.85rem);
+  border-radius: 9px;
+  border: 1px solid var(--border-moss);
+  background: linear-gradient(180deg, rgba(20, 48, 36, 0.85) 0%, var(--bg-pill) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.hud-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(0.75rem, 1vw, 0.95rem);
+  color: var(--gold-bright);
+}
+
+.hud-level .hud-icon {
+  color: var(--emerald-glow);
+}
+
+.hud-water {
+  border-color: rgba(125, 228, 250, 0.28);
+}
+
+.hud-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.hud-label {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: clamp(0.55rem, 0.68vw, 0.65rem);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sage-muted);
+}
+
+.hud-value {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: clamp(0.82rem, 1.15vw, 1.05rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--parchment);
+}
+
+.hud-water .hud-value {
+  color: var(--aqua-glow);
+}
+
+.hud-score .hud-value {
+  color: var(--gold-bright);
+}
+
+/* Action Buttons */
+.hud-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.btn {
+  appearance: none;
+  border-radius: 8px;
+  padding: clamp(0.38rem, 0.6vw, 0.52rem) clamp(0.72rem, 1.1vw, 1.05rem);
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: clamp(0.72rem, 0.88vw, 0.86rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
+  white-space: nowrap;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-start {
+  border: 1px solid rgba(159, 226, 182, 0.55);
+  background: linear-gradient(180deg, #3c8c5e 0%, #266442 100%);
+  color: #f6fff8;
+  box-shadow:
+    0 4px 12px rgba(38, 100, 66, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.btn-start:hover:not(:disabled) {
+  filter: brightness(1.1);
+  box-shadow:
+    0 6px 16px rgba(111, 211, 152, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.btn-start:disabled {
+  cursor: default;
+  opacity: 0.55;
+  filter: saturate(0.7);
+}
+
+.btn-restart {
+  border: 1px solid rgba(201, 157, 78, 0.55);
+  background: linear-gradient(180deg, #4b3b1e 0%, #312512 100%);
+  color: var(--gold-bright);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(242, 207, 131, 0.18);
+}
+
+.btn-restart:hover {
+  filter: brightness(1.14);
+  box-shadow:
+    0 6px 14px rgba(201, 157, 78, 0.25),
+    inset 0 1px 0 rgba(242, 207, 131, 0.25);
+}
+
+/* Central Gameplay Canvas Area */
+.canvas-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  background: #07130d;
 }
 
 #game-canvas {
@@ -69,27 +290,60 @@ body {
 }
 
 #game-canvas:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--brass-accent);
+  box-shadow: inset 0 0 0 2px var(--border-brass);
 }
 
 .noscript-notice {
-  margin-top: 1rem;
-  padding: 0.75rem 1.25rem;
-  border: 1px solid var(--brass-accent);
-  border-radius: 6px;
-  background-color: rgba(16, 25, 20, 0.9);
-  color: var(--parchment-text);
-  font-size: 0.95rem;
+  margin-top: 0.85rem;
+  padding: 0.7rem 1.1rem;
+  border: 1px solid var(--border-brass);
+  border-radius: 8px;
+  background-color: var(--bg-hud);
+  color: var(--parchment);
+  font-size: 0.9rem;
   text-align: center;
 }
 
-@media (max-width: 640px) {
+/* Responsive adjustments for compact or portrait viewports */
+@media (max-width: 900px) {
+  .hud-bar {
+    flex-wrap: wrap;
+    row-gap: 0.45rem;
+  }
+
+  .brand-block {
+    flex: 1 1 auto;
+  }
+
+  .hud-controls {
+    order: 2;
+  }
+
+  .hud-stats {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+
+  .hud-pill {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 680px) {
   .game-shell {
-    padding: 0.5rem;
+    padding: 0.35rem;
   }
 
   .game-container {
-    width: min(98vw, calc((100dvh - 1rem) * 16 / 9));
-    border-radius: 8px;
+    width: 100%;
+    height: min(98dvh, 720px);
+    aspect-ratio: auto;
+    border-radius: 10px;
+  }
+
+  .brand-tag {
+    display: none;
   }
 }

@@ -3,25 +3,90 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="G0689: Herbarium Archimedes — An 8-level 2D botanical and Archimedean puzzle game.">
+  <meta name="description" content="G0689: Herbarium Archimedes — A botanical fantasy 2D puzzle game.">
   <title>G0689: Herbarium Archimedes</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23111c17' stroke='%23c89f54' stroke-width='4'/%3E%3Cpath d='M32 14C22 24 22 40 32 50C42 40 42 24 32 14Z' fill='%236b9b78'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230d1e17' stroke='%23d8ad5e' stroke-width='4'/%3E%3Cpath d='M32 14C22 24 22 40 32 50C42 40 42 24 32 14Z' fill='%2363b884'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body>
-  <main id="game-shell" class="game-shell" aria-label="Game Viewport">
-    <section id="game-container" class="game-container" aria-label="G0689: Herbarium Archimedes">
-      <canvas
-        id="game-canvas"
-        width="1280"
-        height="720"
-        tabindex="0"
-        aria-label="G0689: Herbarium Archimedes 2D Game Canvas"
-      >
-        Your browser does not support the HTML5 Canvas element required to run G0689: Herbarium Archimedes.
-      </canvas>
+  <main id="game-shell" class="game-shell" aria-label="Herbarium Archimedes Game Environment">
+    <section id="game-container" class="game-container" aria-label="Main Game Screen">
+      <!-- Top HUD & Title Bar -->
+      <header id="game-hud" class="hud-bar" aria-label="Game Status and Controls">
+        <div class="brand-block">
+          <div class="brand-emblem" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="36" height="36" fill="none">
+              <circle cx="20" cy="20" r="18" stroke="#d8ad5e" stroke-width="1.6" stroke-dasharray="4 3" />
+              <circle cx="20" cy="20" r="14" fill="#10251c" stroke="#7ec89b" stroke-width="1.4" />
+              <path d="M20 9C14.5 15.5 14.5 24.5 20 31C25.5 24.5 25.5 15.5 20 9Z" fill="#5eb37e" fill-opacity="0.35" stroke="#9fe2b6" stroke-width="1.4" />
+              <path d="M20 12V29" stroke="#d8ad5e" stroke-width="1.3" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-tag">G0689 • Botanical Puzzle</span>
+            <h1 class="game-title">Herbarium Archimedes</h1>
+          </div>
+        </div>
+
+        <div class="hud-stats" role="status" aria-live="polite">
+          <div class="hud-pill hud-level">
+            <span class="hud-icon" aria-hidden="true">✦</span>
+            <div class="hud-meta">
+              <span class="hud-label">Level</span>
+              <span id="hud-level" class="hud-value">1</span>
+            </div>
+          </div>
+
+          <div class="hud-pill hud-timer">
+            <span class="hud-icon" aria-hidden="true">◷</span>
+            <div class="hud-meta">
+              <span class="hud-label">Timer</span>
+              <span id="hud-timer" class="hud-value">00:00</span>
+            </div>
+          </div>
+
+          <div class="hud-pill hud-water">
+            <span class="hud-icon water-drop" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                <path d="M8 1.5C8 1.5 3.2 7.1 3.2 10.3C3.2 12.9 5.35 14.8 8 14.8C10.65 14.8 12.8 12.9 12.8 10.3C12.8 7.1 8 1.5 8 1.5Z" fill="#5fd3ec" fill-opacity="0.35" stroke="#7de4fa" stroke-width="1.3"/>
+              </svg>
+            </span>
+            <div class="hud-meta">
+              <span class="hud-label">Water</span>
+              <span id="hud-water" class="hud-value">12</span>
+            </div>
+          </div>
+
+          <div class="hud-pill hud-score">
+            <span class="hud-icon" aria-hidden="true">✿</span>
+            <div class="hud-meta">
+              <span class="hud-label">Score</span>
+              <span id="hud-score" class="hud-value">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <button id="btn-start" type="button" class="btn btn-start">Start Game</button>
+          <button id="btn-restart" type="button" class="btn btn-restart">Restart</button>
+        </div>
+      </header>
+
+      <!-- Central 2D Gameplay Canvas -->
+      <div id="canvas-stage" class="canvas-stage">
+        <canvas
+          id="game-canvas"
+          width="1280"
+          height="620"
+          tabindex="0"
+          aria-label="Herbarium Archimedes Central Gameplay Canvas"
+        >
+          Your browser does not support the HTML5 Canvas element required to run Herbarium Archimedes.
+        </canvas>
+      </div>
     </section>
+
     <noscript>
       <p class="noscript-notice">JavaScript is required to run G0689: Herbarium Archimedes.</p>
     </noscript>
