@@ -143,6 +143,103 @@
     alignTolerance: 0.24
   });
 
+  /** Lifecycle states for WaterParcel game objects (Phase 9 physics-ready) */
+  const PARCEL_STATES = Object.freeze({
+    IDLE: 'IDLE',
+    SCOOPED: 'SCOOPED',
+    LIFTING: 'LIFTING',
+    TRANSIT: 'TRANSIT',
+    DELIVERED: 'DELIVERED'
+  });
+
+  /** High-level water delivery state for HUD & Conservatory progression */
+  const DELIVERY_STATES = Object.freeze({
+    WAITING: 'WAITING',
+    CARRYING: 'CARRYING',
+    DELIVERING: 'DELIVERING',
+    DELIVERED: 'DELIVERED'
+  });
+
+  /** Physics parameters prepared for Phase 9 water-lifting physics */
+  const PARCEL_PHYSICS = Object.freeze({
+    gravity: 420,
+    approachSpeed: 96,
+    transitDuration: 0.38,
+    parcelRadius: 11,
+    bucketRadius: 17,
+    sumpSpawnX: 564,
+    sumpSpawnY: 416,
+    intakeX: 640,
+    intakeY: 406,
+    liftThresholdY: 386
+  });
+
+  /**
+   * Separate WaterParcel game object with independent position, velocity,
+   * collision bounds, state, and Phase 9 water-lifting physics metadata.
+   */
+  class WaterParcel {
+    constructor(id, x, y) {
+      this.id = id;
+      this.x = x;
+      this.y = y;
+      this.vx = 0;
+      this.vy = 0;
+      this.radius = PARCEL_PHYSICS.parcelRadius;
+      this.volume = 1;
+      this.state = PARCEL_STATES.IDLE;
+      this.attachedArmIndex = null;
+      this.targetPointId = null;
+      this.transitProgress = 0;
+      this.transitStart = { x: x, y: y };
+      this.transitCtrl = { x: x, y: y };
+      this.transitEnd = { x: x, y: y };
+      this.liftHeight = 0;
+      this.angularMoment = 0;
+      this.phase = id * 0.9;
+      this.scale = 0.2;
+      this.deliveredAlpha = 1;
+      this.trail = [];
+    }
+
+    /** @returns {{x: number, y: number, radius: number}} */
+    getCollisionCircle() {
+      return { x: this.x, y: this.y, radius: this.radius };
+    }
+
+    /** @returns {{left: number, right: number, top: number, bottom: number}} */
+    getBounds() {
+      return {
+        left: this.x - this.radius,
+        right: this.x + this.radius,
+        top: this.y - this.radius,
+        bottom: this.y + this.radius
+      };
+    }
+  }
+
+  /**
+   * Separate WaterCollectionPoint game object representing a conservatory
+   * receiver (Cistern Funnel or Left Hydro Siphon).
+   */
+  class WaterCollectionPoint {
+    constructor(config) {
+      this.id = config.id;
+      this.label = config.label;
+      this.x = config.x;
+      this.y = config.y;
+      this.radius = config.radius;
+      this.collectedCount = 0;
+      this.pulse = 0;
+      this.hovered = false;
+    }
+
+    /** @returns {{x: number, y: number, radius: number}} */
+    getCollisionCircle() {
+      return { x: this.x, y: this.y, radius: this.radius };
+    }
+  }
+
   /** Central runtime state */
   const gameState = {
     initialized: false,
@@ -170,8 +267,15 @@
     activeLevelIndex: 0,
     elapsedSeconds: 0,
     animationTime: 0,
-    waterCount: GAME_CONFIG.initialWater,
+    collectedWater: 0,
+    waterCount: 0,
     maxWater: GAME_CONFIG.initialWater,
+    waterDeliveryState: DELIVERY_STATES.WAITING,
+    deliveryTimer: 0,
+    lastDeliveredLabel: '',
+    nextParcelId: 1,
+    waterParcels: [],
+    waterCollectionPoints: [],
     score: 0,
     tiles: [],
     ripples: [],
@@ -327,6 +431,69 @@
   }
 
   /**
+   * Create the separate WaterCollectionPoint objects inside the conservatory.
+   * @returns {Array<WaterCollectionPoint>}
+   */
+  function createWaterCollectionPoints() {
+    return [
+      new WaterCollectionPoint({
+        id: 'cistern-funnel',
+        label: 'Cistern Funnel',
+        x: 784,
+        y: 244,
+        radius: 30
+      }),
+      new WaterCollectionPoint({
+        id: 'left-siphon',
+        label: 'Hydro Siphon',
+        x: 502,
+        y: 274,
+        radius: 28
+      })
+    ];
+  }
+
+  /**
+   * Spawn a new WaterParcel object entering the lower sump intake channel.
+   * @param {boolean} [instantAtIntake]
+   * @returns {WaterParcel}
+   */
+  function spawnWaterParcel(instantAtIntake) {
+    const id = gameState.nextParcelId;
+    gameState.nextParcelId += 1;
+    const startX = instantAtIntake ? PARCEL_PHYSICS.intakeX : PARCEL_PHYSICS.sumpSpawnX;
+    const startY = instantAtIntake ? PARCEL_PHYSICS.intakeY : PARCEL_PHYSICS.sumpSpawnY;
+    return new WaterParcel(id, startX, startY);
+  }
+
+  /**
+   * Circle-to-circle collision detection helper for parcels, buckets, and collection points.
+   * @param {{x: number, y: number, radius: number}} a
+   * @param {{x: number, y: number, radius: number}} b
+   * @returns {boolean}
+   */
+  function circlesOverlap(a, b) {
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    const sumR = a.radius + b.radius;
+    return dx * dx + dy * dy <= sumR * sumR;
+  }
+
+  /**
+   * Reset all water parcels, collection points, and delivery tracking.
+   */
+  function resetWaterSystem() {
+    gameState.collectedWater = 0;
+    gameState.waterCount = 0;
+    gameState.waterDeliveryState = DELIVERY_STATES.WAITING;
+    gameState.deliveryTimer = 0;
+    gameState.lastDeliveredLabel = '';
+    gameState.nextParcelId = 1;
+    gameState.waterCollectionPoints = createWaterCollectionPoints();
+    gameState.waterParcels = [spawnWaterParcel(true)];
+  }
+
+  /**
    * Check whether a logical world point lies on the central Archimedes mechanism.
    * @param {number} wx
    * @param {number} wy
@@ -339,7 +506,8 @@
     const onWheel = Math.hypot(dx, dy) <= mech.armRadius + 28;
     const onAngleBadge = wx >= mech.pivotX - 130 && wx <= mech.pivotX + 130 && wy >= 92 && wy <= 126;
     const onContainer = wx >= 752 && wx <= 854 && wy >= 230 && wy <= 390;
-    return onWheel || onAngleBadge || onContainer;
+    const onLeftSiphon = wx >= 470 && wx <= 532 && wy >= 242 && wy <= 318;
+    return onWheel || onAngleBadge || onContainer || onLeftSiphon;
   }
 
   /**
@@ -449,14 +617,14 @@
     const level = gameState.levels[gameState.activeLevelIndex];
     gameState.phase = 'IDLE';
     gameState.elapsedSeconds = 0;
-    gameState.waterCount = level ? level.water : GAME_CONFIG.initialWater;
-    gameState.maxWater = 24;
+    gameState.maxWater = level ? level.water : GAME_CONFIG.initialWater;
     gameState.score = 0;
     gameState.tiles = [];
     gameState.ripples = [];
     gameState.hoveredTile = null;
     resetPlayer();
     resetMechanism();
+    resetWaterSystem();
     syncHud();
   }
 
@@ -916,8 +1084,282 @@
   }
 
   /**
+   * Complete delivery of a WaterParcel into a WaterCollectionPoint,
+   * updating collected water tracking, delivery state, HUD, and score.
+   * @param {WaterParcel} parcel
+   * @param {WaterCollectionPoint} cp
+   */
+  function completeParcelDelivery(parcel, cp) {
+    const mech = gameState.mechanism;
+    parcel.state = PARCEL_STATES.DELIVERED;
+    parcel.deliveredAlpha = 1;
+    parcel.vx = 0;
+    parcel.vy = 0;
+
+    cp.collectedCount += parcel.volume;
+    cp.pulse = 1;
+
+    gameState.collectedWater += parcel.volume;
+    gameState.waterCount = gameState.collectedWater;
+    gameState.waterDeliveryState = DELIVERY_STATES.DELIVERED;
+    gameState.deliveryTimer = 1.65;
+    gameState.lastDeliveredLabel = cp.label;
+
+    mech.liftedCount += parcel.volume;
+    if (cp.id === 'cistern-funnel') {
+      mech.containerFill = Math.min(0.95, mech.containerFill + 0.14);
+    }
+
+    if (gameState.phase === 'PLAYING') {
+      gameState.score += GAME_CONFIG.pointsPerBloom * parcel.volume;
+    }
+
+    gameState.ripples.push({ x: cp.x, y: cp.y, radius: 10, alpha: 0.9 });
+    syncHud();
+  }
+
+  /**
+   * Update all WaterParcel and WaterCollectionPoint objects, handle bucket/collection
+   * collision detection, smooth movement animations, and Phase 9 physics tracking.
+   * @param {number} dt
+   */
+  function updateWaterParcels(dt) {
+    const mech = gameState.mechanism;
+    const step = (Math.PI * 2) / mech.armCount;
+
+    // Decay collection point reception pulse & delivery banner timer
+    for (let c = 0; c < gameState.waterCollectionPoints.length; c += 1) {
+      const cp = gameState.waterCollectionPoints[c];
+      if (cp.pulse > 0) {
+        cp.pulse = Math.max(0, cp.pulse - dt * 2.2);
+      }
+    }
+
+    if (gameState.deliveryTimer > 0) {
+      gameState.deliveryTimer = Math.max(0, gameState.deliveryTimer - dt);
+      if (gameState.deliveryTimer === 0 && gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED) {
+        gameState.waterDeliveryState = DELIVERY_STATES.WAITING;
+      }
+    }
+
+    // Ensure an IDLE parcel is available at the sump intake if none is waiting
+    let hasIdleParcel = false;
+    let carryingCount = 0;
+    let transitingCount = 0;
+    for (let i = 0; i < gameState.waterParcels.length; i += 1) {
+      const p = gameState.waterParcels[i];
+      if (p.state === PARCEL_STATES.IDLE) {
+        hasIdleParcel = true;
+      } else if (p.state === PARCEL_STATES.SCOOPED || p.state === PARCEL_STATES.LIFTING) {
+        carryingCount += 1;
+      } else if (p.state === PARCEL_STATES.TRANSIT) {
+        transitingCount += 1;
+      }
+    }
+
+    if (!hasIdleParcel && gameState.waterParcels.length < 4) {
+      gameState.waterParcels.push(spawnWaterParcel(false));
+    }
+
+    mech.parcelAvailable = hasIdleParcel;
+
+    // Precompute arm tip bucket positions and collision circles
+    const armTips = [];
+    for (let a = 0; a < mech.arms.length; a += 1) {
+      const armAngle = normalizeAngle(mech.angle + a * step);
+      armTips.push({
+        arm: mech.arms[a],
+        angle: armAngle,
+        x: mech.pivotX + Math.cos(armAngle) * mech.armRadius,
+        y: mech.pivotY + Math.sin(armAngle) * mech.armRadius
+      });
+    }
+
+    mech.intakeAligned = false;
+    mech.pourAligned = false;
+
+    for (let i = gameState.waterParcels.length - 1; i >= 0; i -= 1) {
+      const parcel = gameState.waterParcels[i];
+      parcel.scale = Math.min(1, parcel.scale + dt * 4.5);
+
+      if (parcel.state === PARCEL_STATES.IDLE) {
+        // Glide smoothly from sump spawn toward the intake gate with gentle wave bob
+        const dx = PARCEL_PHYSICS.intakeX - parcel.x;
+        const targetY =
+          PARCEL_PHYSICS.intakeY + Math.sin(gameState.animationTime * 3.2 + parcel.phase) * 2.5;
+        if (Math.abs(dx) > 1.5) {
+          parcel.vx = Math.sign(dx) * Math.min(PARCEL_PHYSICS.approachSpeed, Math.abs(dx) * 6);
+          parcel.x += parcel.vx * dt;
+        } else {
+          parcel.x = PARCEL_PHYSICS.intakeX;
+          parcel.vx = 0;
+        }
+        parcel.vy = (targetY - parcel.y) * 8;
+        parcel.y += parcel.vy * dt;
+
+        // Basic circle collision between IDLE water parcel and empty mechanism buckets
+        const parcelCircle = parcel.getCollisionCircle();
+        for (let a = 0; a < armTips.length; a += 1) {
+          const tip = armTips[a];
+          if (tip.arm.hasParcel) {
+            continue;
+          }
+          const bucketCircle = { x: tip.x, y: tip.y + 8, radius: PARCEL_PHYSICS.bucketRadius };
+          if (circlesOverlap(parcelCircle, bucketCircle)) {
+            mech.intakeAligned = true;
+            tip.arm.hasParcel = true;
+            tip.arm.fill = 1;
+            parcel.state = PARCEL_STATES.SCOOPED;
+            parcel.attachedArmIndex = a;
+            parcel.trail = [];
+            if (gameState.deliveryTimer <= 0) {
+              gameState.waterDeliveryState = DELIVERY_STATES.CARRYING;
+            }
+
+            gameState.ripples.push({ x: tip.x, y: tip.y + 10, radius: 8, alpha: 0.9 });
+            for (let d = -1; d <= 1; d += 2) {
+              mech.waterDrops.push({
+                x: tip.x + d * 6,
+                y: 414,
+                vx: d * 28,
+                vy: -55,
+                radius: 2.4,
+                alpha: 0.85
+              });
+            }
+            break;
+          }
+        }
+      } else if (parcel.state === PARCEL_STATES.SCOOPED || parcel.state === PARCEL_STATES.LIFTING) {
+        const tip = armTips[parcel.attachedArmIndex];
+        if (!tip) {
+          parcel.state = PARCEL_STATES.IDLE;
+          parcel.attachedArmIndex = null;
+          continue;
+        }
+
+        const prevX = parcel.x;
+        const prevY = parcel.y;
+        parcel.x = tip.x;
+        parcel.y = tip.y + 6;
+        parcel.vx = dt > 0 ? (parcel.x - prevX) / dt : 0;
+        parcel.vy = dt > 0 ? (parcel.y - prevY) / dt : 0;
+        parcel.liftHeight = Math.max(0, PARCEL_PHYSICS.sumpSpawnY - parcel.y);
+        parcel.angularMoment = mech.angularVelocity;
+
+        // Transition into LIFTING once raised out of the lower sump (Phase 9 hook)
+        if (parcel.y < PARCEL_PHYSICS.liftThresholdY) {
+          parcel.state = PARCEL_STATES.LIFTING;
+        }
+
+        parcel.trail.push({ x: parcel.x, y: parcel.y });
+        if (parcel.trail.length > 8) {
+          parcel.trail.shift();
+        }
+
+        // Collision detection against all WaterCollectionPoints
+        const parcelCircle = parcel.getCollisionCircle();
+        for (let c = 0; c < gameState.waterCollectionPoints.length; c += 1) {
+          const cp = gameState.waterCollectionPoints[c];
+          if (circlesOverlap(parcelCircle, cp.getCollisionCircle())) {
+            mech.pourAligned = true;
+            tip.arm.hasParcel = false;
+            tip.arm.fill = 0;
+            tip.arm.bucketTilt = 1.12;
+            parcel.state = PARCEL_STATES.TRANSIT;
+            parcel.attachedArmIndex = null;
+            parcel.targetPointId = cp.id;
+            parcel.transitProgress = 0;
+            parcel.transitStart = { x: parcel.x, y: parcel.y };
+            parcel.transitEnd = { x: cp.x, y: cp.y };
+            parcel.transitCtrl = {
+              x: (parcel.x + cp.x) * 0.5,
+              y: Math.min(parcel.y, cp.y) - 24
+            };
+            gameState.waterDeliveryState = DELIVERY_STATES.DELIVERING;
+
+            for (let k = 0; k < 6; k += 1) {
+              mech.waterDrops.push({
+                x: tip.x + (cp.x > tip.x ? 8 : -8),
+                y: tip.y + 4,
+                vx: (cp.x - tip.x) * 1.8 + (k - 2) * 8,
+                vy: -20 + k * 10,
+                radius: 2.5,
+                alpha: 0.9
+              });
+            }
+            break;
+          }
+        }
+      } else if (parcel.state === PARCEL_STATES.TRANSIT) {
+        parcel.transitProgress = Math.min(
+          1,
+          parcel.transitProgress + dt / PARCEL_PHYSICS.transitDuration
+        );
+        const u = parcel.transitProgress;
+        const inv = 1 - u;
+        const prevX = parcel.x;
+        const prevY = parcel.y;
+
+        parcel.x =
+          inv * inv * parcel.transitStart.x +
+          2 * inv * u * parcel.transitCtrl.x +
+          u * u * parcel.transitEnd.x;
+        parcel.y =
+          inv * inv * parcel.transitStart.y +
+          2 * inv * u * parcel.transitCtrl.y +
+          u * u * parcel.transitEnd.y;
+        parcel.vx = dt > 0 ? (parcel.x - prevX) / dt : 0;
+        parcel.vy = dt > 0 ? (parcel.y - prevY) / dt : 0;
+
+        parcel.trail.push({ x: parcel.x, y: parcel.y });
+        if (parcel.trail.length > 10) {
+          parcel.trail.shift();
+        }
+
+        if (parcel.transitProgress >= 1) {
+          const targetCp = gameState.waterCollectionPoints.find(function (cp) {
+            return cp.id === parcel.targetPointId;
+          });
+          if (targetCp) {
+            completeParcelDelivery(parcel, targetCp);
+          } else {
+            parcel.state = PARCEL_STATES.DELIVERED;
+          }
+        }
+      } else if (parcel.state === PARCEL_STATES.DELIVERED) {
+        parcel.deliveredAlpha -= dt * 2.4;
+        parcel.scale += dt * 1.4;
+        if (parcel.deliveredAlpha <= 0) {
+          gameState.waterParcels.splice(i, 1);
+        }
+      }
+    }
+
+    if (gameState.deliveryTimer <= 0) {
+      let postTransit = 0;
+      let postCarrying = 0;
+      for (let i = 0; i < gameState.waterParcels.length; i += 1) {
+        const st = gameState.waterParcels[i].state;
+        if (st === PARCEL_STATES.TRANSIT) {
+          postTransit += 1;
+        } else if (st === PARCEL_STATES.SCOOPED || st === PARCEL_STATES.LIFTING) {
+          postCarrying += 1;
+        }
+      }
+      if (postTransit > 0) {
+        gameState.waterDeliveryState = DELIVERY_STATES.DELIVERING;
+      } else if (postCarrying > 0) {
+        gameState.waterDeliveryState = DELIVERY_STATES.CARRYING;
+      } else {
+        gameState.waterDeliveryState = DELIVERY_STATES.WAITING;
+      }
+    }
+  }
+
+  /**
    * Update interactive Archimedes rotation controls, smooth angle easing,
-   * mechanical angle limits [-180, +180], and water parcel scoop/pour alignment.
+   * mechanical angle limits [-180, +180], and bucket articulation.
    * @param {number} dt
    */
   function updateMechanism(dt) {
@@ -944,81 +1386,23 @@
     }
     mech.angularVelocity = dt > 0 ? (mech.angle - prevAngle) / dt : 0;
 
-    // 3. Evaluate arm alignments for picking up and pouring Water Parcels
-    const step = (Math.PI * 2) / mech.armCount;
-    mech.intakeAligned = false;
-    mech.pourAligned = false;
-
+    // 3. Smooth bucket tilt relaxation
     for (let i = 0; i < mech.arms.length; i += 1) {
       const arm = mech.arms[i];
-      const armAngle = normalizeAngle(mech.angle + i * step);
-      const tipX = mech.pivotX + Math.cos(armAngle) * mech.armRadius;
-      const tipY = mech.pivotY + Math.sin(armAngle) * mech.armRadius;
-
-      const intakeDelta = Math.abs(normalizeAngle(armAngle - MECHANISM_LIMITS.intakeAngle));
-      const pourDelta = Math.abs(normalizeAngle(armAngle - MECHANISM_LIMITS.pourAngle));
-
-      // Align empty arm at bottom intake gate (+90 deg) to lift a Water Parcel
-      if (intakeDelta <= MECHANISM_LIMITS.alignTolerance && !arm.hasParcel && mech.parcelAvailable) {
-        mech.intakeAligned = true;
-        arm.hasParcel = true;
-        arm.fill = 1;
-        mech.parcelAvailable = false;
-
-        gameState.ripples.push({ x: tipX, y: tipY + 12, radius: 8, alpha: 0.9 });
-        for (let d = -1; d <= 1; d += 2) {
-          mech.waterDrops.push({
-            x: tipX + d * 6,
-            y: 414,
-            vx: d * 28,
-            vy: -55,
-            radius: 2.4,
-            alpha: 0.85
-          });
-        }
-      }
-
-      // Align parcel-bearing arm with upper-right Water Collection Container (-20 deg)
-      const isPouring = pourDelta <= MECHANISM_LIMITS.alignTolerance && arm.hasParcel;
-      const targetTilt = isPouring ? 1.12 : Math.sin(mech.angle * 2 + i) * 0.04;
-      arm.bucketTilt += (targetTilt - arm.bucketTilt) * Math.min(1, dt * 12);
-
-      if (isPouring) {
-        mech.pourAligned = true;
-        arm.hasParcel = false;
-        arm.fill = 0;
-        mech.parcelAvailable = true;
-        mech.containerFill = Math.min(0.95, mech.containerFill + 0.14);
-        mech.liftedCount += 1;
-
-        // Pouring water stream droplets into collection funnel
-        for (let k = 0; k < 7; k += 1) {
-          mech.waterDrops.push({
-            x: tipX + 8 + k * 2,
-            y: tipY + 4 + k,
-            vx: 58 + k * 6,
-            vy: 15 + k * 8,
-            radius: 2.7,
-            alpha: 0.95
-          });
-        }
-        gameState.ripples.push({ x: 788, y: 248, radius: 10, alpha: 0.85 });
-
-        if (gameState.phase === 'PLAYING') {
-          gameState.waterCount = Math.min(gameState.maxWater, gameState.waterCount + 1);
-          gameState.score += GAME_CONFIG.pointsPerBloom;
-          syncHud();
-        }
-      }
+      const targetTilt = Math.sin(mech.angle * 2 + i) * 0.04;
+      arm.bucketTilt += (targetTilt - arm.bucketTilt) * Math.min(1, dt * 8);
     }
+
+    // 4. Update separate WaterParcel and WaterCollectionPoint objects
+    updateWaterParcels(dt);
 
     // Gentle outflow from the collection container into the conservatory aqueduct
     mech.containerFill = Math.max(0.28, mech.containerFill - dt * 0.025);
 
-    // Update falling water droplets
+    // Update falling splash water droplets
     for (let i = mech.waterDrops.length - 1; i >= 0; i -= 1) {
       const drop = mech.waterDrops[i];
-      drop.vy += 420 * dt;
+      drop.vy += PARCEL_PHYSICS.gravity * dt;
       drop.x += drop.vx * dt;
       drop.y += drop.vy * dt;
       drop.alpha -= dt * 1.35;
@@ -1674,7 +2058,8 @@
     const tubeY = y + 80;
     const tubeW = 84;
     const tubeH = 236;
-    const fillRatio = gameState.maxWater > 0 ? gameState.waterCount / gameState.maxWater : 0;
+    const fillRatio =
+      gameState.maxWater > 0 ? Math.min(1, gameState.collectedWater / gameState.maxWater) : 0;
 
     ctx.fillStyle = 'rgba(5, 16, 12, 0.9)';
     ctx.strokeStyle = pal.brass;
@@ -1720,11 +2105,11 @@
 
     ctx.fillStyle = pal.aqua;
     ctx.font = 'bold 25px "Trebuchet MS", sans-serif';
-    ctx.fillText(String(gameState.waterCount) + ' / ' + String(gameState.maxWater), x + w / 2, y + 362);
+    ctx.fillText(String(gameState.collectedWater) + ' / ' + String(gameState.maxWater), x + w / 2, y + 362);
 
     ctx.fillStyle = pal.sageMuted;
     ctx.font = '12px "Trebuchet MS", sans-serif';
-    ctx.fillText('AVAILABLE WATER DROPS', x + w / 2, y + 386);
+    ctx.fillText('COLLECTED WATER PARCELS', x + w / 2, y + 386);
 
     ctx.restore();
   }
@@ -2034,9 +2419,186 @@
   }
 
   /**
+   * Render the Left Brass Botanical Hydro Siphon (WaterCollectionPoint #2 at 180 deg).
+   * Feeds collected water visually toward the Hydro-Vessel.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderLeftHydroSiphon(ctx) {
+    const pal = GAME_CONFIG.palette;
+    const cp = gameState.waterCollectionPoints.find(function (pt) {
+      return pt.id === 'left-siphon';
+    });
+    const cx = cp ? cp.x : 502;
+    const cy = cp ? cp.y : 274;
+    const pulse = cp ? cp.pulse : 0;
+
+    ctx.save();
+
+    // Iron stanchion anchored to pedestal
+    ctx.strokeStyle = pal.ironHighlight;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy + 20);
+    ctx.lineTo(cx - 12, 466);
+    ctx.stroke();
+
+    // Copper siphon tube curving toward lower left aqueduct
+    ctx.strokeStyle = pal.brassDark;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy + 20);
+    ctx.quadraticCurveTo(cx - 42, cy + 56, cx - 32, 424);
+    ctx.stroke();
+
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy + 20);
+    ctx.quadraticCurveTo(cx - 42, cy + 56, cx - 32, 424);
+    ctx.stroke();
+
+    // Brass lotus catch-cup
+    ctx.fillStyle = '#4e3b18';
+    ctx.strokeStyle = pulse > 0.1 ? pal.emerald : pal.brassBright;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - 24, cy - 12);
+    ctx.lineTo(cx + 22, cy - 12);
+    ctx.lineTo(cx + 12, cy + 20);
+    ctx.lineTo(cx - 16, cy + 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Shimmering aqua pool inside siphon cup
+    ctx.fillStyle = pal.aquaMid;
+    ctx.beginPath();
+    ctx.ellipse(cx - 1, cy - 10, 18, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mini count readout
+    ctx.fillStyle = 'rgba(8, 22, 16, 0.9)';
+    ctx.strokeStyle = pal.brassSoft;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    traceRoundedRect(ctx, cx - 30, cy + 26, 56, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = pal.brass;
+    ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+    ctx.fillText('SIPHON', cx - 2, cy + 37);
+    ctx.fillStyle = pal.aqua;
+    ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+    ctx.fillText(String(cp ? cp.collectedCount : 0), cx - 2, cy + 49);
+
+    ctx.restore();
+  }
+
+  /**
+   * Render all separate WaterCollectionPoint receivers with alignment & pulse rings.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderWaterCollectionPoints(ctx) {
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+    for (let i = 0; i < gameState.waterCollectionPoints.length; i += 1) {
+      const cp = gameState.waterCollectionPoints[i];
+      const breathe = 0.5 + 0.5 * Math.sin(gameState.animationTime * 3 + i);
+      const ringRadius = cp.radius - 4 + cp.pulse * 8;
+
+      ctx.strokeStyle = cp.pulse > 0.08 ? pal.emerald : 'rgba(125, 228, 250, ' + (0.28 + breathe * 0.25) + ')';
+      ctx.lineWidth = cp.pulse > 0.08 ? 2.6 : 1.6;
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Render all separate WaterParcel game objects with trails, botanical halo, and crystal glow.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderWaterParcels(ctx) {
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+    for (let i = 0; i < gameState.waterParcels.length; i += 1) {
+      const parcel = gameState.waterParcels[i];
+      const alpha = parcel.state === PARCEL_STATES.DELIVERED ? Math.max(0, parcel.deliveredAlpha) : 1;
+
+      // Movement trail behind moving parcels
+      if (parcel.trail.length > 1 && parcel.state !== PARCEL_STATES.DELIVERED) {
+        for (let t = 0; t < parcel.trail.length; t += 1) {
+          const pt = parcel.trail[t];
+          const ratio = (t + 1) / parcel.trail.length;
+          ctx.globalAlpha = ratio * 0.35;
+          ctx.fillStyle = pal.aqua;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, parcel.radius * 0.45 * ratio, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.save();
+      ctx.translate(parcel.x, parcel.y);
+      ctx.scale(parcel.scale, parcel.scale);
+      ctx.globalAlpha = alpha;
+
+      // Soft outer cyan-emerald aura
+      const auraGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, parcel.radius * 1.9);
+      auraGrad.addColorStop(0, 'rgba(125, 228, 250, 0.55)');
+      auraGrad.addColorStop(0.6, 'rgba(111, 211, 152, 0.22)');
+      auraGrad.addColorStop(1, 'rgba(111, 211, 152, 0)');
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, parcel.radius * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating botanical brass filigree ring around the parcel
+      ctx.save();
+      ctx.rotate(gameState.animationTime * 1.4 + parcel.phase);
+      ctx.strokeStyle = parcel.state === PARCEL_STATES.TRANSIT ? pal.emerald : pal.brassBright;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, parcel.radius + 2.5, 0.3, Math.PI - 0.3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, parcel.radius + 2.5, Math.PI + 0.3, Math.PI * 2 - 0.3);
+      ctx.stroke();
+      ctx.restore();
+
+      // Crystalline dewdrop orb body
+      const orbGrad = ctx.createRadialGradient(-3, -3, 1, 0, 0, parcel.radius);
+      orbGrad.addColorStop(0, '#e8fcff');
+      orbGrad.addColorStop(0.45, pal.aqua);
+      orbGrad.addColorStop(1, pal.aquaDeep);
+      ctx.fillStyle = orbGrad;
+      ctx.strokeStyle = pal.brassBright;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, parcel.radius - 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Crisp specular highlight droplet glint
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.beginPath();
+      ctx.ellipse(-3.5, -3.8, 3, 1.8, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /**
    * Render the central Pressed-Flora Archimedes Water-Lifting Mechanism:
    * stone sump basin, selection/limit protractor, rotation angle readout,
-   * rotating axle, 6 botanical arms, water parcels, and collection container.
+   * rotating axle, 6 botanical arms, water collection points, and parcels.
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderArchimedesMechanism(ctx) {
@@ -2176,40 +2738,18 @@
       brass: true
     });
 
-    // 5. Water Collection Container on the upper-right discharge side
+    // 5. Both Water Collection Points (Right Cistern Funnel + Left Hydro Siphon)
     renderWaterCollectionContainer(ctx);
+    renderLeftHydroSiphon(ctx);
+    renderWaterCollectionPoints(ctx);
 
-    // 6. Intake & Pour Alignment Reticles + Waiting Water Parcel
+    // 6. Intake alignment reticle at bottom sump gate
     const intakeX = cx + Math.cos(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
     const intakeY = cy + Math.sin(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
     ctx.strokeStyle = mech.parcelAvailable ? pal.aqua : 'rgba(125, 228, 250, 0.25)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(intakeX, intakeY + 8, 16, 0, Math.PI * 2);
-    ctx.stroke();
-
-    if (mech.parcelAvailable) {
-      const bob = Math.sin(gameState.animationTime * 3.2) * 2.5;
-      ctx.fillStyle = 'rgba(125, 228, 250, 0.26)';
-      ctx.beginPath();
-      ctx.arc(intakeX, intakeY + 12 + bob, 14, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = pal.aqua;
-      ctx.strokeStyle = pal.brassBright;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(intakeX, intakeY + 12 + bob, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    const pourX = cx + Math.cos(MECHANISM_LIMITS.pourAngle) * mech.armRadius;
-    const pourY = cy + Math.sin(MECHANISM_LIMITS.pourAngle) * mech.armRadius;
-    ctx.strokeStyle = mech.pourAligned ? pal.emerald : 'rgba(216, 173, 94, 0.45)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(pourX, pourY, 15, 0, Math.PI * 2);
     ctx.stroke();
 
     // 7. Rotating outer structural brass wheel ring
@@ -2341,7 +2881,9 @@
     ctx.fill();
     ctx.restore();
 
-    // 10. Pouring water droplets & alignment ripples
+    // 10. Separate WaterParcel objects, droplets, and alignment ripples
+    renderWaterParcels(ctx);
+
     for (let i = 0; i < mech.waterDrops.length; i += 1) {
       const drop = mech.waterDrops[i];
       ctx.globalAlpha = Math.max(0, drop.alpha);
@@ -2425,24 +2967,26 @@
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = gameState.phase === 'PLAYING' ? pal.emerald : pal.brass;
+    ctx.fillStyle =
+      gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED
+        ? pal.aqua
+        : gameState.phase === 'PLAYING'
+          ? pal.emerald
+          : pal.brass;
     ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
-    const statusHeading =
-      gameState.phase === 'PLAYING'
-        ? gameState.waterCount > 0
-          ? 'CONSERVATORY ACTIVE'
-          : 'RESERVOIR DEPLETED'
-        : 'AWAITING COMMAND';
+    const statusHeading = 'DELIVERY: ' + gameState.waterDeliveryState;
     ctx.fillText(statusHeading, x + w / 2, y + 346);
 
     ctx.fillStyle = pal.parchment;
     ctx.font = '12px Georgia, serif';
     const statusNote =
-      gameState.mechanism.selected
-        ? 'A/D or Drag to rotate • Esc/Click out'
-        : gameState.phase === 'PLAYING'
-          ? 'Click wheel to align water parcels'
-          : 'Press Start Game to begin';
+      gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED && gameState.lastDeliveredLabel
+        ? 'Delivered to ' + gameState.lastDeliveredLabel
+        : gameState.mechanism.selected
+          ? 'A/D or Drag to rotate • Esc/Click out'
+          : gameState.phase === 'PLAYING'
+            ? 'Click wheel to align water parcels'
+            : 'Press Start Game to begin';
     ctx.fillText(statusNote, x + w / 2, y + 370);
 
     ctx.restore();
@@ -2959,6 +3503,28 @@
         level: level ? level.id : 1,
         timer: formatTimer(gameState.elapsedSeconds),
         waterCount: gameState.waterCount,
+        collectedWater: gameState.collectedWater,
+        waterDeliveryState: gameState.waterDeliveryState,
+        waterParcels: gameState.waterParcels.map(function (p) {
+          return {
+            id: p.id,
+            state: p.state,
+            x: Math.round(p.x * 100) / 100,
+            y: Math.round(p.y * 100) / 100,
+            liftHeight: Math.round(p.liftHeight * 100) / 100,
+            attachedArmIndex: p.attachedArmIndex,
+            targetPointId: p.targetPointId
+          };
+        }),
+        waterCollectionPoints: gameState.waterCollectionPoints.map(function (cp) {
+          return {
+            id: cp.id,
+            label: cp.label,
+            x: cp.x,
+            y: cp.y,
+            collectedCount: cp.collectedCount
+          };
+        }),
         score: gameState.score,
         totalLevels: gameState.levels.length,
         playerState: gameState.player.state,
