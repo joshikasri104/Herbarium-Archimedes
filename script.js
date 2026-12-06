@@ -17,7 +17,8 @@
     initialWater: 12,
     pointsPerBloom: 25,
     maxDeltaSeconds: 0.05,
-    sporeCount: 34,
+    sporeCount: 44,
+    maxParticles: 96,
     palette: Object.freeze({
       abyss: '#06120c',
       skyTop: '#0d261d',
@@ -1059,6 +1060,20 @@
     ripples: [],
     dustPuffs: [],
     spores: [],
+    vfx: {
+      transitionAlpha: 0,
+      transitionTimer: 0,
+      transitionDuration: 0.42,
+      transitionTitle: '',
+      interactionBursts: [],
+      celebrationParticles: [],
+      defeatParticles: [],
+      footstepTimer: 0,
+      backdropCanvas: null,
+      backdropCtx: null,
+      backdropKey: '',
+      backdropCacheHits: 0
+    },
     hoveredTile: null,
     keys: {
       left: false,
@@ -1288,9 +1303,11 @@
     }
     mech.iceHealth = Math.max(0, mech.iceHealth - 1);
     spawnIceShards(mech.pivotX, mech.pivotY, 10);
+    spawnInteractionBurst(mech.pivotX, mech.pivotY, '#9ee8ff', 8);
     if (mech.iceHealth === 0) {
       mech.frozen = false;
       spawnIceShards(mech.pivotX, mech.pivotY, 18);
+      spawnInteractionBurst(mech.pivotX, mech.pivotY, '#7de4fa', 14);
       gameState.ripples.push({ x: mech.pivotX, y: mech.pivotY, radius: 18, alpha: 0.95 });
       gameState.liftFeedbacks.push({
         x: mech.pivotX,
@@ -1673,6 +1690,7 @@
         list[i].isDragging = false;
       }
     }
+    spawnInteractionBurst(chosen.pivotX, chosen.pivotY, '#6fd398', 9);
     syncLiveHudTelemetry();
     return true;
   }
@@ -2039,6 +2057,7 @@
       return;
     }
     sw.activated = true;
+    spawnInteractionBurst(sw.x, sw.y, '#62e0b6', 12);
     const door = gameState.interactiveDoors.find(function (d) { return d.id === sw.doorId; });
     if (door) {
       door.open = true;
@@ -2169,6 +2188,7 @@
 
     spawnDustPuffs(tile.x + tile.width * 0.3, tile.y + 6, 4);
     spawnDustPuffs(tile.x + tile.width * 0.7, tile.y + 6, 4);
+    spawnInteractionBurst(tile.x + tile.width / 2, tile.y + 8, '#f4b04c', 8);
   }
 
   /**
@@ -2426,6 +2446,95 @@
    * Trigger the lose condition when spore contamination reaches 100%.
    */
   /**
+   * Spawn a radial ring and directional sparkles on player/mechanism interaction.
+   * @param {number} x
+   * @param {number} y
+   * @param {string} [color]
+   * @param {number} [count]
+   */
+  function spawnInteractionBurst(x, y, color, count) {
+    const vfx = gameState.vfx;
+    const burstColor = color || '#7de4fa';
+    const sparkCount = Math.min(16, count || 8);
+    gameState.ripples.push({ x: x, y: y, radius: 8, alpha: 0.9 });
+    for (let i = 0; i < sparkCount; i += 1) {
+      if (vfx.interactionBursts.length >= GAME_CONFIG.maxParticles) {
+        vfx.interactionBursts.shift();
+      }
+      const angle = (i / sparkCount) * Math.PI * 2 + (i % 2) * 0.18;
+      const speed = 42 + (i % 4) * 26;
+      vfx.interactionBursts.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 2 + (i % 3) * 0.9,
+        color: burstColor,
+        alpha: 0.95
+      });
+    }
+  }
+
+  /**
+   * Spawn celebratory golden petals and emerald sparkles on level victory.
+   */
+  function spawnVictoryCelebration() {
+    const vfx = gameState.vfx;
+    const colors = ['#f2cf83', '#6fd398', '#7de4fa', '#ffe8a3'];
+    for (let i = 0; i < 42; i += 1) {
+      if (vfx.celebrationParticles.length >= GAME_CONFIG.maxParticles) {
+        vfx.celebrationParticles.shift();
+      }
+      const spawnX = 180 + ((i * 79) % 920);
+      const angle = -Math.PI * 0.5 + ((i % 7) - 3) * 0.24;
+      const speed = 95 + (i % 5) * 34;
+      vfx.celebrationParticles.push({
+        x: spawnX,
+        y: 440 - (i % 4) * 45,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 35,
+        size: 3.5 + (i % 3) * 1.4,
+        rot: i * 0.6,
+        vRot: (i % 2 === 0 ? 1 : -1) * (2.2 + (i % 3)),
+        color: colors[i % colors.length],
+        alpha: 1
+      });
+    }
+  }
+
+  /**
+   * Spawn drifting crimson-violet spore haze motes on level defeat.
+   */
+  function spawnDefeatParticles() {
+    const vfx = gameState.vfx;
+    for (let i = 0; i < 28; i += 1) {
+      if (vfx.defeatParticles.length >= GAME_CONFIG.maxParticles) {
+        vfx.defeatParticles.shift();
+      }
+      vfx.defeatParticles.push({
+        x: 160 + ((i * 93) % 960),
+        y: 130 + ((i * 67) % 360),
+        vx: ((i % 5) - 2) * 16,
+        vy: 18 + (i % 4) * 10,
+        radius: 3 + (i % 4) * 1.3,
+        color: i % 2 === 0 ? '#ff6b7a' : '#c985ff',
+        alpha: 0.85
+      });
+    }
+  }
+
+  /**
+   * Start a smooth conservatory curtain fade transition when entering or switching levels.
+   * @param {Object|null} level
+   */
+  function triggerLevelTransition(level) {
+    const vfx = gameState.vfx;
+    vfx.transitionTimer = vfx.transitionDuration;
+    vfx.transitionAlpha = 1;
+    vfx.transitionTitle = level ? ('Level ' + String(level.id) + ': ' + level.title) : 'Conservatory';
+  }
+
+  /**
    * Trigger a lose condition for spore contamination, timer expiry, or failed objectives.
    * @param {'CONTAMINATION'|'TIME_UP'|'OBJECTIVE_FAILED'} [reason]
    * @param {string} [customMessage]
@@ -2446,6 +2555,7 @@
     }
     gameState.levelLost = true;
     gameState.phase = 'LOST';
+    spawnDefeatParticles();
     selectMechanism(false);
     syncHud();
   }
@@ -3578,6 +3688,10 @@
     gameState.tiles = [];
     gameState.ripples = [];
     gameState.hoveredTile = null;
+    gameState.vfx.interactionBursts = [];
+    gameState.vfx.celebrationParticles = [];
+    gameState.vfx.defeatParticles = [];
+    gameState.vfx.footstepTimer = 0;
     resetPlayer();
     resetMechanism();
     resetWaterSystem();
@@ -3602,6 +3716,7 @@
     gameState.activeLevelIndex = idx;
     gameState.menuPreviewLevelId = gameState.levels[idx].id;
     resetLevelState();
+    triggerLevelTransition(gameState.levels[idx]);
     return true;
   }
 
@@ -3625,6 +3740,7 @@
     gameState.menuPreviewLevelId = gameState.levels[nextIdx].id;
     gameState.screenMode = 'GAMEPLAY';
     resetLevelState();
+    triggerLevelTransition(gameState.levels[nextIdx]);
     return true;
   }
 
@@ -3633,6 +3749,7 @@
    */
   function retryCurrentLevel() {
     resetLevelState();
+    triggerLevelTransition(gameState.levels[gameState.activeLevelIndex] || null);
     startGame();
   }
 
@@ -4215,13 +4332,20 @@
       spawnDustPuffs(p.x, p.y, 5);
     }
 
-    // 6. State machine transitions (IDLE, WALK, JUMP)
+    // 6. State machine transitions (IDLE, WALK, JUMP) & subtle running footstep mist
     if (!p.onGround) {
       p.state = PLAYER_STATES.JUMP;
+      gameState.vfx.footstepTimer = 0;
     } else if (Math.abs(p.vx) >= 8) {
       p.state = PLAYER_STATES.WALK;
+      gameState.vfx.footstepTimer -= dt;
+      if (gameState.vfx.footstepTimer <= 0 && gameState.phase === 'PLAYING') {
+        gameState.vfx.footstepTimer = 0.16;
+        spawnDustPuffs(p.x - p.facing * 6, p.y, 2);
+      }
     } else {
       p.state = PLAYER_STATES.IDLE;
+      gameState.vfx.footstepTimer = 0;
     }
 
     // 7. Smooth procedural animation timers & squash/stretch recovery
@@ -4359,6 +4483,7 @@
       nextLvl.unlocked = true;
     }
 
+    spawnVictoryCelebration();
     selectMechanism(false);
     syncHud();
   }
@@ -4386,18 +4511,19 @@
     cp.pulse = 1;
     cp.deliveryAnimTimer = 0.85;
 
-    // Spawn celebratory splash droplets for the cistern delivery animation
-    for (let s = 0; s < 8; s += 1) {
-      const spread = (s - 3.5) * 18;
+    // Spawn celebratory splash droplets & glowing water interaction burst
+    for (let s = 0; s < 12; s += 1) {
+      const spread = (s - 5.5) * 16;
       cp.splashDrops.push({
-        x: cp.x + (s - 3.5) * 3,
+        x: cp.x + (s - 5.5) * 2.5,
         y: cp.y - 6,
         vx: spread,
-        vy: -75 - (s % 3) * 28,
-        radius: 2.2 + (s % 2) * 0.8,
-        alpha: 0.95
+        vy: -80 - (s % 4) * 26,
+        radius: 2.0 + (s % 3) * 0.7,
+        alpha: 0.98
       });
     }
+    spawnInteractionBurst(cp.x, cp.y, '#7de4fa', 12);
 
     gameState.collectedWater += parcel.volume;
     gameState.waterCount = gameState.collectedWater;
@@ -5119,6 +5245,51 @@
       }
     }
 
+    // Update level transition curtain, interaction bursts, and celebration/defeat particles
+    const vfx = gameState.vfx;
+    if (vfx.transitionTimer > 0) {
+      vfx.transitionTimer = Math.max(0, vfx.transitionTimer - dt);
+      vfx.transitionAlpha = vfx.transitionDuration > 0
+        ? vfx.transitionTimer / vfx.transitionDuration
+        : 0;
+    } else {
+      vfx.transitionAlpha = 0;
+    }
+
+    for (let i = vfx.interactionBursts.length - 1; i >= 0; i -= 1) {
+      const b = vfx.interactionBursts[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.vx *= 0.94;
+      b.vy *= 0.94;
+      b.alpha -= dt * 1.9;
+      if (b.alpha <= 0) {
+        vfx.interactionBursts.splice(i, 1);
+      }
+    }
+
+    for (let i = vfx.celebrationParticles.length - 1; i >= 0; i -= 1) {
+      const c = vfx.celebrationParticles[i];
+      c.vy += 120 * dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.rot += c.vRot * dt;
+      c.alpha -= dt * 0.34;
+      if (c.alpha <= 0 || c.y > GAME_CONFIG.worldHeight + 20) {
+        vfx.celebrationParticles.splice(i, 1);
+      }
+    }
+
+    for (let i = vfx.defeatParticles.length - 1; i >= 0; i -= 1) {
+      const d = vfx.defeatParticles[i];
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.alpha -= dt * 0.38;
+      if (d.alpha <= 0 || d.y > GAME_CONFIG.worldHeight + 20) {
+        vfx.defeatParticles.splice(i, 1);
+      }
+    }
+
     syncLiveHudTelemetry();
   }
 
@@ -5422,10 +5593,11 @@
   }
 
   /**
-   * Render distant canopy silhouettes, vaulted glass roof, glass walls, and natural lighting.
+   * Paint static glasshouse geometry (silhouettes, glass vault, mullions, biome haze)
+   * onto either the main canvas or an offscreen cache canvas.
    * @param {CanvasRenderingContext2D} ctx
    */
-  function renderBackgroundLayer(ctx) {
+  function drawStaticBackdropGeometry(ctx) {
     const w = GAME_CONFIG.worldWidth;
     const h = GAME_CONFIG.worldHeight;
     const pal = GAME_CONFIG.palette;
@@ -5692,6 +5864,83 @@
       ctx.fill();
     }
 
+    ctx.restore();
+  }
+
+  /**
+   * Render the conservatory backdrop using an offscreen canvas cache keyed by level & restoration state
+   * so static glasshouse geometry is blitted with a single drawImage call per frame.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderBackgroundLayer(ctx) {
+    const levelBg = gameState.levels[gameState.activeLevelIndex];
+    const cacheKey = (levelBg ? String(levelBg.id) : '0') + '|' + (gameState.restorationActive ? '1' : '0');
+    const vfx = gameState.vfx;
+
+    if (
+      typeof ctx.drawImage === 'function' &&
+      typeof document.createElement === 'function'
+    ) {
+      if (!vfx.backdropCanvas) {
+        const off = document.createElement('canvas');
+        if (off && typeof off.getContext === 'function') {
+          off.width = GAME_CONFIG.worldWidth;
+          off.height = GAME_CONFIG.worldHeight;
+          const offCtx = off.getContext('2d');
+          if (offCtx) {
+            vfx.backdropCanvas = off;
+            vfx.backdropCtx = offCtx;
+          }
+        }
+      }
+      if (vfx.backdropCanvas && vfx.backdropCtx) {
+        if (vfx.backdropKey !== cacheKey) {
+          vfx.backdropCtx.clearRect(0, 0, GAME_CONFIG.worldWidth, GAME_CONFIG.worldHeight);
+          drawStaticBackdropGeometry(vfx.backdropCtx);
+          vfx.backdropKey = cacheKey;
+        } else {
+          vfx.backdropCacheHits += 1;
+        }
+        ctx.drawImage(vfx.backdropCanvas, 0, 0);
+        return;
+      }
+    }
+
+    drawStaticBackdropGeometry(ctx);
+  }
+
+  /**
+   * Render dynamic greenhouse sunbeam lighting, caustic cistern shimmer, and explorer lantern light.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderGreenhouseLighting(ctx) {
+    const w = GAME_CONFIG.worldWidth;
+    const h = GAME_CONFIG.worldHeight;
+    const t = gameState.animationTime;
+    const sway = Math.sin(t * 0.45) * 26;
+
+    ctx.save();
+    // Gently breathing golden diagonal skylight beam
+    const beamAlpha = 0.045 + 0.02 * Math.sin(t * 0.9);
+    ctx.fillStyle = 'rgba(248, 232, 178, ' + beamAlpha.toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.moveTo(260 + sway, 0);
+    ctx.lineTo(410 + sway, 0);
+    ctx.lineTo(740 + sway * 1.4, h);
+    ctx.lineTo(520 + sway * 1.4, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft explorer lantern warm light halo projected onto floor
+    const p = gameState.player;
+    const lanternGrad = ctx.createRadialGradient(p.x + p.facing * 8, p.y - 18, 4, p.x + p.facing * 8, p.y - 18, 76);
+    lanternGrad.addColorStop(0, 'rgba(155, 240, 255, 0.14)');
+    lanternGrad.addColorStop(0.55, 'rgba(111, 211, 152, 0.06)');
+    lanternGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = lanternGrad;
+    ctx.beginPath();
+    ctx.arc(p.x + p.facing * 8, p.y - 18, 76, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -6266,7 +6515,20 @@
     const ratio = targetCount > 0 ? Math.min(1, delivered / targetCount) : 0;
     const tankFill = Math.max(gameState.waterCollectionPoints.length > 1 ? 0.12 : mech.containerFill, ratio);
 
-    // Rippling collected water column inside container
+    // Radiant bioluminescent glow behind filled or actively receiving cistern
+    const cisternGlowAlpha = isFull ? (0.28 + 0.1 * Math.sin(gameState.animationTime * 3)) : animGlow > 0 ? 0.36 : 0.14;
+    const glowHalo = ctx.createRadialGradient(
+      tankX + tankW / 2, tankY + tankH / 2, 12,
+      tankX + tankW / 2, tankY + tankH / 2, 74
+    );
+    glowHalo.addColorStop(0, isFull ? 'rgba(111, 211, 152, ' + cisternGlowAlpha.toFixed(2) + ')' : 'rgba(125, 228, 250, ' + cisternGlowAlpha.toFixed(2) + ')');
+    glowHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glowHalo;
+    ctx.beginPath();
+    ctx.arc(tankX + tankW / 2, tankY + tankH / 2, 74, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rippling collected water column + rising effervescent bubbles inside container
     if (tankFill > 0) {
       ctx.save();
       ctx.beginPath();
@@ -6289,6 +6551,18 @@
       ctx.lineTo(tankX + tankW, tankY + tankH);
       ctx.closePath();
       ctx.fill();
+
+      // Rising luminous bubbles inside tank fluid
+      ctx.fillStyle = 'rgba(220, 252, 255, 0.55)';
+      const colH = Math.max(8, tankY + tankH - waterTop);
+      for (let b = 0; b < 5; b += 1) {
+        const phase = (gameState.animationTime * (0.45 + b * 0.12) + b * 0.23) % 1;
+        const bx = tankX + 12 + ((b * 11) % (tankW - 24)) + Math.sin(gameState.animationTime * 3 + b) * 3;
+        const by = tankY + tankH - 6 - phase * colH;
+        ctx.beginPath();
+        ctx.arc(bx, by, 1.5 + (b % 2) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -6466,6 +6740,21 @@
       const ringRadius = cp.radius - 4 + cp.pulse * 9;
       const isAnimating = cp.deliveryAnimTimer > 0;
       const isFull = cp.collectedCount >= cp.targetCount;
+
+      // Glowing cistern radial halo (brightens on reception and full status)
+      const haloAlpha = isFull ? (0.28 + breathe * 0.12) : isAnimating ? 0.36 : (0.12 + breathe * 0.08);
+      const cpGlow = ctx.createRadialGradient(cp.x, cp.y + 8, 4, cp.x, cp.y + 8, ringRadius + 24);
+      cpGlow.addColorStop(
+        0,
+        isFull || isAnimating
+          ? 'rgba(111, 211, 152, ' + haloAlpha.toFixed(2) + ')'
+          : 'rgba(125, 228, 250, ' + haloAlpha.toFixed(2) + ')'
+      );
+      cpGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = cpGlow;
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y + 8, ringRadius + 24, 0, Math.PI * 2);
+      ctx.fill();
 
       // Outer concentric target ring
       ctx.strokeStyle = isFull || isAnimating
@@ -7001,15 +7290,47 @@
     }
 
     if (mech.selected || mech.hovered) {
+      ctx.save();
       ctx.strokeStyle = mech.frozen
         ? 'rgba(130, 228, 255, 0.7)'
         : mech.selected
-          ? 'rgba(111, 211, 152, 0.5)'
+          ? 'rgba(111, 211, 152, 0.56)'
           : 'rgba(242, 207, 131, 0.35)';
       ctx.lineWidth = mech.selected ? 3 : 2;
       ctx.beginPath();
       ctx.arc(cx, cy, mech.armRadius + 18, 0, Math.PI * 2);
       ctx.stroke();
+
+      if (mech.selected && !mech.frozen) {
+        ctx.setLineDash([8, 10]);
+        ctx.lineDashOffset = -gameState.animationTime * 22;
+        ctx.strokeStyle = 'rgba(242, 207, 131, 0.52)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, mech.armRadius + 24, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+
+    // Rotational speed brass trail arc while actively spinning
+    const absVel = Math.abs(mech.angularVelocity || 0);
+    if (absVel > 0.2 && mech.unlocked && !mech.frozen) {
+      ctx.save();
+      const trailAlpha = Math.min(0.45, absVel * 0.16);
+      const dirSign = mech.angularVelocity >= 0 ? -1 : 1;
+      ctx.strokeStyle = mech.selected
+        ? 'rgba(111, 211, 152, ' + trailAlpha.toFixed(2) + ')'
+        : 'rgba(242, 207, 131, ' + trailAlpha.toFixed(2) + ')';
+      ctx.lineWidth = 4;
+      for (let t = 0; t < 2; t += 1) {
+        const a0 = mech.angle + t * Math.PI;
+        ctx.beginPath();
+        ctx.arc(cx, cy, mech.armRadius * 0.92, a0, a0 + dirSign * 0.55, dirSign < 0);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // Translucent frost shell overlay when frozen
@@ -7062,17 +7383,32 @@
       drawMechanismBucket(ctx, tipX, tipY, arm.bucketTilt, arm.fill, arm.hasParcel);
     }
 
-    // Central axle hub
+    // Central axle hub with rotating interlocking gear ring
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(mech.angle);
+    const hubR = mech.id === 'mech-2' ? 21 : 15;
     ctx.fillStyle = '#14261e';
     ctx.strokeStyle = mech.unlocked ? pal.brassBright : pal.ironHighlight;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 0, mech.id === 'mech-2' ? 21 : 15, 0, Math.PI * 2);
+    ctx.arc(0, 0, hubR, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    ctx.strokeStyle = mech.unlocked ? pal.brass : pal.ironFrame;
+    ctx.lineWidth = 1.5;
+    for (let g = 0; g < 6; g += 1) {
+      const ga = (g / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ga) * 4, Math.sin(ga) * 4);
+      ctx.lineTo(Math.cos(ga) * (hubR - 2), Math.sin(ga) * (hubR - 2));
+      ctx.stroke();
+    }
+    ctx.fillStyle = pal.brassBright;
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -9401,27 +9737,36 @@
     drawFernFrond(ctx, w - 18, h + 10, 0.45, 1.35, '#133725', 0.92);
     drawFernFrond(ctx, w - 48, h + 14, 0.15, 1.05, '#1d4d34', 0.88);
 
-    // 3. Bioluminescent spores across foreground & background depth
+    // 3. Bioluminescent spores across foreground & background depth with soft outer glow
     for (let i = 0; i < gameState.spores.length; i += 1) {
       const sp = gameState.spores[i];
       const swayX = Math.sin(gameState.animationTime * sp.swayFreq + sp.phase) * sp.swayAmp;
       const px = sp.x + swayX;
       const py = sp.y;
       const pulse = 0.4 + 0.4 * Math.sin(gameState.animationTime * 2.2 + sp.phase);
+      const baseAlpha = sp.layer === 'foreground' ? pulse : pulse * 0.65;
 
-      ctx.globalAlpha = sp.layer === 'foreground' ? pulse : pulse * 0.65;
+      ctx.globalAlpha = baseAlpha * 0.25;
       ctx.fillStyle = sp.isGold ? pal.brassBright : pal.emerald;
+      ctx.beginPath();
+      ctx.arc(px, py, sp.radius * 2.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = baseAlpha;
       ctx.beginPath();
       ctx.arc(px, py, sp.radius, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 4. Soft edge vignette & gilded conservatory border
+    // 4. Cached soft edge vignette & gilded conservatory border
     ctx.globalAlpha = 1;
-    const vignette = ctx.createRadialGradient(w / 2, h / 2, 340, w / 2, h / 2, 740);
-    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vignette.addColorStop(1, 'rgba(3, 10, 6, 0.42)');
-    ctx.fillStyle = vignette;
+    if (!gameState.vfx.cachedVignette) {
+      const vignette = ctx.createRadialGradient(w / 2, h / 2, 340, w / 2, h / 2, 740);
+      vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vignette.addColorStop(1, 'rgba(3, 10, 6, 0.42)');
+      gameState.vfx.cachedVignette = vignette;
+    }
+    ctx.fillStyle = gameState.vfx.cachedVignette;
     ctx.fillRect(0, 0, w, h);
 
     ctx.strokeStyle = pal.brassSoft;
@@ -9430,6 +9775,84 @@
     traceRoundedRect(ctx, 16, 14, w - 32, h - 28, 12);
     ctx.stroke();
 
+    ctx.restore();
+  }
+
+  /**
+   * Render interactive radial sparkle bursts, victory celebration petals, and defeat ash.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderVfxEffects(ctx) {
+    const vfx = gameState.vfx;
+    ctx.save();
+
+    // 1. Expanding interaction burst sparks
+    for (let i = 0; i < vfx.interactionBursts.length; i += 1) {
+      const b = vfx.interactionBursts[i];
+      ctx.globalAlpha = Math.max(0, b.alpha);
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Victory celebration petals & golden sparkles
+    for (let i = 0; i < vfx.celebrationParticles.length; i += 1) {
+      const c = vfx.celebrationParticles[i];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, c.alpha);
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, c.size, c.size * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. Defeat ash & crimson spore particles
+    for (let i = 0; i < vfx.defeatParticles.length; i += 1) {
+      const d = vfx.defeatParticles[i];
+      ctx.globalAlpha = Math.max(0, d.alpha);
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Render smooth botanical glasshouse transition fade when loading or switching levels.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderTransitionOverlay(ctx) {
+    const vfx = gameState.vfx;
+    if (vfx.transitionAlpha <= 0.005) {
+      return;
+    }
+
+    const w = GAME_CONFIG.worldWidth;
+    const h = GAME_CONFIG.worldHeight;
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.88, vfx.transitionAlpha * 0.88);
+    ctx.fillStyle = '#06120c';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.globalAlpha = Math.min(1, vfx.transitionAlpha);
+    ctx.strokeStyle = pal.brassBright;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2 - 12, 42 + (1 - vfx.transitionAlpha) * 28, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = pal.parchment;
+    ctx.font = 'bold 20px Georgia, serif';
+    ctx.fillText(vfx.transitionTitle || 'Conservatory', w / 2, h / 2 + 54);
     ctx.restore();
   }
 
@@ -9454,6 +9877,7 @@
     // Strict back-to-front layer order so gameplay remains unobstructed
     renderBackgroundLayer(ctx);
     renderMiddleGroundLayer(ctx);
+    renderGreenhouseLighting(ctx);
     renderHydroVessel(ctx);
     renderArchimedesMechanism(ctx);
     renderSpecimenPlaque(ctx);
@@ -9470,9 +9894,11 @@
     renderSporeClouds(ctx);
     renderFooterPrompt(ctx);
     renderForegroundLayer(ctx);
+    renderVfxEffects(ctx);
     renderGrandRestorationOverlay(ctx);
     renderLevelCompletionOverlay(ctx);
     renderGameOverOverlay(ctx);
+    renderTransitionOverlay(ctx);
 
     ctx.restore();
   }
@@ -9636,6 +10062,14 @@
         difficulty: level ? level.difficulty : 'Normal',
         hudRotation: computeMechanismRotationTelemetry(),
         hudHazard: computeHazardTelemetry(),
+        vfx: {
+          transitionAlpha: Math.round(gameState.vfx.transitionAlpha * 100) / 100,
+          interactionBursts: gameState.vfx.interactionBursts.length,
+          celebrationParticles: gameState.vfx.celebrationParticles.length,
+          defeatParticles: gameState.vfx.defeatParticles.length,
+          activeSpores: gameState.spores.length,
+          backdropCacheHits: gameState.vfx.backdropCacheHits
+        },
         completedLevels: gameState.completedLevelIds.slice(),
         completedCount: gameState.levels.filter(function (l) { return l.completed; }).length,
         unlockedCount: gameState.levels.filter(function (l) { return l.unlocked; }).length,
