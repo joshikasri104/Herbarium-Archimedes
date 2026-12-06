@@ -57,14 +57,27 @@
 
   /** 8-level puzzle progression manifest */
   const LEVEL_BLUEPRINTS = Object.freeze([
-    { id: 1, code: 'I',    title: 'Seed Scale',          specimen: 'Ginkgo biloba',        grid: { cols: 5, rows: 5 }, water: 6 },
-    { id: 2, code: 'II',   title: 'Spiral Phyllotaxis',  specimen: 'Helianthus annuus',    grid: { cols: 6, rows: 5 }, water: 8 },
-    { id: 3, code: 'III',  title: 'Siphon Root',         specimen: 'Nymphaea alba',        grid: { cols: 6, rows: 6 }, water: 10 },
-    { id: 4, code: 'IV',   title: 'Archimedean Screw',   specimen: 'Vitis vinifera',       grid: { cols: 7, rows: 6 }, water: 12 },
-    { id: 5, code: 'V',    title: 'Canopy Fulcrum',      specimen: 'Quercus robur',        grid: { cols: 7, rows: 6 }, water: 12 },
-    { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', grid: { cols: 8, rows: 6 }, water: 14 },
-    { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  grid: { cols: 8, rows: 7 }, water: 16 },
-    { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  grid: { cols: 9, rows: 7 }, water: 18 }
+    {
+      id: 1,
+      code: 'I',
+      title: 'The First Lift',
+      specimen: 'Ginkgo biloba',
+      difficulty: 'Easy',
+      isTutorial: true,
+      grid: { cols: 5, rows: 5 },
+      water: 1,
+      maxParcels: 1,
+      cisternIds: ['cistern-funnel'],
+      enableUnstableTiles: false,
+      enableSporeHazards: false
+    },
+    { id: 2, code: 'II',   title: 'Spiral Phyllotaxis',  specimen: 'Helianthus annuus',    difficulty: 'Normal', isTutorial: false, grid: { cols: 6, rows: 5 }, water: 8,  maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 3, code: 'III',  title: 'Siphon Root',         specimen: 'Nymphaea alba',        difficulty: 'Normal', isTutorial: false, grid: { cols: 6, rows: 6 }, water: 10, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 4, code: 'IV',   title: 'Archimedean Screw',   specimen: 'Vitis vinifera',       difficulty: 'Normal', isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 5, code: 'V',    title: 'Canopy Fulcrum',      specimen: 'Quercus robur',        difficulty: 'Hard',   isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 6 }, water: 14, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 7 }, water: 16, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 9, rows: 7 }, water: 18, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true }
   ]);
 
   /** Static conservatory botanical and mechanical prop layout */
@@ -429,8 +442,14 @@
         code: bp.code,
         title: bp.title,
         specimen: bp.specimen,
+        difficulty: bp.difficulty || 'Normal',
+        isTutorial: Boolean(bp.isTutorial),
         grid: { cols: bp.grid.cols, rows: bp.grid.rows },
         water: bp.water,
+        maxParcels: typeof bp.maxParcels === 'number' ? bp.maxParcels : 4,
+        cisternIds: Array.isArray(bp.cisternIds) ? bp.cisternIds.slice() : ['cistern-funnel', 'left-siphon'],
+        enableUnstableTiles: bp.enableUnstableTiles !== false,
+        enableSporeHazards: bp.enableSporeHazards !== false,
         unlocked: index === 0,
         completed: false
       };
@@ -519,18 +538,25 @@
   }
 
   /**
-   * Create the separate upper WaterCollectionPoint objects inside the conservatory.
+   * Create the separate upper WaterCollectionPoint objects inside the conservatory,
+   * scoped to the active level's cistern configuration.
    * @returns {Array<WaterCollectionPoint>}
    */
   function createWaterCollectionPoints() {
-    return [
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const allowedIds = level && Array.isArray(level.cisternIds)
+      ? level.cisternIds
+      : ['cistern-funnel', 'left-siphon'];
+    const targetPerCistern = level && allowedIds.length === 1 ? level.water : 3;
+
+    const allPoints = [
       new WaterCollectionPoint({
         id: 'cistern-funnel',
-        label: 'East Upper Cistern',
+        label: allowedIds.length === 1 ? 'Upper Cistern' : 'East Upper Cistern',
         x: 776,
         y: 238,
         radius: 30,
-        targetCount: 3
+        targetCount: targetPerCistern
       }),
       new WaterCollectionPoint({
         id: 'left-siphon',
@@ -538,9 +564,13 @@
         x: 512,
         y: 224,
         radius: 30,
-        targetCount: 3
+        targetCount: targetPerCistern
       })
     ];
+
+    return allPoints.filter(function (pt) {
+      return allowedIds.indexOf(pt.id) !== -1;
+    });
   }
 
   /**
@@ -657,9 +687,16 @@
   }
 
   /**
-   * Reset all unstable floor tiles and crumble debris to intact state.
+   * Reset all unstable floor tiles and crumble debris to intact state
+   * (disabled on stable tutorial floors such as Level 1).
    */
   function resetUnstableTiles() {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (level && level.enableUnstableTiles === false) {
+      gameState.unstableTiles = [];
+      gameState.tileDebris = [];
+      return;
+    }
     gameState.unstableTiles = createUnstableTiles();
     gameState.tileDebris = [];
   }
@@ -835,9 +872,11 @@
   }
 
   /**
-   * Reset all spore clouds, contamination meter, cycle state, and lose state.
+   * Reset all spore clouds, contamination meter, cycle state, and lose state
+   * (disabled on calm tutorial levels such as Level 1).
    */
   function resetContaminationSystem() {
+    const level = gameState.levels[gameState.activeLevelIndex];
     gameState.contamination = 0;
     gameState.levelLost = false;
     gameState.sporeCycleState = SPORE_CYCLE_STATES.CALM;
@@ -845,7 +884,9 @@
     gameState.sporeTime = 0;
     gameState.playerInSporeZone = false;
     gameState.playerInSafeZone = false;
-    gameState.sporeClouds = createSporeClouds();
+    gameState.sporeClouds = level && level.enableSporeHazards === false
+      ? []
+      : createSporeClouds();
   }
 
   /**
@@ -907,6 +948,15 @@
    * @param {number} dt
    */
   function updateContaminationSystem(dt) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (level && level.enableSporeHazards === false) {
+      gameState.sporeCycleState = SPORE_CYCLE_STATES.CALM;
+      gameState.contamination = 0;
+      gameState.playerInSporeZone = false;
+      gameState.playerInSafeZone = false;
+      return;
+    }
+
     gameState.sporeTime += dt;
 
     // Move all spore clouds smoothly along their defined parametric paths
@@ -1024,7 +1074,10 @@
     const onWheel = Math.hypot(dx, dy) <= mech.armRadius + 28;
     const onAngleBadge = wx >= mech.pivotX - 130 && wx <= mech.pivotX + 130 && wy >= 92 && wy <= 126;
     const onContainer = wx >= 748 && wx <= 854 && wy >= 224 && wy <= 390;
-    const onLeftSiphon = wx >= 476 && wx <= 544 && wy >= 196 && wy <= 284;
+    const hasLeftSiphon = gameState.waterCollectionPoints.some(function (pt) {
+      return pt.id === 'left-siphon';
+    });
+    const onLeftSiphon = hasLeftSiphon && wx >= 476 && wx <= 544 && wy >= 196 && wy <= 284;
     return onWheel || onAngleBadge || onContainer || onLeftSiphon;
   }
 
@@ -1774,7 +1827,7 @@
       }
     }
 
-    // Ensure an IDLE parcel is available at the sump intake if none is waiting
+    // Ensure an IDLE parcel is available at the sump intake if more deliveries remain
     let hasIdleParcel = false;
     for (let i = 0; i < gameState.waterParcels.length; i += 1) {
       if (gameState.waterParcels[i].state === PARCEL_STATES.IDLE) {
@@ -1783,7 +1836,16 @@
       }
     }
 
-    if (!hasIdleParcel && gameState.waterParcels.length < 4) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const maxConcurrent = level && typeof level.maxParcels === 'number' ? level.maxParcels : 4;
+    const remainingToSpawn = gameState.targetParcels - (gameState.deliveredCount + gameState.waterParcels.length);
+
+    if (
+      !hasIdleParcel &&
+      !gameState.levelCompleted &&
+      gameState.waterParcels.length < maxConcurrent &&
+      (maxConcurrent > 1 || remainingToSpawn > 0)
+    ) {
       gameState.waterParcels.push(spawnWaterParcel(false));
     }
 
@@ -3090,10 +3152,18 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = pal.brass;
     ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
-    ctx.fillText('EAST CISTERN', tankX + tankW / 2, tankY + tankH + 21);
+    ctx.fillText(
+      gameState.waterCollectionPoints.length === 1 ? 'UPPER CISTERN' : 'EAST CISTERN',
+      tankX + tankW / 2,
+      tankY + tankH + 21
+    );
     ctx.fillStyle = pal.aqua;
     ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
-    ctx.fillText('DELIVERED: ' + String(delivered), tankX + tankW / 2, tankY + tankH + 35);
+    ctx.fillText(
+      'DELIVERED: ' + String(delivered) + (gameState.waterCollectionPoints.length === 1 ? ' / ' + String(gameState.targetParcels) : ''),
+      tankX + tankW / 2,
+      tankY + tankH + 35
+    );
 
     ctx.restore();
   }
@@ -3383,7 +3453,7 @@
     ctx.fillStyle = pal.parchment;
     ctx.font = 'bold 14.5px Georgia, serif';
     ctx.fillText(
-      'Level ' + (level ? level.id : 1) + ': Archimedes Pressed-Flora Lifter',
+      'Level ' + (level ? level.id : 1) + ': ' + (level ? level.title : 'Archimedes Pressed-Flora Lifter'),
       cx,
       72
     );
@@ -3494,9 +3564,11 @@
       brass: true
     });
 
-    // 5. Both Water Collection Points (Right Cistern Funnel + Left Hydro Siphon)
+    // 5. Upper Water Collection Points (East Upper Cistern + optional West Hydro Siphon)
     renderWaterCollectionContainer(ctx);
-    renderLeftHydroSiphon(ctx);
+    if (gameState.waterCollectionPoints.some(function (pt) { return pt.id === 'left-siphon'; })) {
+      renderLeftHydroSiphon(ctx);
+    }
     renderWaterCollectionPoints(ctx);
 
     // 6. Intake alignment reticle at bottom sump gate
@@ -3715,17 +3787,25 @@
 
       renderBotanicalGlyph(ctx, x + w / 2, y + 182, 120, 1, true);
 
-      ctx.fillStyle = pal.sageMuted;
-      ctx.font = '13px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = pal.emerald;
+      ctx.font = 'bold 11.5px "Trebuchet MS", sans-serif';
       ctx.fillText(
-        'Grid: ' + level.grid.cols + ' × ' + level.grid.rows + ' Stone Sanctuary',
+        'Difficulty: ' + level.difficulty + (level.isTutorial ? ' • Tutorial' : ''),
         x + w / 2,
-        y + 266
+        y + 256
+      );
+
+      ctx.fillStyle = pal.sageMuted;
+      ctx.font = '12.5px "Trebuchet MS", sans-serif';
+      ctx.fillText(
+        'Grid: ' + level.grid.cols + ' × ' + level.grid.rows + ' • Target: ' + level.water + (level.water === 1 ? ' Parcel' : ' Parcels'),
+        x + w / 2,
+        y + 278
       );
       ctx.fillText(
         'Progress: Level ' + level.id + ' of ' + GAME_CONFIG.totalLevels,
         x + w / 2,
-        y + 290
+        y + 300
       );
     }
 
@@ -3747,7 +3827,7 @@
             : pal.brass;
     ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
     const statusHeading = gameState.levelCompleted
-      ? 'LEVEL 1 COMPLETE!'
+      ? (level && level.isTutorial ? 'TUTORIAL COMPLETE!' : 'LEVEL ' + (level ? level.id : 1) + ' COMPLETE!')
       : 'DELIVERY: ' + gameState.waterDeliveryState;
     ctx.fillText(statusHeading, x + w / 2, y + 346);
 
@@ -3806,19 +3886,34 @@
     traceRoundedRect(ctx, cardX + 8, cardY + 8, cardW - 16, cardH - 16, 12);
     ctx.stroke();
 
+    const isTutorial = Boolean(level && level.isTutorial);
     ctx.textAlign = 'center';
     ctx.fillStyle = pal.emerald;
     ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
-    ctx.fillText('CONSERVATORY MILESTONE ACHIEVED', w / 2, cardY + 38);
+    ctx.fillText(
+      isTutorial
+        ? 'TUTORIAL COMPLETE • LEVEL ' + (level ? level.id : 1) + ' CLEARED'
+        : 'CONSERVATORY MILESTONE ACHIEVED',
+      w / 2,
+      cardY + 38
+    );
 
     ctx.fillStyle = pal.parchment;
     ctx.font = 'bold 28px Georgia, serif';
-    ctx.fillText('Level ' + (level ? level.id : 1) + ' Complete!', w / 2, cardY + 74);
+    ctx.fillText(
+      isTutorial
+        ? 'Tutorial Complete!'
+        : 'Level ' + (level ? level.id : 1) + ' Complete!',
+      w / 2,
+      cardY + 74
+    );
 
     ctx.fillStyle = pal.brassBright;
     ctx.font = 'italic 15px Georgia, serif';
     ctx.fillText(
-      'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
+      isTutorial
+        ? 'The First Lift mastered! You lifted the water parcel into the upper cistern.'
+        : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
       w / 2,
       cardY + 104
     );
@@ -3854,7 +3949,11 @@
 
     ctx.fillStyle = pal.sageMuted;
     ctx.font = '13px "Trebuchet MS", sans-serif';
-    ctx.fillText('Press "Restart" in the top bar to replay Level 1', w / 2, cardY + 204);
+    ctx.fillText(
+      'Press "Restart" in the top bar to replay Level ' + (level ? level.id : 1),
+      w / 2,
+      cardY + 204
+    );
 
     ctx.restore();
   }
@@ -3864,6 +3963,11 @@
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderSafeZones(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (level && level.enableSporeHazards === false) {
+      return;
+    }
+
     const pal = GAME_CONFIG.palette;
 
     ctx.save();
@@ -3904,6 +4008,11 @@
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderSporeClouds(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if ((level && level.enableSporeHazards === false) || gameState.sporeClouds.length === 0) {
+      return;
+    }
+
     ctx.save();
 
     // 1. Subtle dotted trajectory paths during WARNING & ACTIVE phases
@@ -4124,6 +4233,128 @@
    * Render guidance caption cleanly on the central stone bridge below the mechanism.
    * @param {CanvasRenderingContext2D} ctx
    */
+  /**
+   * Render beginner-friendly on-screen rotation instructions and directional cues
+   * for Level 1: The First Lift.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderTutorialGuide(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (!level || !level.isTutorial || gameState.levelCompleted) {
+      return;
+    }
+
+    const pal = GAME_CONFIG.palette;
+    const mech = gameState.mechanism;
+    const parcel = gameState.waterParcels[0] || null;
+    const hasScooped = Boolean(
+      parcel &&
+        (parcel.state === PARCEL_STATES.SCOOPED ||
+          parcel.state === PARCEL_STATES.LIFTING ||
+          parcel.state === PARCEL_STATES.TRANSIT ||
+          parcel.state === PARCEL_STATES.DELIVERED)
+    );
+    const isPlaying = gameState.phase === 'PLAYING';
+    const isSelected = mech.selected || mech.isDragging;
+
+    const cardX = 68;
+    const cardY = 104;
+    const cardW = 304;
+    const cardH = 186;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 26, 20, 0.88)';
+    ctx.strokeStyle = isSelected ? pal.emerald : pal.brassBright;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Header pill
+    ctx.textAlign = 'left';
+    ctx.fillStyle = pal.brassBright;
+    ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+    ctx.fillText('TUTORIAL • LEVEL 1: THE FIRST LIFT', cardX + 16, cardY + 24);
+
+    ctx.fillStyle = pal.parchment;
+    ctx.font = 'bold 15px Georgia, serif';
+    ctx.fillText('How to Lift Water', cardX + 16, cardY + 46);
+
+    const steps = [
+      {
+        done: isPlaying && isSelected,
+        active: !isPlaying || !isSelected,
+        text: !isPlaying
+          ? '1. Click Start Game, then Click Wheel'
+          : '1. Click the Brass Wheel (or Drag it)'
+      },
+      {
+        done: hasScooped,
+        active: isPlaying && isSelected && !hasScooped,
+        text: '2. Turn Right (D / →) to scoop parcel'
+      },
+      {
+        done: gameState.levelCompleted,
+        active: isPlaying && hasScooped,
+        text: '3. Turn Left (A / ←) to Upper Cistern'
+      }
+    ];
+
+    for (let i = 0; i < steps.length; i += 1) {
+      const st = steps[i];
+      const sy = cardY + 74 + i * 28;
+      const badgeColor = st.done ? pal.emerald : st.active ? pal.brassBright : 'rgba(167, 200, 178, 0.35)';
+
+      ctx.fillStyle = st.done ? 'rgba(111, 211, 152, 0.16)' : st.active ? 'rgba(240, 201, 108, 0.14)' : 'transparent';
+      ctx.beginPath();
+      traceRoundedRect(ctx, cardX + 12, sy - 15, cardW - 24, 23, 6);
+      ctx.fill();
+
+      ctx.fillStyle = badgeColor;
+      ctx.beginPath();
+      ctx.arc(cardX + 24, sy - 3.5, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = st.done ? pal.emerald : st.active ? pal.parchment : pal.sageMuted;
+      ctx.font = (st.active ? 'bold ' : '') + '12px "Trebuchet MS", sans-serif';
+      ctx.fillText(st.text, cardX + 36, sy);
+    }
+
+    ctx.fillStyle = pal.aqua;
+    ctx.font = 'bold 11.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('Goal: Deliver 1 water parcel to East Cistern', cardX + 16, cardY + 166);
+
+    // Subtle directional arc next to the wheel indicating next rotation direction
+    if (!hasScooped) {
+      const pulse = 0.65 + 0.35 * Math.sin(gameState.animationTime * 4);
+      ctx.strokeStyle = 'rgba(240, 201, 108, ' + pulse.toFixed(2) + ')';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(mech.pivotX, mech.pivotY, mech.armRadius + 30, 0.35, 1.05, false);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = pal.brassBright;
+      ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+      ctx.fillText('SCOOP (D / →)', mech.pivotX + 130, mech.pivotY + 114);
+    } else {
+      const pulse = 0.65 + 0.35 * Math.sin(gameState.animationTime * 4);
+      ctx.strokeStyle = 'rgba(125, 228, 250, ' + pulse.toFixed(2) + ')';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(mech.pivotX, mech.pivotY, mech.armRadius + 30, -0.05, -0.85, true);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = pal.aqua;
+      ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+      ctx.fillText('LIFT TO CISTERN (A / ←)', mech.pivotX + 148, mech.pivotY - 102);
+    }
+
+    ctx.restore();
+  }
+
   function renderFooterPrompt(ctx) {
     const pal = GAME_CONFIG.palette;
     const w = GAME_CONFIG.worldWidth;
@@ -4692,6 +4923,7 @@
     renderHydroVessel(ctx);
     renderArchimedesMechanism(ctx);
     renderSpecimenPlaque(ctx);
+    renderTutorialGuide(ctx);
     renderSafeZones(ctx);
     renderConservatoryPlatforms(ctx);
     renderUnstableTiles(ctx);
@@ -4784,6 +5016,9 @@
         initialized: gameState.initialized,
         phase: gameState.phase,
         level: level ? level.id : 1,
+        levelTitle: level ? level.title : '',
+        difficulty: level ? level.difficulty : 'Normal',
+        isTutorial: Boolean(level && level.isTutorial),
         timer: formatTimer(gameState.elapsedSeconds),
         waterCount: gameState.waterCount,
         collectedWater: gameState.collectedWater,
