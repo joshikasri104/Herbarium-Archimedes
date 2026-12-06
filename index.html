@@ -38,7 +38,7 @@
             </div>
           </div>
 
-          <div class="hud-pill hud-timer">
+          <div id="hud-timer-pill" class="hud-pill hud-timer">
             <span class="hud-icon" aria-hidden="true">◷</span>
             <div class="hud-meta">
               <span class="hud-label">Timer</span>
@@ -89,6 +89,10 @@
         </div>
 
         <div class="hud-controls">
+          <select id="hud-level-select" class="btn btn-level-select" aria-label="Select Conservatory Level">
+            <option value="1">Lv 1: The First Lift</option>
+            <option value="2">Lv 2: Split Conservatory</option>
+          </select>
           <button id="btn-start" type="button" class="btn btn-start">Start Game</button>
           <button id="btn-restart" type="button" class="btn btn-restart">Restart</button>
         </div>

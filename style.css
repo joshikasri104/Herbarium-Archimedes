@@ -223,13 +223,16 @@ body {
   transition: width 0.12s linear;
 }
 
-.hud-contam.is-danger {
+.hud-contam.is-danger,
+.hud-timer.is-danger {
   border-color: rgba(255, 92, 92, 0.72);
   box-shadow: 0 0 12px rgba(255, 82, 82, 0.35);
 }
 
 .hud-contam.is-danger .hud-value,
-.hud-contam.is-danger .hud-icon {
+.hud-contam.is-danger .hud-icon,
+.hud-timer.is-danger .hud-value,
+.hud-timer.is-danger .hud-icon {
   color: #ff7a7a;
 }
 
@@ -313,6 +316,21 @@ body {
   cursor: default;
   opacity: 0.55;
   filter: saturate(0.7);
+}
+
+.btn-level-select {
+  border: 1px solid rgba(201, 157, 78, 0.52);
+  background: linear-gradient(180deg, #1b3d2d 0%, #10261c 100%);
+  color: var(--parchment);
+  padding-right: 1.4rem;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(242, 207, 131, 0.14);
+}
+
+.btn-level-select option {
+  background: #10261c;
+  color: #f4efd9;
 }
 
 .btn-restart {

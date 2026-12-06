@@ -67,17 +67,42 @@
       grid: { cols: 5, rows: 5 },
       water: 1,
       maxParcels: 1,
+      timeLimit: 0,
       cisternIds: ['cistern-funnel'],
+      cisternTargets: { 'cistern-funnel': 1 },
+      splitLanes: false,
       enableUnstableTiles: false,
       enableSporeHazards: false
     },
-    { id: 2, code: 'II',   title: 'Spiral Phyllotaxis',  specimen: 'Helianthus annuus',    difficulty: 'Normal', isTutorial: false, grid: { cols: 6, rows: 5 }, water: 8,  maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
-    { id: 3, code: 'III',  title: 'Siphon Root',         specimen: 'Nymphaea alba',        difficulty: 'Normal', isTutorial: false, grid: { cols: 6, rows: 6 }, water: 10, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
-    { id: 4, code: 'IV',   title: 'Archimedean Screw',   specimen: 'Vitis vinifera',       difficulty: 'Normal', isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
-    { id: 5, code: 'V',    title: 'Canopy Fulcrum',      specimen: 'Quercus robur',        difficulty: 'Hard',   isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
-    { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 6 }, water: 14, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
-    { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 7 }, water: 16, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true },
-    { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 9, rows: 7 }, water: 18, maxParcels: 4, cisternIds: ['cistern-funnel', 'left-siphon'], enableUnstableTiles: true, enableSporeHazards: true }
+    {
+      id: 2,
+      code: 'II',
+      title: 'Split Conservatory',
+      specimen: 'Helianthus annuus',
+      difficulty: 'Easy to Medium',
+      isTutorial: false,
+      grid: { cols: 6, rows: 5 },
+      water: 4,
+      maxParcels: 4,
+      timeLimit: 120,
+      cisternIds: ['cistern-funnel', 'left-siphon'],
+      cisternTargets: { 'cistern-funnel': 2, 'left-siphon': 2 },
+      splitLanes: true,
+      enableUnstableTiles: true,
+      enableSporeHazards: true,
+      sporeConfig: {
+        calmDuration: 5.5,
+        warningDuration: 2.2,
+        activeDuration: 4.5,
+        exposureRate: 24
+      }
+    },
+    { id: 3, code: 'III',  title: 'Siphon Root',         specimen: 'Nymphaea alba',        difficulty: 'Normal', isTutorial: false, grid: { cols: 6, rows: 6 }, water: 10, maxParcels: 4, timeLimit: 150, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 5, 'left-siphon': 5 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 4, code: 'IV',   title: 'Archimedean Screw',   specimen: 'Vitis vinifera',       difficulty: 'Normal', isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, timeLimit: 165, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 6, 'left-siphon': 6 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 5, code: 'V',    title: 'Canopy Fulcrum',      specimen: 'Quercus robur',        difficulty: 'Hard',   isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, timeLimit: 165, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 6, 'left-siphon': 6 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 6 }, water: 14, maxParcels: 4, timeLimit: 180, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 7, 'left-siphon': 7 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 7 }, water: 16, maxParcels: 4, timeLimit: 195, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 8, 'left-siphon': 8 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
+    { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  difficulty: 'Hard',   isTutorial: false, grid: { cols: 9, rows: 7 }, water: 18, maxParcels: 4, timeLimit: 210, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 9, 'left-siphon': 9 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true }
   ]);
 
   /** Static conservatory botanical and mechanical prop layout */
@@ -237,6 +262,11 @@
     sumpSpawnY: 416,
     intakeX: 640,
     intakeY: 406,
+    westSumpSpawnX: 558,
+    westIntakeX: 606,
+    eastSumpSpawnX: 722,
+    eastIntakeX: 674,
+    splitIntakeY: 402,
     liftThresholdY: 386
   });
 
@@ -254,10 +284,11 @@
    * collision bounds, radial lifting physics, and Phase 9 metadata.
    */
   class WaterParcel {
-    constructor(id, x, y) {
+    constructor(id, x, y, lane) {
       this.id = id;
       this.x = x;
       this.y = y;
+      this.lane = lane || 'center'; // 'center' | 'west' | 'east'
       this.vx = 0;
       this.vy = 0;
       this.radius = PARCEL_PHYSICS.parcelRadius;
@@ -330,7 +361,9 @@
     stageEl: null,
     hud: {
       levelEl: null,
+      levelSelectEl: null,
       timerEl: null,
+      timerPillEl: null,
       waterEl: null,
       targetEl: null,
       contamEl: null,
@@ -351,6 +384,7 @@
     levels: [],
     activeLevelIndex: 0,
     elapsedSeconds: 0,
+    timeLimit: 0,
     animationTime: 0,
     collectedWater: 0,
     waterCount: 0,
@@ -359,6 +393,7 @@
     maxWater: 6,
     levelCompleted: false,
     levelLost: false,
+    loseReason: '',
     completionBonus: 100,
     contamination: 0,
     sporeCycleState: SPORE_CYCLE_STATES.CALM,
@@ -447,10 +482,14 @@
         grid: { cols: bp.grid.cols, rows: bp.grid.rows },
         water: bp.water,
         maxParcels: typeof bp.maxParcels === 'number' ? bp.maxParcels : 4,
+        timeLimit: typeof bp.timeLimit === 'number' ? bp.timeLimit : 0,
         cisternIds: Array.isArray(bp.cisternIds) ? bp.cisternIds.slice() : ['cistern-funnel', 'left-siphon'],
+        cisternTargets: bp.cisternTargets ? Object.assign({}, bp.cisternTargets) : null,
+        splitLanes: Boolean(bp.splitLanes),
         enableUnstableTiles: bp.enableUnstableTiles !== false,
         enableSporeHazards: bp.enableSporeHazards !== false,
-        unlocked: index === 0,
+        sporeConfig: bp.sporeConfig ? Object.assign({}, bp.sporeConfig) : null,
+        unlocked: index <= 1,
         completed: false
       };
     });
@@ -547,7 +586,8 @@
     const allowedIds = level && Array.isArray(level.cisternIds)
       ? level.cisternIds
       : ['cistern-funnel', 'left-siphon'];
-    const targetPerCistern = level && allowedIds.length === 1 ? level.water : 3;
+    const defaultTarget = level && allowedIds.length === 1 ? level.water : 3;
+    const targetsMap = level && level.cisternTargets ? level.cisternTargets : {};
 
     const allPoints = [
       new WaterCollectionPoint({
@@ -556,7 +596,7 @@
         x: 776,
         y: 238,
         radius: 30,
-        targetCount: targetPerCistern
+        targetCount: targetsMap['cistern-funnel'] || defaultTarget
       }),
       new WaterCollectionPoint({
         id: 'left-siphon',
@@ -564,7 +604,7 @@
         x: 512,
         y: 224,
         radius: 30,
-        targetCount: targetPerCistern
+        targetCount: targetsMap['left-siphon'] || defaultTarget
       })
     ];
 
@@ -641,12 +681,23 @@
    * @param {boolean} [instantAtIntake]
    * @returns {WaterParcel}
    */
-  function spawnWaterParcel(instantAtIntake) {
+  function spawnWaterParcel(instantAtIntake, lane) {
     const id = gameState.nextParcelId;
     gameState.nextParcelId += 1;
-    const startX = instantAtIntake ? PARCEL_PHYSICS.intakeX : PARCEL_PHYSICS.sumpSpawnX;
-    const startY = instantAtIntake ? PARCEL_PHYSICS.intakeY : PARCEL_PHYSICS.sumpSpawnY;
-    return new WaterParcel(id, startX, startY);
+    const activeLane = lane || 'center';
+    let startX;
+    let startY;
+    if (activeLane === 'west') {
+      startX = instantAtIntake ? PARCEL_PHYSICS.westIntakeX : PARCEL_PHYSICS.westSumpSpawnX;
+      startY = instantAtIntake ? PARCEL_PHYSICS.splitIntakeY : PARCEL_PHYSICS.sumpSpawnY;
+    } else if (activeLane === 'east') {
+      startX = instantAtIntake ? PARCEL_PHYSICS.eastIntakeX : PARCEL_PHYSICS.eastSumpSpawnX;
+      startY = instantAtIntake ? PARCEL_PHYSICS.splitIntakeY : PARCEL_PHYSICS.sumpSpawnY;
+    } else {
+      startX = instantAtIntake ? PARCEL_PHYSICS.intakeX : PARCEL_PHYSICS.sumpSpawnX;
+      startY = instantAtIntake ? PARCEL_PHYSICS.intakeY : PARCEL_PHYSICS.sumpSpawnY;
+    }
+    return new WaterParcel(id, startX, startY, activeLane);
   }
 
   /**
@@ -872,15 +923,32 @@
   }
 
   /**
+   * Return the active spore hazard timing and exposure configuration for the current level.
+   * @returns {{calmDuration: number, warningDuration: number, activeDuration: number, exposureRate: number}}
+   */
+  function getLevelSporeConfig() {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const override = level && level.sporeConfig ? level.sporeConfig : null;
+    return {
+      calmDuration: override && override.calmDuration ? override.calmDuration : CONTAMINATION_CONFIG.calmDuration,
+      warningDuration: override && override.warningDuration ? override.warningDuration : CONTAMINATION_CONFIG.warningDuration,
+      activeDuration: override && override.activeDuration ? override.activeDuration : CONTAMINATION_CONFIG.activeDuration,
+      exposureRate: override && override.exposureRate ? override.exposureRate : CONTAMINATION_CONFIG.exposureRate
+    };
+  }
+
+  /**
    * Reset all spore clouds, contamination meter, cycle state, and lose state
    * (disabled on calm tutorial levels such as Level 1).
    */
   function resetContaminationSystem() {
     const level = gameState.levels[gameState.activeLevelIndex];
+    const sporeCfg = getLevelSporeConfig();
     gameState.contamination = 0;
     gameState.levelLost = false;
+    gameState.loseReason = '';
     gameState.sporeCycleState = SPORE_CYCLE_STATES.CALM;
-    gameState.sporeCycleTimer = CONTAMINATION_CONFIG.calmDuration;
+    gameState.sporeCycleTimer = sporeCfg.calmDuration;
     gameState.sporeTime = 0;
     gameState.playerInSporeZone = false;
     gameState.playerInSafeZone = false;
@@ -931,11 +999,18 @@
   /**
    * Trigger the lose condition when spore contamination reaches 100%.
    */
-  function triggerLoseCondition() {
+  /**
+   * Trigger the lose condition when spore contamination reaches 100% or the level timer expires.
+   * @param {'CONTAMINATION'|'TIME_UP'} [reason]
+   */
+  function triggerLoseCondition(reason) {
     if (gameState.levelLost || gameState.levelCompleted) {
       return;
     }
-    gameState.contamination = CONTAMINATION_CONFIG.maxContamination;
+    gameState.loseReason = reason || 'CONTAMINATION';
+    if (gameState.loseReason === 'CONTAMINATION') {
+      gameState.contamination = CONTAMINATION_CONFIG.maxContamination;
+    }
     gameState.levelLost = true;
     gameState.phase = 'LOST';
     selectMechanism(false);
@@ -974,17 +1049,18 @@
     }
 
     // Advance contamination cycle state machine (CALM -> WARNING -> ACTIVE -> CALM)
+    const sporeCfg = getLevelSporeConfig();
     gameState.sporeCycleTimer -= dt;
     if (gameState.sporeCycleTimer <= 0) {
       if (gameState.sporeCycleState === SPORE_CYCLE_STATES.CALM) {
         gameState.sporeCycleState = SPORE_CYCLE_STATES.WARNING;
-        gameState.sporeCycleTimer = CONTAMINATION_CONFIG.warningDuration;
+        gameState.sporeCycleTimer = sporeCfg.warningDuration;
       } else if (gameState.sporeCycleState === SPORE_CYCLE_STATES.WARNING) {
         gameState.sporeCycleState = SPORE_CYCLE_STATES.ACTIVE;
-        gameState.sporeCycleTimer = CONTAMINATION_CONFIG.activeDuration;
+        gameState.sporeCycleTimer = sporeCfg.activeDuration;
       } else {
         gameState.sporeCycleState = SPORE_CYCLE_STATES.CALM;
-        gameState.sporeCycleTimer = CONTAMINATION_CONFIG.calmDuration;
+        gameState.sporeCycleTimer = sporeCfg.calmDuration;
       }
     }
 
@@ -1016,10 +1092,10 @@
     if (touchingSpore) {
       gameState.contamination = Math.min(
         CONTAMINATION_CONFIG.maxContamination,
-        gameState.contamination + CONTAMINATION_CONFIG.exposureRate * dt
+        gameState.contamination + sporeCfg.exposureRate * dt
       );
       if (gameState.contamination >= CONTAMINATION_CONFIG.maxContamination) {
-        triggerLoseCondition();
+        triggerLoseCondition('CONTAMINATION');
         return;
       }
     } else if (inSafe) {
@@ -1056,7 +1132,9 @@
     gameState.lastDeliveredLabel = '';
     gameState.nextParcelId = 1;
     gameState.waterCollectionPoints = createWaterCollectionPoints();
-    gameState.waterParcels = [spawnWaterParcel(true)];
+    gameState.waterParcels = level && level.splitLanes
+      ? [spawnWaterParcel(true, 'west'), spawnWaterParcel(true, 'east')]
+      : [spawnWaterParcel(true, 'center')];
     gameState.liftFeedbacks = [];
     gameState.solidCollisionsResolved = 0;
   }
@@ -1103,8 +1181,20 @@
     if (hud.levelEl && level) {
       hud.levelEl.textContent = String(level.id);
     }
+    if (hud.levelSelectEl && level) {
+      hud.levelSelectEl.value = String(level.id);
+    }
     if (hud.timerEl) {
-      hud.timerEl.textContent = formatTimer(gameState.elapsedSeconds);
+      const displayTime = gameState.timeLimit > 0
+        ? Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedSeconds))
+        : gameState.elapsedSeconds;
+      hud.timerEl.textContent = formatTimer(displayTime);
+      if (hud.timerPillEl && hud.timerPillEl.classList) {
+        hud.timerPillEl.classList.toggle(
+          'is-danger',
+          gameState.timeLimit > 0 && gameState.phase === 'PLAYING' && displayTime <= 20
+        );
+      }
     }
     if (hud.waterEl) {
       hud.waterEl.textContent = String(gameState.waterCount);
@@ -1203,6 +1293,7 @@
     const level = gameState.levels[gameState.activeLevelIndex];
     gameState.phase = 'IDLE';
     gameState.elapsedSeconds = 0;
+    gameState.timeLimit = level && typeof level.timeLimit === 'number' ? level.timeLimit : 0;
     gameState.maxWater = level ? level.water : 6;
     gameState.score = 0;
     gameState.tiles = [];
@@ -1214,6 +1305,37 @@
     resetUnstableTiles();
     resetContaminationSystem();
     syncHud();
+  }
+
+  /**
+   * Switch to a specific level by 1-based level ID (unlocked levels) and reset its state.
+   * @param {number} levelId
+   * @returns {boolean}
+   */
+  function selectLevel(levelId) {
+    const idx = gameState.levels.findIndex(function (lvl) {
+      return lvl.id === Number(levelId);
+    });
+    if (idx === -1 || !gameState.levels[idx].unlocked) {
+      return false;
+    }
+    gameState.activeLevelIndex = idx;
+    resetLevelState();
+    return true;
+  }
+
+  /**
+   * Advance to the next unlocked conservatory level if one exists.
+   * @returns {boolean}
+   */
+  function nextLevel() {
+    const nextIdx = gameState.activeLevelIndex + 1;
+    if (nextIdx >= gameState.levels.length || !gameState.levels[nextIdx].unlocked) {
+      return false;
+    }
+    gameState.activeLevelIndex = nextIdx;
+    resetLevelState();
+    return true;
   }
 
   /**
@@ -1413,6 +1535,15 @@
       gameState.hud.restartBtn.addEventListener('click', restartGame);
     }
 
+    if (gameState.hud.levelSelectEl) {
+      gameState.hud.levelSelectEl.addEventListener('change', function (event) {
+        const chosen = Number(event.target.value);
+        if (!selectLevel(chosen)) {
+          syncHud();
+        }
+      });
+    }
+
     window.addEventListener('keydown', function (event) {
       handleKeyInput(event, true);
     });
@@ -1461,6 +1592,14 @@
         }
 
         const mech = gameState.mechanism;
+        if (gameState.levelCompleted) {
+          const nextIdx = gameState.activeLevelIndex + 1;
+          const nextLvl = gameState.levels[nextIdx];
+          if (nextLvl && nextLvl.unlocked && pt.x >= 490 && pt.x <= 790 && pt.y >= 364 && pt.y <= 404) {
+            nextLevel();
+            return;
+          }
+        }
         if (!gameState.levelCompleted && !gameState.levelLost && isPointOnMechanism(pt.x, pt.y)) {
           selectMechanism(true);
           mech.isDragging = true;
@@ -1773,7 +1912,13 @@
       alpha: 1
     });
 
-    if (!gameState.levelCompleted && gameState.deliveredCount >= gameState.targetParcels) {
+    const allCisternsFilled =
+      gameState.waterCollectionPoints.length > 0 &&
+      gameState.waterCollectionPoints.every(function (point) {
+        return point.collectedCount >= point.targetCount;
+      });
+
+    if (!gameState.levelCompleted && allCisternsFilled && gameState.deliveredCount >= gameState.targetParcels) {
       completeCurrentLevel();
     } else {
       syncHud();
@@ -1827,29 +1972,69 @@
       }
     }
 
-    // Ensure an IDLE parcel is available at the sump intake if more deliveries remain
-    let hasIdleParcel = false;
-    for (let i = 0; i < gameState.waterParcels.length; i += 1) {
-      if (gameState.waterParcels[i].state === PARCEL_STATES.IDLE) {
-        hasIdleParcel = true;
-        break;
-      }
-    }
-
     const level = gameState.levels[gameState.activeLevelIndex];
     const maxConcurrent = level && typeof level.maxParcels === 'number' ? level.maxParcels : 4;
-    const remainingToSpawn = gameState.targetParcels - (gameState.deliveredCount + gameState.waterParcels.length);
 
-    if (
-      !hasIdleParcel &&
-      !gameState.levelCompleted &&
-      gameState.waterParcels.length < maxConcurrent &&
-      (maxConcurrent > 1 || remainingToSpawn > 0)
-    ) {
-      gameState.waterParcels.push(spawnWaterParcel(false));
+    if (level && level.splitLanes) {
+      const laneSpecs = [
+        { lane: 'west', cpId: 'left-siphon' },
+        { lane: 'east', cpId: 'cistern-funnel' }
+      ];
+      let anyIdle = false;
+      for (let ls = 0; ls < laneSpecs.length; ls += 1) {
+        const spec = laneSpecs[ls];
+        const cp = gameState.waterCollectionPoints.find(function (pt) {
+          return pt.id === spec.cpId;
+        });
+        if (!cp) {
+          continue;
+        }
+        let laneIdle = false;
+        let laneInFlight = 0;
+        for (let p = 0; p < gameState.waterParcels.length; p += 1) {
+          const pr = gameState.waterParcels[p];
+          if (pr.lane === spec.lane && pr.state !== PARCEL_STATES.DELIVERED) {
+            laneInFlight += pr.volume;
+            if (pr.state === PARCEL_STATES.IDLE) {
+              laneIdle = true;
+              anyIdle = true;
+            }
+          }
+        }
+        if (
+          !laneIdle &&
+          !gameState.levelCompleted &&
+          cp.collectedCount + laneInFlight < cp.targetCount &&
+          gameState.waterParcels.length < maxConcurrent
+        ) {
+          gameState.waterParcels.push(spawnWaterParcel(false, spec.lane));
+          anyIdle = true;
+        }
+      }
+      mech.parcelAvailable = anyIdle;
+    } else {
+      // Single central intake lane (Level 1)
+      let hasIdleParcel = false;
+      for (let i = 0; i < gameState.waterParcels.length; i += 1) {
+        if (gameState.waterParcels[i].state === PARCEL_STATES.IDLE) {
+          hasIdleParcel = true;
+          break;
+        }
+      }
+
+      const remainingToSpawn = gameState.targetParcels - (gameState.deliveredCount + gameState.waterParcels.length);
+
+      if (
+        !hasIdleParcel &&
+        !gameState.levelCompleted &&
+        gameState.waterParcels.length < maxConcurrent &&
+        (maxConcurrent > 1 || remainingToSpawn > 0)
+      ) {
+        gameState.waterParcels.push(spawnWaterParcel(false, 'center'));
+      }
+
+      mech.parcelAvailable = hasIdleParcel;
     }
-
-    mech.parcelAvailable = hasIdleParcel;
 
     // Precompute arm angles and tip bucket positions
     const armTips = [];
@@ -1871,15 +2056,23 @@
       parcel.scale = Math.min(1, parcel.scale + dt * 4.5);
 
       if (parcel.state === PARCEL_STATES.IDLE) {
-        // Glide smoothly from sump spawn toward the intake gate with gentle wave bob
-        const dx = PARCEL_PHYSICS.intakeX - parcel.x;
+        // Glide smoothly from sump spawn toward its lane's intake gate with gentle wave bob
+        const targetIntakeX =
+          parcel.lane === 'west'
+            ? PARCEL_PHYSICS.westIntakeX
+            : parcel.lane === 'east'
+              ? PARCEL_PHYSICS.eastIntakeX
+              : PARCEL_PHYSICS.intakeX;
+        const baseIntakeY =
+          parcel.lane === 'center' ? PARCEL_PHYSICS.intakeY : PARCEL_PHYSICS.splitIntakeY;
+        const dx = targetIntakeX - parcel.x;
         const targetY =
-          PARCEL_PHYSICS.intakeY + Math.sin(gameState.animationTime * 3.2 + parcel.phase) * 2.5;
+          baseIntakeY + Math.sin(gameState.animationTime * 3.2 + parcel.phase) * 2.5;
         if (Math.abs(dx) > 1.5) {
           parcel.vx = Math.sign(dx) * Math.min(PARCEL_PHYSICS.approachSpeed, Math.abs(dx) * 6);
           parcel.x += parcel.vx * dt;
         } else {
-          parcel.x = PARCEL_PHYSICS.intakeX;
+          parcel.x = targetIntakeX;
           parcel.vx = 0;
         }
         parcel.vy = (targetY - parcel.y) * 8;
@@ -1987,10 +2180,19 @@
           parcel.trail.shift();
         }
 
-        // Collision detection against upper WaterCollectionPoints
+        // Collision detection against upper WaterCollectionPoints matching the parcel's lane & remaining capacity
         const parcelCircle = parcel.getCollisionCircle();
         for (let c = 0; c < gameState.waterCollectionPoints.length; c += 1) {
           const cp = gameState.waterCollectionPoints[c];
+          if (cp.collectedCount >= cp.targetCount) {
+            continue;
+          }
+          if (parcel.lane === 'west' && cp.id !== 'left-siphon') {
+            continue;
+          }
+          if (parcel.lane === 'east' && cp.id !== 'cistern-funnel') {
+            continue;
+          }
           if (circlesOverlap(parcelCircle, cp.getCollisionCircle())) {
             mech.pourAligned = true;
             tip.arm.hasParcel = false;
@@ -2154,11 +2356,19 @@
   function update(dt) {
     gameState.animationTime += dt;
 
-    if (gameState.phase === 'PLAYING') {
-      const prevWhole = Math.floor(gameState.elapsedSeconds);
+    if (gameState.phase === 'PLAYING' && !gameState.levelCompleted && !gameState.levelLost) {
+      const prevDisplayed = gameState.timeLimit > 0
+        ? Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedSeconds))
+        : Math.floor(gameState.elapsedSeconds);
       gameState.elapsedSeconds += dt;
-      if (Math.floor(gameState.elapsedSeconds) !== prevWhole) {
+      const nextDisplayed = gameState.timeLimit > 0
+        ? Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedSeconds))
+        : Math.floor(gameState.elapsedSeconds);
+      if (nextDisplayed !== prevDisplayed) {
         syncHud();
+      }
+      if (gameState.timeLimit > 0 && gameState.elapsedSeconds >= gameState.timeLimit) {
+        triggerLoseCondition('TIME_UP');
       }
     }
 
@@ -3097,8 +3307,11 @@
       return pt.id === 'cistern-funnel';
     });
     const delivered = cp ? cp.collectedCount : 0;
+    const targetCount = cp ? cp.targetCount : gameState.targetParcels;
+    const isFull = cp ? delivered >= targetCount : false;
     const animGlow = cp ? cp.deliveryAnimTimer : 0;
-    const tankFill = Math.max(mech.containerFill, Math.min(1, 0.14 + delivered * 0.22));
+    const ratio = targetCount > 0 ? Math.min(1, delivered / targetCount) : 0;
+    const tankFill = Math.max(gameState.waterCollectionPoints.length > 1 ? 0.12 : mech.containerFill, ratio);
 
     // Rippling collected water column inside container
     if (tankFill > 0) {
@@ -3150,17 +3363,19 @@
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = pal.brass;
+    ctx.fillStyle = isFull ? pal.emerald : pal.brass;
     ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
     ctx.fillText(
-      gameState.waterCollectionPoints.length === 1 ? 'UPPER CISTERN' : 'EAST CISTERN',
+      gameState.waterCollectionPoints.length === 1
+        ? (isFull ? 'UPPER CISTERN ✓' : 'UPPER CISTERN')
+        : (isFull ? 'EAST CISTERN ✓' : 'EAST CISTERN'),
       tankX + tankW / 2,
       tankY + tankH + 21
     );
-    ctx.fillStyle = pal.aqua;
+    ctx.fillStyle = isFull ? pal.emerald : pal.aqua;
     ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
     ctx.fillText(
-      'DELIVERED: ' + String(delivered) + (gameState.waterCollectionPoints.length === 1 ? ' / ' + String(gameState.targetParcels) : ''),
+      'DELIVERED: ' + String(delivered) + ' / ' + String(targetCount),
       tankX + tankW / 2,
       tankY + tankH + 35
     );
@@ -3182,6 +3397,8 @@
     const pulse = cp ? cp.pulse : 0;
     const animGlow = cp ? cp.deliveryAnimTimer : 0;
     const delivered = cp ? cp.collectedCount : 0;
+    const targetCount = cp ? cp.targetCount : 3;
+    const isFull = cp ? delivered >= targetCount : false;
     const tankW = 58;
     const tankH = 104;
     const tankX = cx - tankW / 2 - 4;
@@ -3235,7 +3452,7 @@
     ctx.stroke();
 
     // Rippling water column inside West Cistern
-    const fillRatio = Math.min(1, 0.14 + delivered * 0.22);
+    const fillRatio = Math.max(0.12, targetCount > 0 ? Math.min(1, delivered / targetCount) : 0.14);
     ctx.save();
     ctx.beginPath();
     traceRoundedRect(ctx, tankX + 3, tankY + 3, tankW - 6, tankH - 6, 9);
@@ -3271,12 +3488,12 @@
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = pal.brass;
+    ctx.fillStyle = isFull ? pal.emerald : pal.brass;
     ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
-    ctx.fillText('WEST CISTERN', tankX + tankW / 2, tankY + tankH + 21);
-    ctx.fillStyle = pal.aqua;
+    ctx.fillText(isFull ? 'WEST CISTERN ✓' : 'WEST CISTERN', tankX + tankW / 2, tankY + tankH + 21);
+    ctx.fillStyle = isFull ? pal.emerald : pal.aqua;
     ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
-    ctx.fillText('DELIVERED: ' + String(delivered), tankX + tankW / 2, tankY + tankH + 35);
+    ctx.fillText('DELIVERED: ' + String(delivered) + ' / ' + String(targetCount), tankX + tankW / 2, tankY + tankH + 35);
 
     ctx.restore();
   }
@@ -3295,12 +3512,13 @@
       const breathe = 0.5 + 0.5 * Math.sin(gameState.animationTime * 3.2 + i);
       const ringRadius = cp.radius - 4 + cp.pulse * 9;
       const isAnimating = cp.deliveryAnimTimer > 0;
+      const isFull = cp.collectedCount >= cp.targetCount;
 
       // Outer concentric target ring
-      ctx.strokeStyle = isAnimating
+      ctx.strokeStyle = isFull || isAnimating
         ? pal.emerald
         : 'rgba(125, 228, 250, ' + (0.34 + breathe * 0.3) + ')';
-      ctx.lineWidth = isAnimating ? 3 : 1.8;
+      ctx.lineWidth = isFull || isAnimating ? 3 : 1.8;
       ctx.beginPath();
       ctx.arc(cp.x, cp.y, ringRadius, 0, Math.PI * 2);
       ctx.stroke();
@@ -3308,10 +3526,10 @@
       // Visible pulsing "TARGET" beacon chevron above each cistern funnel
       const bob = Math.sin(gameState.animationTime * 4 + i) * 3;
       const beaconY = cp.y - 36 + bob;
-      ctx.fillStyle = isAnimating ? pal.emerald : pal.brassBright;
+      ctx.fillStyle = isFull || isAnimating ? pal.emerald : pal.brassBright;
       ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(isAnimating ? 'DELIVERED!' : 'TARGET', cp.x, beaconY - 8);
+      ctx.fillText(isFull ? 'FULL ✓' : isAnimating ? 'DELIVERED!' : 'TARGET', cp.x, beaconY - 8);
 
       ctx.strokeStyle = isAnimating ? pal.emerald : pal.brassBright;
       ctx.lineWidth = 2;
@@ -3416,8 +3634,82 @@
       ctx.ellipse(-3.5, -3.8, 3, 1.8, -0.5, 0, Math.PI * 2);
       ctx.fill();
 
+      // Split-lane direction tag ('W' / 'E') on dual-lane parcels
+      if (parcel.lane === 'west' || parcel.lane === 'east') {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#072219';
+        ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+        ctx.fillText(parcel.lane === 'west' ? 'W' : 'E', 0, 3.2);
+      }
+
       ctx.restore();
     }
+    ctx.restore();
+  }
+
+  /**
+   * Render the dual curved botanical aqueduct delivery lanes when splitLanes is enabled
+   * (West Delivery Lane -> West Cistern, East Delivery Lane -> East Cistern).
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderWaterDeliveryLanes(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (!level || !level.splitLanes) {
+      return;
+    }
+
+    const mech = gameState.mechanism;
+    const pal = GAME_CONFIG.palette;
+    const cx = mech.pivotX;
+    const cy = mech.pivotY;
+    const westCp = gameState.waterCollectionPoints.find(function (p) { return p.id === 'left-siphon'; });
+    const eastCp = gameState.waterCollectionPoints.find(function (p) { return p.id === 'cistern-funnel'; });
+    const westDone = westCp ? westCp.collectedCount >= westCp.targetCount : false;
+    const eastDone = eastCp ? eastCp.collectedCount >= eastCp.targetCount : false;
+
+    ctx.save();
+
+    // West Delivery Lane (Bottom-West intake up along West rim to West Cistern)
+    ctx.strokeStyle = westDone ? 'rgba(111, 211, 152, 0.48)' : 'rgba(125, 228, 250, 0.36)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, mech.armRadius + 4, 1.82, -2.55, false);
+    ctx.stroke();
+
+    ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = -gameState.animationTime * 24;
+    ctx.strokeStyle = westDone ? pal.emerald : '#7de4fa';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, mech.armRadius + 4, 1.82, -2.55, false);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // East Delivery Lane (Bottom-East intake up along East rim to East Cistern)
+    ctx.strokeStyle = eastDone ? 'rgba(111, 211, 152, 0.48)' : 'rgba(240, 201, 108, 0.36)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, mech.armRadius + 4, 1.32, -0.35, true);
+    ctx.stroke();
+
+    ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = -gameState.animationTime * 24;
+    ctx.strokeStyle = eastDone ? pal.emerald : pal.brassBright;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, mech.armRadius + 4, 1.32, -0.35, true);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Lane badges in the split sump deck
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = westDone ? pal.emerald : pal.aqua;
+    ctx.fillText(westDone ? 'WEST ✓' : 'W LANE (D →)', PARCEL_PHYSICS.westIntakeX - 18, 456);
+
+    ctx.fillStyle = eastDone ? pal.emerald : pal.brassBright;
+    ctx.fillText(eastDone ? 'EAST ✓' : 'E LANE (← A)', PARCEL_PHYSICS.eastIntakeX + 18, 456);
+
     ctx.restore();
   }
 
@@ -3564,21 +3856,35 @@
       brass: true
     });
 
-    // 5. Upper Water Collection Points (East Upper Cistern + optional West Hydro Siphon)
+    // 5. Upper Water Collection Points & Split Delivery Lanes
+    renderWaterDeliveryLanes(ctx);
     renderWaterCollectionContainer(ctx);
     if (gameState.waterCollectionPoints.some(function (pt) { return pt.id === 'left-siphon'; })) {
       renderLeftHydroSiphon(ctx);
     }
     renderWaterCollectionPoints(ctx);
 
-    // 6. Intake alignment reticle at bottom sump gate
-    const intakeX = cx + Math.cos(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
-    const intakeY = cy + Math.sin(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
-    ctx.strokeStyle = mech.parcelAvailable ? pal.aqua : 'rgba(125, 228, 250, 0.25)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(intakeX, intakeY + 8, 16, 0, Math.PI * 2);
-    ctx.stroke();
+    // 6. Intake alignment reticle(s) at bottom sump gate
+    if (level && level.splitLanes) {
+      ctx.strokeStyle = 'rgba(125, 228, 250, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(PARCEL_PHYSICS.westIntakeX, PARCEL_PHYSICS.splitIntakeY + 4, 14, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(240, 201, 108, 0.55)';
+      ctx.beginPath();
+      ctx.arc(PARCEL_PHYSICS.eastIntakeX, PARCEL_PHYSICS.splitIntakeY + 4, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      const intakeX = cx + Math.cos(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
+      const intakeY = cy + Math.sin(MECHANISM_LIMITS.intakeAngle) * mech.armRadius;
+      ctx.strokeStyle = mech.parcelAvailable ? pal.aqua : 'rgba(125, 228, 250, 0.25)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(intakeX, intakeY + 8, 16, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // 7. Rotating outer structural brass wheel ring
     ctx.save();
@@ -3813,36 +4119,79 @@
     ctx.strokeStyle = gameState.phase === 'PLAYING' ? pal.emerald : pal.brassSoft;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
-    traceRoundedRect(ctx, x + 20, y + 318, w - 40, 74, 10);
+    traceRoundedRect(ctx, x + 16, y + 314, w - 32, 84, 10);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle =
-      gameState.levelCompleted
-        ? pal.emerald
-        : gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED
-          ? pal.aqua
-          : gameState.phase === 'PLAYING'
-            ? pal.emerald
-            : pal.brass;
-    ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
-    const statusHeading = gameState.levelCompleted
-      ? (level && level.isTutorial ? 'TUTORIAL COMPLETE!' : 'LEVEL ' + (level ? level.id : 1) + ' COMPLETE!')
-      : 'DELIVERY: ' + gameState.waterDeliveryState;
-    ctx.fillText(statusHeading, x + w / 2, y + 346);
+    if (gameState.waterCollectionPoints.length > 1) {
+      const westCp = gameState.waterCollectionPoints.find(function (pt) { return pt.id === 'left-siphon'; });
+      const eastCp = gameState.waterCollectionPoints.find(function (pt) { return pt.id === 'cistern-funnel'; });
+      const rows = [
+        { label: 'West Cistern', cp: westCp, color: pal.aqua },
+        { label: 'East Cistern', cp: eastCp, color: pal.brassBright }
+      ];
 
-    ctx.fillStyle = pal.parchment;
-    ctx.font = '12px Georgia, serif';
-    const statusNote = gameState.levelCompleted
-      ? 'All ' + String(gameState.targetParcels) + ' parcels delivered!'
-      : gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED && gameState.lastDeliveredLabel
-        ? 'Delivered to ' + gameState.lastDeliveredLabel
-        : gameState.mechanism.selected
-          ? 'A/D or Drag to rotate • Esc/Click out'
-          : gameState.phase === 'PLAYING'
-            ? 'Target: ' + String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels) + ' parcels'
-            : 'Press Start Game to begin';
-    ctx.fillText(statusNote, x + w / 2, y + 370);
+      ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = gameState.levelCompleted ? pal.emerald : pal.brass;
+      ctx.fillText(
+        gameState.levelCompleted ? 'BOTH CISTERNS FILLED!' : 'CISTERN TARGETS',
+        x + w / 2,
+        y + 332
+      );
+
+      for (let r = 0; r < rows.length; r += 1) {
+        const row = rows[r];
+        const count = row.cp ? row.cp.collectedCount : 0;
+        const target = row.cp ? row.cp.targetCount : 2;
+        const full = count >= target;
+        const ry = y + 344 + r * 24;
+        const barX = x + 28;
+        const barW = w - 56;
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = full ? pal.emerald : pal.parchment;
+        ctx.font = '11px "Trebuchet MS", sans-serif';
+        ctx.fillText(row.label, barX, ry + 8);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = full ? pal.emerald : row.color;
+        ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+        ctx.fillText(String(count) + ' / ' + String(target) + (full ? ' ✓' : ''), barX + barW, ry + 8);
+
+        ctx.fillStyle = 'rgba(6, 16, 12, 0.9)';
+        ctx.fillRect(barX, ry + 12, barW, 5);
+        ctx.fillStyle = full ? pal.emerald : row.color;
+        ctx.fillRect(barX, ry + 12, barW * (target > 0 ? Math.min(1, count / target) : 0), 5);
+      }
+      ctx.textAlign = 'center';
+    } else {
+      ctx.fillStyle =
+        gameState.levelCompleted
+          ? pal.emerald
+          : gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED
+            ? pal.aqua
+            : gameState.phase === 'PLAYING'
+              ? pal.emerald
+              : pal.brass;
+      ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+      const statusHeading = gameState.levelCompleted
+        ? (level && level.isTutorial ? 'TUTORIAL COMPLETE!' : 'LEVEL ' + (level ? level.id : 1) + ' COMPLETE!')
+        : 'DELIVERY: ' + gameState.waterDeliveryState;
+      ctx.fillText(statusHeading, x + w / 2, y + 346);
+
+      ctx.fillStyle = pal.parchment;
+      ctx.font = '12px Georgia, serif';
+      const statusNote = gameState.levelCompleted
+        ? 'All ' + String(gameState.targetParcels) + ' parcels delivered!'
+        : gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED && gameState.lastDeliveredLabel
+          ? 'Delivered to ' + gameState.lastDeliveredLabel
+          : gameState.mechanism.selected
+            ? 'A/D or Drag to rotate • Esc/Click out'
+            : gameState.phase === 'PLAYING'
+              ? 'Target: ' + String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels) + ' parcels'
+              : 'Press Start Game to begin';
+      ctx.fillText(statusNote, x + w / 2, y + 370);
+    }
 
     ctx.restore();
   }
@@ -3861,7 +4210,7 @@
     const w = GAME_CONFIG.worldWidth;
     const h = GAME_CONFIG.worldHeight;
     const cardW = 480;
-    const cardH = 228;
+    const cardH = 246;
     const cardX = (w - cardW) / 2;
     const cardY = (h - cardH) / 2 - 12;
 
@@ -3913,7 +4262,9 @@
     ctx.fillText(
       isTutorial
         ? 'The First Lift mastered! You lifted the water parcel into the upper cistern.'
-        : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
+        : level && level.splitLanes
+          ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
+          : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
       w / 2,
       cardY + 104
     );
@@ -3947,13 +4298,32 @@
       ctx.fillText(stats[i].val, px + pillW / 2, py + 41);
     }
 
-    ctx.fillStyle = pal.sageMuted;
-    ctx.font = '13px "Trebuchet MS", sans-serif';
-    ctx.fillText(
-      'Press "Restart" in the top bar to replay Level ' + (level ? level.id : 1),
-      w / 2,
-      cardY + 204
-    );
+    const nextLvl = gameState.levels[gameState.activeLevelIndex + 1];
+    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 2) {
+      const btnW = 280;
+      const btnH = 36;
+      const btnX = (w - btnW) / 2;
+      const btnY = cardY + 188;
+      ctx.fillStyle = '#2b7a50';
+      ctx.strokeStyle = pal.emerald;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      traceRoundedRect(ctx, btnX, btnY, btnW, btnH, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f6fff8';
+      ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
+      ctx.fillText('Next: Level ' + nextLvl.id + ' — ' + nextLvl.title + ' →', w / 2, btnY + 23);
+    } else {
+      ctx.fillStyle = pal.sageMuted;
+      ctx.font = '13px "Trebuchet MS", sans-serif';
+      ctx.fillText(
+        'Press "Restart" or choose a stage in the top bar',
+        w / 2,
+        cardY + 210
+      );
+    }
 
     ctx.restore();
   }
@@ -4154,7 +4524,7 @@
     const w = GAME_CONFIG.worldWidth;
     const h = GAME_CONFIG.worldHeight;
     const cardW = 480;
-    const cardH = 228;
+    const cardH = 246;
     const cardX = (w - cardW) / 2;
     const cardY = (h - cardH) / 2 - 12;
 
@@ -4177,27 +4547,38 @@
     traceRoundedRect(ctx, cardX + 8, cardY + 8, cardW - 16, cardH - 16, 12);
     ctx.stroke();
 
+    const isTimeout = gameState.loseReason === 'TIME_UP';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ff8a95';
     ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
-    ctx.fillText('HAZARD LIMIT REACHED', w / 2, cardY + 38);
+    ctx.fillText(
+      isTimeout ? 'CONSERVATORY TIMER EXPIRED' : 'HAZARD LIMIT REACHED',
+      w / 2,
+      cardY + 38
+    );
 
     ctx.fillStyle = pal.parchment;
     ctx.font = 'bold 27px Georgia, serif';
-    ctx.fillText('Contamination Critical', w / 2, cardY + 74);
+    ctx.fillText(
+      isTimeout ? "Time's Up!" : 'Contamination Critical',
+      w / 2,
+      cardY + 74
+    );
 
     ctx.fillStyle = '#e5b3ff';
     ctx.font = 'italic 15px Georgia, serif';
     ctx.fillText(
-      'Spore levels reached 100% — shelter in Safe Zones during surges',
+      isTimeout
+        ? 'The split cisterns were not filled before dusk — try aligning faster!'
+        : 'Spore levels reached 100% — shelter in Safe Zones during surges',
       w / 2,
       cardY + 104
     );
 
     const stats = [
-      { label: 'TIME', val: formatTimer(gameState.elapsedSeconds) },
+      { label: 'TIME', val: gameState.timeLimit > 0 ? '00:00' : formatTimer(gameState.elapsedSeconds) },
       { label: 'DELIVERED', val: String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels) },
-      { label: 'SPORES', val: '100%' }
+      { label: 'SPORES', val: String(Math.round(gameState.contamination)) + '%' }
     ];
     const pillW = 126;
     const pillGap = 16;
@@ -4356,6 +4737,7 @@
   }
 
   function renderFooterPrompt(ctx) {
+    const level = gameState.levels[gameState.activeLevelIndex];
     const pal = GAME_CONFIG.palette;
     const w = GAME_CONFIG.worldWidth;
 
@@ -4369,8 +4751,12 @@
     ctx.font = '12px "Trebuchet MS", sans-serif';
 
     const message = gameState.mechanism.selected
-      ? 'Wheel Selected: A/D or Drag to lift Water Parcels • Space: Jump • Esc/Click outside: Move'
-      : 'Move: A/D or Arrows • Jump: Space • Click or Drag Wheel to Rotate & Lift Parcels';
+      ? (level && level.splitLanes
+        ? 'Wheel Selected: Rotate D → for West Cistern • Rotate A ← for East Cistern • Esc: Move'
+        : 'Wheel Selected: A/D or Drag to lift Water Parcels • Space: Jump • Esc/Click outside: Move')
+      : (level && level.splitLanes
+        ? 'Split Conservatory: Align both lanes (W & E) before timer ends • Shelter in Safe Zones'
+        : 'Move: A/D or Arrows • Jump: Space • Click or Drag Wheel to Rotate & Lift Parcels');
 
     ctx.fillText(message, w / 2, 567);
     ctx.restore();
@@ -4980,7 +5366,9 @@
     gameState.stageEl = document.getElementById('canvas-stage');
     gameState.hud = {
       levelEl: document.getElementById('hud-level'),
+      levelSelectEl: document.getElementById('hud-level-select'),
       timerEl: document.getElementById('hud-timer'),
+      timerPillEl: document.getElementById('hud-timer-pill'),
       waterEl: document.getElementById('hud-water'),
       targetEl: document.getElementById('hud-target'),
       contamEl: document.getElementById('hud-contam'),
@@ -5009,6 +5397,8 @@
     initGame: initGame,
     startGame: startGame,
     restartGame: restartGame,
+    selectLevel: selectLevel,
+    nextLevel: nextLevel,
     selectMechanism: selectMechanism,
     getStateSnapshot: function () {
       const level = gameState.levels[gameState.activeLevelIndex];
@@ -5019,13 +5409,21 @@
         levelTitle: level ? level.title : '',
         difficulty: level ? level.difficulty : 'Normal',
         isTutorial: Boolean(level && level.isTutorial),
-        timer: formatTimer(gameState.elapsedSeconds),
+        splitLanes: Boolean(level && level.splitLanes),
+        timeLimit: gameState.timeLimit,
+        remainingSeconds: gameState.timeLimit > 0
+          ? Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedSeconds))
+          : 0,
+        timer: gameState.timeLimit > 0
+          ? formatTimer(Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedSeconds)))
+          : formatTimer(gameState.elapsedSeconds),
         waterCount: gameState.waterCount,
         collectedWater: gameState.collectedWater,
         deliveredCount: gameState.deliveredCount,
         targetParcels: gameState.targetParcels,
         levelCompleted: gameState.levelCompleted,
         levelLost: gameState.levelLost,
+        loseReason: gameState.loseReason,
         contamination: Math.round(gameState.contamination * 100) / 100,
         sporeCycleState: gameState.sporeCycleState,
         playerInSafeZone: gameState.playerInSafeZone,
@@ -5077,7 +5475,8 @@
             label: cp.label,
             x: cp.x,
             y: cp.y,
-            collectedCount: cp.collectedCount
+            collectedCount: cp.collectedCount,
+            targetCount: cp.targetCount
           };
         }),
         score: gameState.score,
