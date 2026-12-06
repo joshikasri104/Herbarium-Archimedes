@@ -97,7 +97,32 @@
         exposureRate: 24
       }
     },
-    { id: 3, code: 'III',  title: 'Siphon Root',         specimen: 'Nymphaea alba',        difficulty: 'Normal', isTutorial: false, grid: { cols: 6, rows: 6 }, water: 10, maxParcels: 4, timeLimit: 150, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 5, 'left-siphon': 5 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
+    {
+      id: 3,
+      code: 'III',
+      title: 'Spore Garden',
+      specimen: 'Nymphaea alba',
+      difficulty: 'Medium',
+      isTutorial: false,
+      grid: { cols: 6, rows: 6 },
+      water: 2,
+      maxParcels: 2,
+      timeLimit: 135,
+      cisternIds: ['cistern-funnel', 'left-siphon'],
+      cisternTargets: { 'cistern-funnel': 1, 'left-siphon': 1 },
+      splitLanes: true,
+      denseGarden: true,
+      extraSafePlatforms: true,
+      rotatingHazards: true,
+      enableUnstableTiles: true,
+      enableSporeHazards: true,
+      sporeConfig: {
+        calmDuration: 2.0,
+        warningDuration: 1.8,
+        activeDuration: 7.5,
+        exposureRate: 42
+      }
+    },
     { id: 4, code: 'IV',   title: 'Archimedean Screw',   specimen: 'Vitis vinifera',       difficulty: 'Normal', isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, timeLimit: 165, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 6, 'left-siphon': 6 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
     { id: 5, code: 'V',    title: 'Canopy Fulcrum',      specimen: 'Quercus robur',        difficulty: 'Hard',   isTutorial: false, grid: { cols: 7, rows: 6 }, water: 12, maxParcels: 4, timeLimit: 165, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 6, 'left-siphon': 6 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
     { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', difficulty: 'Hard',   isTutorial: false, grid: { cols: 8, rows: 6 }, water: 14, maxParcels: 4, timeLimit: 180, cisternIds: ['cistern-funnel', 'left-siphon'], cisternTargets: { 'cistern-funnel': 7, 'left-siphon': 7 }, splitLanes: true, enableUnstableTiles: true, enableSporeHazards: true },
@@ -171,6 +196,12 @@
     { id: 'ledge-right',     x: 1204, y: 452, width: 52,   height: 54,  solid: true, visibleLedge: true }
   ]);
 
+  const LEVEL3_SAFE_PLATFORMS = Object.freeze([
+    { id: 'garden-sanctuary-w', x: 124,  y: 356, width: 96, height: 18, solid: true, visibleLedge: true, isSafePlatform: true },
+    { id: 'garden-sanctuary-e', x: 1060, y: 356, width: 96, height: 18, solid: true, visibleLedge: true, isSafePlatform: true },
+    { id: 'garden-canopy-w',    x: 206,  y: 268, width: 88, height: 16, solid: true, visibleLedge: true, isSafePlatform: true },
+    { id: 'garden-canopy-e',    x: 986,  y: 268, width: 88, height: 16, solid: true, visibleLedge: true, isSafePlatform: true }
+  ]);
   /** Unstable floor tile states, timings, and placement blueprints */
   const UNSTABLE_TILE_STATES = Object.freeze({
     INTACT: 'INTACT',
@@ -214,10 +245,31 @@
     { id: 'safe-east',   label: 'SAFE ZONE', x: 1174, y: 404, width: 82,  height: 102 }
   ]);
 
+  const LEVEL3_SAFE_ZONES = Object.freeze([
+    { id: 'safe-plat-w',   label: 'SAFE PLATFORM', x: 126,  y: 292, width: 92, height: 64 },
+    { id: 'safe-plat-e',   label: 'SAFE PLATFORM', x: 1062, y: 292, width: 92, height: 64 },
+    { id: 'safe-canopy-w', label: 'SAFE CANOPY',   x: 208,  y: 204, width: 84, height: 64 },
+    { id: 'safe-canopy-e', label: 'SAFE CANOPY',   x: 988,  y: 204, width: 84, height: 64 }
+  ]);
+
   const SPORE_CLOUD_SPECS = Object.freeze([
     { id: 'spore-west',   pathType: 'patrolX', centerX: 330, centerY: 468, ampX: 185, ampY: 14, speed: 0.95, phase: 0.0,     radius: 38 },
     { id: 'spore-east',   pathType: 'patrolX', centerX: 950, centerY: 468, ampX: 185, ampY: 14, speed: 0.95, phase: Math.PI, radius: 38 },
     { id: 'spore-canopy', pathType: 'figure8', centerX: 640, centerY: 358, ampX: 295, ampY: 36, speed: 0.72, phase: 0.4,     radius: 34 }
+  ]);
+
+  const SPORE_CLOUD_SPECS_GARDEN = Object.freeze([
+    { id: 'spore-garden-low-w',  pathType: 'patrolX', centerX: 340, centerY: 466, ampX: 210, ampY: 18, speed: 1.25, phase: 0.0,     radius: 40 },
+    { id: 'spore-garden-low-e',  pathType: 'patrolX', centerX: 940, centerY: 466, ampX: 210, ampY: 18, speed: 1.25, phase: Math.PI, radius: 40 },
+    { id: 'spore-garden-mid-c',  pathType: 'figure8', centerX: 640, centerY: 350, ampX: 330, ampY: 42, speed: 0.98, phase: 0.5,     radius: 36 },
+    { id: 'spore-garden-high-c', pathType: 'figure8', centerX: 640, centerY: 244, ampX: 390, ampY: 34, speed: 1.08, phase: 2.2,     radius: 34 }
+  ]);
+
+  const ROTATING_MECHANISM_SPECS = Object.freeze([
+    { id: 'west-sluice-rotor',   label: 'W-SLUICE', x: 522,  y: 288, radius: 23, speed: 1.3,  phase: 0.0, isSluice: true,  cpId: 'left-siphon' },
+    { id: 'east-sluice-rotor',   label: 'E-SLUICE', x: 758,  y: 288, radius: 23, speed: -1.4, phase: 1.2, isSluice: true,  cpId: 'cistern-funnel' },
+    { id: 'west-canopy-turbine', label: 'TURBINE W', x: 250, y: 152, radius: 28, speed: 1.75, phase: 0.4, isSluice: false, cpId: null },
+    { id: 'east-canopy-turbine', label: 'TURBINE E', x: 1030, y: 152, radius: 28, speed: -1.75, phase: 1.8, isSluice: false, cpId: null }
   ]);
 
   /** Calibration and alignment constants for the Archimedes mechanism */
@@ -410,6 +462,8 @@
     waterCollectionPoints: [],
     unstableTiles: [],
     tileDebris: [],
+    rotatingMechanisms: [],
+    gateWaitCooldown: 0,
     liftFeedbacks: [],
     solidCollisionsResolved: 0,
     score: 0,
@@ -486,10 +540,13 @@
         cisternIds: Array.isArray(bp.cisternIds) ? bp.cisternIds.slice() : ['cistern-funnel', 'left-siphon'],
         cisternTargets: bp.cisternTargets ? Object.assign({}, bp.cisternTargets) : null,
         splitLanes: Boolean(bp.splitLanes),
+        denseGarden: Boolean(bp.denseGarden),
+        extraSafePlatforms: Boolean(bp.extraSafePlatforms),
+        rotatingHazards: Boolean(bp.rotatingHazards),
         enableUnstableTiles: bp.enableUnstableTiles !== false,
         enableSporeHazards: bp.enableSporeHazards !== false,
         sporeConfig: bp.sporeConfig ? Object.assign({}, bp.sporeConfig) : null,
-        unlocked: index <= 1,
+        unlocked: index <= 2,
         completed: false
       };
     });
@@ -753,11 +810,36 @@
   }
 
   /**
+   * Return static solid conservatory platforms for the active level.
+   * Level 3 includes elevated safe canopy platforms.
+   * @returns {Array<Object>}
+   */
+  function getActiveBasePlatforms() {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (level && level.extraSafePlatforms) {
+      return CONSERVATORY_PLATFORMS.concat(LEVEL3_SAFE_PLATFORMS);
+    }
+    return CONSERVATORY_PLATFORMS.slice();
+  }
+
+  /**
+   * Return active Safe Zone sanctuary regions for the current level.
+   * @returns {Array<Object>}
+   */
+  function getActiveSafeZones() {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    if (level && level.extraSafePlatforms) {
+      return SAFE_ZONES.concat(LEVEL3_SAFE_ZONES);
+    }
+    return SAFE_ZONES.slice();
+  }
+
+  /**
    * Return all currently solid collidable surfaces (normal platforms + intact/warning unstable tiles).
    * @returns {Array<Object>}
    */
   function getCollidablePlatforms() {
-    const list = CONSERVATORY_PLATFORMS.slice();
+    const list = getActiveBasePlatforms();
     for (let i = 0; i < gameState.unstableTiles.length; i += 1) {
       const tile = gameState.unstableTiles[i];
       if (tile.collidable) {
@@ -908,7 +990,9 @@
    * @returns {Array<Object>}
    */
   function createSporeClouds() {
-    return SPORE_CLOUD_SPECS.map(function (spec) {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const specs = level && level.denseGarden ? SPORE_CLOUD_SPECS_GARDEN : SPORE_CLOUD_SPECS;
+    return specs.map(function (spec) {
       const pos = getSporeCloudPosition(spec, 0);
       return {
         id: spec.id,
@@ -920,6 +1004,51 @@
         warning: false
       };
     });
+  }
+
+  /**
+   * Reset level-specific auxiliary rotating sluice & canopy turbine mechanisms.
+   */
+  function resetRotatingMechanisms() {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    gameState.gateWaitCooldown = 0;
+    if (!level || !level.rotatingHazards) {
+      gameState.rotatingMechanisms = [];
+      return;
+    }
+    gameState.rotatingMechanisms = ROTATING_MECHANISM_SPECS.map(function (spec) {
+      return {
+        id: spec.id,
+        label: spec.label,
+        x: spec.x,
+        y: spec.y,
+        radius: spec.radius,
+        speed: spec.speed,
+        angle: spec.phase,
+        isSluice: spec.isSluice,
+        cpId: spec.cpId,
+        isOpen: Math.abs(Math.cos(spec.phase)) >= 0.55,
+        blockedPulse: 0
+      };
+    });
+  }
+
+  /**
+   * Update auxiliary rotating sluice gates and canopy turbines.
+   * @param {number} dt
+   */
+  function updateRotatingMechanisms(dt) {
+    if (gameState.gateWaitCooldown > 0) {
+      gameState.gateWaitCooldown = Math.max(0, gameState.gateWaitCooldown - dt);
+    }
+    for (let i = 0; i < gameState.rotatingMechanisms.length; i += 1) {
+      const rotor = gameState.rotatingMechanisms[i];
+      rotor.angle = normalizeAngle(rotor.angle + rotor.speed * dt);
+      rotor.isOpen = Math.abs(Math.cos(rotor.angle)) >= 0.55;
+      if (rotor.blockedPulse > 0) {
+        rotor.blockedPulse = Math.max(0, rotor.blockedPulse - dt);
+      }
+    }
   }
 
   /**
@@ -981,9 +1110,10 @@
     const bounds = getPlayerBounds();
     const centerX = (bounds.left + bounds.right) * 0.5;
     const centerY = (bounds.top + bounds.bottom) * 0.5;
+    const zones = getActiveSafeZones();
 
-    for (let i = 0; i < SAFE_ZONES.length; i += 1) {
-      const sz = SAFE_ZONES[i];
+    for (let i = 0; i < zones.length; i += 1) {
+      const sz = zones[i];
       if (
         centerX >= sz.x &&
         centerX <= sz.x + sz.width &&
@@ -1304,6 +1434,7 @@
     resetWaterSystem();
     resetUnstableTiles();
     resetContaminationSystem();
+    resetRotatingMechanisms();
     syncHud();
   }
 
@@ -2194,6 +2325,25 @@
             continue;
           }
           if (circlesOverlap(parcelCircle, cp.getCollisionCircle())) {
+            const levelRef = gameState.levels[gameState.activeLevelIndex];
+            if (levelRef && levelRef.rotatingHazards) {
+              const sluiceRotor = gameState.rotatingMechanisms.find(function (rm) {
+                return rm.isSluice && rm.cpId === cp.id;
+              });
+              if (sluiceRotor && !sluiceRotor.isOpen) {
+                sluiceRotor.blockedPulse = 0.45;
+                if (gameState.gateWaitCooldown <= 0) {
+                  gameState.gateWaitCooldown = 0.9;
+                  gameState.liftFeedbacks.push({
+                    x: cp.x,
+                    y: cp.y - 16,
+                    text: 'WAIT FOR OPEN SLUICE!',
+                    alpha: 1
+                  });
+                }
+                break;
+              }
+            }
             mech.pourAligned = true;
             tip.arm.hasParcel = false;
             tip.arm.fill = 0;
@@ -2374,6 +2524,7 @@
 
     updatePlayer(dt);
     updateUnstableTiles(dt);
+    updateRotatingMechanisms(dt);
     updateMechanism(dt);
     updateContaminationSystem(dt);
 
@@ -2825,6 +2976,37 @@
     ctx.closePath();
     ctx.fill();
 
+    // Level 3 Spore Garden dense greenhouse backdrop details
+    const levelBg = gameState.levels[gameState.activeLevelIndex];
+    if (levelBg && levelBg.denseGarden) {
+      ctx.globalAlpha = 0.55;
+      drawFernFrond(ctx, 92,  510, -0.24, 2.35, '#1d543a', 0.55);
+      drawFernFrond(ctx, 224, 510, 0.16,  2.15, '#1a4a34', 0.5);
+      drawFernFrond(ctx, 412, 510, -0.1,  1.85, '#194531', 0.42);
+      drawFernFrond(ctx, 868, 510, 0.12,  1.85, '#194531', 0.42);
+      drawFernFrond(ctx, 1054, 510, -0.16, 2.15, '#1a4a34', 0.5);
+      drawFernFrond(ctx, 1188, 510, 0.24,  2.35, '#1d543a', 0.55);
+
+      const gardenMist = ctx.createLinearGradient(0, 120, 0, 510);
+      gardenMist.addColorStop(0, 'rgba(136, 78, 198, 0.14)');
+      gardenMist.addColorStop(0.55, 'rgba(42, 118, 92, 0.16)');
+      gardenMist.addColorStop(1, 'rgba(14, 38, 28, 0.35)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = gardenMist;
+      ctx.fillRect(40, 110, w - 80, 400);
+
+      // Extra hanging botanical spore vines from glass ribs
+      const gardenVines = [
+        { x: 196, y: 24, length: 148, sway: 5, phase: 0.7, leaves: 6, flowerColor: '#d28eff' },
+        { x: 318, y: 24, length: 124, sway: 4, phase: 1.9, leaves: 5, flowerColor: '#7de4fa' },
+        { x: 962, y: 24, length: 126, sway: 4, phase: 1.2, leaves: 5, flowerColor: '#7de4fa' },
+        { x: 1084, y: 24, length: 152, sway: 5, phase: 2.6, leaves: 6, flowerColor: '#d28eff' }
+      ];
+      for (let gv = 0; gv < gardenVines.length; gv += 1) {
+        drawHangingVine(ctx, gardenVines[gv]);
+      }
+    }
+
     ctx.restore();
   }
 
@@ -2951,6 +3133,38 @@
         drawFernFrond(ctx, plant.x, plant.y, plant.angle, plant.scale, plant.tone, 0.94);
       } else {
         drawFloweringBush(ctx, plant.x, plant.y, plant.scale, plant.flowerColor);
+      }
+    }
+
+    // Level 3 Spore Garden dense foreground/midground Nymphaea flora & sanctuary columns
+    const levelMid = gameState.levels[gameState.activeLevelIndex];
+    if (levelMid && levelMid.denseGarden) {
+      const extraPlants = [
+        { type: 'fern', x: 132, y: 506, angle: -0.36, scale: 1.12, tone: '#2d6e49' },
+        { type: 'bush', x: 162, y: 508, scale: 1.05, flowerColor: '#c98aff' },
+        { type: 'fern', x: 282, y: 508, angle: 0.18,  scale: 0.95, tone: '#388559' },
+        { type: 'fern', x: 998, y: 508, angle: -0.18, scale: 0.95, tone: '#388559' },
+        { type: 'bush', x: 1118, y: 508, scale: 1.05, flowerColor: '#c98aff' },
+        { type: 'fern', x: 1148, y: 506, angle: 0.36, scale: 1.12, tone: '#2d6e49' }
+      ];
+      for (let ep = 0; ep < extraPlants.length; ep += 1) {
+        const p = extraPlants[ep];
+        if (p.type === 'fern') {
+          drawFernFrond(ctx, p.x, p.y, p.angle, p.scale, p.tone, 0.92);
+        } else {
+          drawFloweringBush(ctx, p.x, p.y, p.scale, p.flowerColor);
+        }
+      }
+
+      // Wrought-iron botanical trellises supporting upper safe platforms
+      ctx.strokeStyle = 'rgba(138, 168, 146, 0.34)';
+      ctx.lineWidth = 2.5;
+      const trellisX = [172, 250, 1030, 1108];
+      for (let tx = 0; tx < trellisX.length; tx += 1) {
+        ctx.beginPath();
+        ctx.moveTo(trellisX[tx], 284);
+        ctx.lineTo(trellisX[tx], 506);
+        ctx.stroke();
       }
     }
 
@@ -3714,6 +3928,68 @@
   }
 
   /**
+   * Render auxiliary rotating sluice gate rotors and canopy spore turbines (Level 3).
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderRotatingMechanisms(ctx) {
+    if (!gameState.rotatingMechanisms || gameState.rotatingMechanisms.length === 0) {
+      return;
+    }
+    const pal = GAME_CONFIG.palette;
+
+    ctx.save();
+    for (let i = 0; i < gameState.rotatingMechanisms.length; i += 1) {
+      const rotor = gameState.rotatingMechanisms[i];
+      const r = rotor.radius;
+      const isOpen = rotor.isOpen;
+      const isBlocked = rotor.blockedPulse > 0;
+
+      ctx.save();
+      ctx.translate(rotor.x, rotor.y);
+
+      // Outer housing ring
+      ctx.fillStyle = 'rgba(10, 26, 20, 0.85)';
+      ctx.strokeStyle = rotor.isSluice
+        ? (isBlocked ? '#ff7a88' : isOpen ? pal.emerald : '#f4b04c')
+        : 'rgba(176, 128, 232, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotating brass blades / turbine vanes
+      ctx.save();
+      ctx.rotate(rotor.angle);
+      const bladeCount = rotor.isSluice ? 2 : 4;
+      for (let b = 0; b < bladeCount; b += 1) {
+        ctx.rotate((Math.PI * 2) / bladeCount);
+        ctx.fillStyle = rotor.isSluice ? (isOpen ? pal.aqua : pal.brassBright) : '#9c6ade';
+        ctx.beginPath();
+        traceRoundedRect(ctx, -3, -(r - 4), 6, (r - 4) * 2, 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Central brass axle cap
+      ctx.fillStyle = pal.brassBright;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      if (rotor.isSluice) {
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 8.5px "Trebuchet MS", sans-serif';
+        ctx.fillStyle = isBlocked ? '#ff7a88' : isOpen ? pal.emerald : '#f4b04c';
+        ctx.fillText(isOpen ? 'OPEN' : 'WAIT', rotor.x, rotor.y + r + 11);
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
    * Render the central Pressed-Flora Archimedes Water-Lifting Mechanism:
    * stone sump basin, selection/limit protractor, rotation angle readout,
    * rotating axle, 6 botanical arms, water collection points, and parcels.
@@ -3856,13 +4132,14 @@
       brass: true
     });
 
-    // 5. Upper Water Collection Points & Split Delivery Lanes
+    // 5. Upper Water Collection Points, Split Delivery Lanes & Rotating Sluice Mechanisms
     renderWaterDeliveryLanes(ctx);
     renderWaterCollectionContainer(ctx);
     if (gameState.waterCollectionPoints.some(function (pt) { return pt.id === 'left-siphon'; })) {
       renderLeftHydroSiphon(ctx);
     }
     renderWaterCollectionPoints(ctx);
+    renderRotatingMechanisms(ctx);
 
     // 6. Intake alignment reticle(s) at bottom sump gate
     if (level && level.splitLanes) {
@@ -4262,9 +4539,11 @@
     ctx.fillText(
       isTutorial
         ? 'The First Lift mastered! You lifted the water parcel into the upper cistern.'
-        : level && level.splitLanes
-          ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
-          : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
+        : level && level.denseGarden
+          ? 'Spore Garden purified! Both upper cisterns filled through timed routes.'
+          : level && level.splitLanes
+            ? 'Both upper cisterns in ' + level.title + ' are completely filled!'
+            : 'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
       w / 2,
       cardY + 104
     );
@@ -4299,7 +4578,7 @@
     }
 
     const nextLvl = gameState.levels[gameState.activeLevelIndex + 1];
-    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 2) {
+    if (nextLvl && nextLvl.unlocked && nextLvl.id <= 3) {
       const btnW = 280;
       const btnH = 36;
       const btnX = (w - btnW) / 2;
@@ -4339,10 +4618,11 @@
     }
 
     const pal = GAME_CONFIG.palette;
+    const zones = getActiveSafeZones();
 
     ctx.save();
-    for (let i = 0; i < SAFE_ZONES.length; i += 1) {
-      const sz = SAFE_ZONES[i];
+    for (let i = 0; i < zones.length; i += 1) {
+      const sz = zones[i];
       const pulse = 0.5 + 0.5 * Math.sin(gameState.animationTime * 2.5 + i);
 
       // Soft emerald sanctuary dome gradient
@@ -4772,10 +5052,11 @@
    */
   function renderConservatoryPlatforms(ctx) {
     const pal = GAME_CONFIG.palette;
+    const platforms = getActiveBasePlatforms();
 
     ctx.save();
-    for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
-      const plat = CONSERVATORY_PLATFORMS[i];
+    for (let i = 0; i < platforms.length; i += 1) {
+      const plat = platforms[i];
       if (!plat.visibleLedge) {
         continue;
       }
@@ -5410,6 +5691,8 @@
         difficulty: level ? level.difficulty : 'Normal',
         isTutorial: Boolean(level && level.isTutorial),
         splitLanes: Boolean(level && level.splitLanes),
+        denseGarden: Boolean(level && level.denseGarden),
+        rotatingHazards: Boolean(level && level.rotatingHazards),
         timeLimit: gameState.timeLimit,
         remainingSeconds: gameState.timeLimit > 0
           ? Math.max(0, Math.ceil(gameState.timeLimit - gameState.elapsedSeconds))
@@ -5428,8 +5711,19 @@
         sporeCycleState: gameState.sporeCycleState,
         playerInSafeZone: gameState.playerInSafeZone,
         playerInSporeZone: gameState.playerInSporeZone,
-        safeZones: SAFE_ZONES.map(function (sz) {
+        safeZones: getActiveSafeZones().map(function (sz) {
           return { id: sz.id, x: sz.x, y: sz.y, width: sz.width, height: sz.height };
+        }),
+        platformCount: getActiveBasePlatforms().length,
+        rotatingMechanisms: gameState.rotatingMechanisms.map(function (rm) {
+          return {
+            id: rm.id,
+            x: rm.x,
+            y: rm.y,
+            angle: Math.round(rm.angle * 1000) / 1000,
+            isSluice: rm.isSluice,
+            isOpen: rm.isOpen
+          };
         }),
         sporeClouds: gameState.sporeClouds.map(function (c) {
           return {
