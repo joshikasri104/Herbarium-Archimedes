@@ -123,7 +123,7 @@
 
   /**
    * Solid stone conservatory platforms with full AABB collision boundaries.
-   * Each platform's `y` defines its exact walkable top surface.
+   * Normal platforms remain permanently solid and unaffected by unstable tiles.
    */
   const CONSERVATORY_PLATFORMS = Object.freeze([
     { id: 'main-terrace',    x: 18,   y: 506, width: 1244, height: 114, solid: true, visibleLedge: false },
@@ -131,6 +131,26 @@
     { id: 'plat-left-gap',   x: 314,  y: 422, width: 96,   height: 18,  solid: true, visibleLedge: true },
     { id: 'plat-right-gap',  x: 870,  y: 422, width: 96,   height: 18,  solid: true, visibleLedge: true },
     { id: 'ledge-right',     x: 1204, y: 452, width: 52,   height: 54,  solid: true, visibleLedge: true }
+  ]);
+
+  /** Unstable floor tile states, timings, and placement blueprints */
+  const UNSTABLE_TILE_STATES = Object.freeze({
+    INTACT: 'INTACT',
+    WARNING: 'WARNING',
+    COLLAPSED: 'COLLAPSED'
+  });
+
+  const UNSTABLE_TILE_CONFIG = Object.freeze({
+    collapseDelay: 2.0,
+    regenerateDelay: 4.0,
+    debrisGravity: 580
+  });
+
+  const UNSTABLE_TILE_SPECS = Object.freeze([
+    { id: 'unstable-low-west',  x: 416, y: 434, width: 74, height: 16 },
+    { id: 'unstable-low-east',  x: 790, y: 434, width: 74, height: 16 },
+    { id: 'unstable-high-west', x: 318, y: 352, width: 88, height: 16 },
+    { id: 'unstable-high-east', x: 874, y: 352, width: 88, height: 16 }
   ]);
 
   /** Calibration and alignment constants for the Archimedes mechanism */
@@ -300,6 +320,8 @@
     nextParcelId: 1,
     waterParcels: [],
     waterCollectionPoints: [],
+    unstableTiles: [],
+    tileDebris: [],
     liftFeedbacks: [],
     solidCollisionsResolved: 0,
     score: 0,
@@ -571,6 +593,169 @@
   }
 
   /**
+   * Create the separate special unstable floor tile objects.
+   * @returns {Array<Object>}
+   */
+  function createUnstableTiles() {
+    return UNSTABLE_TILE_SPECS.map(function (spec) {
+      return {
+        id: spec.id,
+        x: spec.x,
+        y: spec.y,
+        width: spec.width,
+        height: spec.height,
+        solid: true,
+        isUnstable: true,
+        collidable: true,
+        state: UNSTABLE_TILE_STATES.INTACT,
+        countdown: UNSTABLE_TILE_CONFIG.collapseDelay,
+        regenTimer: 0,
+        warningDustTimer: 0,
+        regrowProgress: 1
+      };
+    });
+  }
+
+  /**
+   * Reset all unstable floor tiles and crumble debris to intact state.
+   */
+  function resetUnstableTiles() {
+    gameState.unstableTiles = createUnstableTiles();
+    gameState.tileDebris = [];
+  }
+
+  /**
+   * Return all currently solid collidable surfaces (normal platforms + intact/warning unstable tiles).
+   * @returns {Array<Object>}
+   */
+  function getCollidablePlatforms() {
+    const list = CONSERVATORY_PLATFORMS.slice();
+    for (let i = 0; i < gameState.unstableTiles.length; i += 1) {
+      const tile = gameState.unstableTiles[i];
+      if (tile.collidable) {
+        list.push(tile);
+      }
+    }
+    return list;
+  }
+
+  /**
+   * Trigger a 2-second warning countdown when the explorer steps onto an intact unstable tile.
+   * @param {Object} tile
+   */
+  function triggerUnstableTile(tile) {
+    if (!tile || !tile.isUnstable || tile.state !== UNSTABLE_TILE_STATES.INTACT) {
+      return;
+    }
+    tile.state = UNSTABLE_TILE_STATES.WARNING;
+    tile.countdown = UNSTABLE_TILE_CONFIG.collapseDelay;
+    tile.warningDustTimer = 0.05;
+  }
+
+  /**
+   * Crumble an unstable tile after its 2-second countdown: remove collision and spawn debris.
+   * @param {Object} tile
+   */
+  function collapseUnstableTile(tile) {
+    tile.state = UNSTABLE_TILE_STATES.COLLAPSED;
+    tile.collidable = false;
+    tile.countdown = 0;
+    tile.regenTimer = UNSTABLE_TILE_CONFIG.regenerateDelay;
+
+    // Spawn tumbling sandstone crumble chunks
+    const chunkColors = ['#7c5838', '#5e4128', '#c48341', '#46301d'];
+    for (let i = 0; i < 10; i += 1) {
+      const frac = (i + 0.5) / 10;
+      gameState.tileDebris.push({
+        x: tile.x + frac * tile.width,
+        y: tile.y + (i % 2) * 7,
+        vx: (frac - 0.5) * 115 + ((i % 3) - 1) * 18,
+        vy: -45 - (i % 3) * 28,
+        size: 5 + (i % 3) * 2.5,
+        angle: i * 0.7,
+        spin: (i % 2 === 0 ? 1 : -1) * (4 + (i % 4) * 1.6),
+        alpha: 1,
+        color: chunkColors[i % chunkColors.length]
+      });
+    }
+
+    spawnDustPuffs(tile.x + tile.width * 0.3, tile.y + 6, 4);
+    spawnDustPuffs(tile.x + tile.width * 0.7, tile.y + 6, 4);
+  }
+
+  /**
+   * Update all unstable floor tiles: 2s countdown, crumble, regeneration, and falling debris.
+   * @param {number} dt
+   */
+  function updateUnstableTiles(dt) {
+    const playerBounds = getPlayerBounds();
+
+    for (let i = 0; i < gameState.unstableTiles.length; i += 1) {
+      const tile = gameState.unstableTiles[i];
+
+      if (tile.regrowProgress < 1) {
+        tile.regrowProgress = Math.min(1, tile.regrowProgress + dt * 3.5);
+      }
+
+      if (tile.state === UNSTABLE_TILE_STATES.WARNING) {
+        tile.countdown = Math.max(0, tile.countdown - dt);
+        tile.warningDustTimer -= dt;
+
+        // Drop warning pebbles & dust while trembling
+        if (tile.warningDustTimer <= 0) {
+          tile.warningDustTimer = 0.16;
+          const offset = ((Math.sin(gameState.animationTime * 19 + i) + 1) * 0.5) * tile.width;
+          gameState.tileDebris.push({
+            x: tile.x + offset,
+            y: tile.y + tile.height,
+            vx: (offset - tile.width / 2) * 0.4,
+            vy: 15,
+            size: 2.8,
+            angle: 0,
+            spin: 3,
+            alpha: 0.85,
+            color: '#c48341'
+          });
+        }
+
+        if (tile.countdown <= 0) {
+          collapseUnstableTile(tile);
+        }
+      } else if (tile.state === UNSTABLE_TILE_STATES.COLLAPSED) {
+        tile.regenTimer = Math.max(0, tile.regenTimer - dt);
+        if (tile.regenTimer <= 0) {
+          // Delay regeneration slightly if the explorer is mid-overlap with the tile's box
+          const playerOverlaps =
+            playerBounds.right > tile.x + 2 &&
+            playerBounds.left < tile.x + tile.width - 2 &&
+            playerBounds.bottom > tile.y + 2 &&
+            playerBounds.top < tile.y + tile.height - 2;
+
+          if (!playerOverlaps) {
+            tile.state = UNSTABLE_TILE_STATES.INTACT;
+            tile.collidable = true;
+            tile.countdown = UNSTABLE_TILE_CONFIG.collapseDelay;
+            tile.regrowProgress = 0;
+          }
+        }
+      }
+    }
+
+    // Update tumbling debris chunks
+    for (let i = gameState.tileDebris.length - 1; i >= 0; i -= 1) {
+      const d = gameState.tileDebris[i];
+      d.vy += UNSTABLE_TILE_CONFIG.debrisGravity * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.angle += d.spin * dt;
+      d.alpha -= dt * 1.15;
+      if (d.y > 530 || d.alpha <= 0) {
+        gameState.tileDebris.splice(i, 1);
+      }
+    }
+  }
+
+  /**
    * Reset all water parcels, collection points, and delivery tracking.
    */
   function resetWaterSystem() {
@@ -728,6 +913,7 @@
     resetPlayer();
     resetMechanism();
     resetWaterSystem();
+    resetUnstableTiles();
     syncHud();
   }
 
@@ -1050,9 +1236,11 @@
       p.vx = 0;
     }
 
+    const activePlatforms = getCollidablePlatforms();
+
     let bounds = getPlayerBounds();
-    for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
-      const plat = CONSERVATORY_PLATFORMS[i];
+    for (let i = 0; i < activePlatforms.length; i += 1) {
+      const plat = activePlatforms[i];
       if (!plat.solid) {
         continue;
       }
@@ -1084,10 +1272,11 @@
 
     const wasOnGround = p.onGround;
     p.onGround = false;
+    let standingPlatform = null;
     bounds = getPlayerBounds();
 
-    for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
-      const plat = CONSERVATORY_PLATFORMS[i];
+    for (let i = 0; i < activePlatforms.length; i += 1) {
+      const plat = activePlatforms[i];
       if (!plat.solid) {
         continue;
       }
@@ -1098,6 +1287,7 @@
           p.y = plat.y;
           p.vy = 0;
           p.onGround = true;
+          standingPlatform = plat;
         } else if (p.vy < 0) {
           p.y = plat.y + plat.height + p.height;
           p.vy = 0;
@@ -1108,17 +1298,23 @@
 
     // Explicit 1px downward ground probe so resting contact stays stable
     if (!p.onGround && p.vy >= 0) {
-      for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
-        const plat = CONSERVATORY_PLATFORMS[i];
+      for (let i = 0; i < activePlatforms.length; i += 1) {
+        const plat = activePlatforms[i];
         const overlapsX = bounds.right > plat.x + 1 && bounds.left < plat.x + plat.width - 1;
         const touchingTop = bounds.bottom >= plat.y - 0.5 && bounds.bottom <= plat.y + 1.5;
         if (overlapsX && touchingTop) {
           p.y = plat.y;
           p.vy = 0;
           p.onGround = true;
+          standingPlatform = plat;
           break;
         }
       }
+    }
+
+    // Trigger 2-second countdown if explorer steps onto an unstable floor tile
+    if (p.onGround && standingPlatform && standingPlatform.isUnstable) {
+      triggerUnstableTile(standingPlatform);
     }
 
     if (!wasOnGround && p.onGround) {
@@ -1651,6 +1847,7 @@
     }
 
     updatePlayer(dt);
+    updateUnstableTiles(dt);
     updateMechanism(dt);
 
     for (let i = 0; i < gameState.spores.length; i += 1) {
@@ -3481,6 +3678,151 @@
   }
 
   /**
+   * Render recognizable cracked amber-sandstone unstable floor tiles,
+   * 2-second warning tremble/countdowns, regeneration ghosts, and crumble debris.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderUnstableTiles(ctx) {
+    ctx.save();
+
+    for (let i = 0; i < gameState.unstableTiles.length; i += 1) {
+      const tile = gameState.unstableTiles[i];
+
+      if (tile.state === UNSTABLE_TILE_STATES.COLLAPSED) {
+        // Dashed ghost silhouette & subtle regeneration progress bar while collapsed
+        const regenProgress =
+          1 - Math.max(0, tile.regenTimer) / UNSTABLE_TILE_CONFIG.regenerateDelay;
+
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = 'rgba(229, 159, 77, 0.32)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        traceRoundedRect(ctx, tile.x, tile.y, tile.width, tile.height, 5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(229, 159, 77, 0.45)';
+        ctx.fillRect(tile.x + 6, tile.y + tile.height - 4, (tile.width - 12) * regenProgress, 2);
+        ctx.restore();
+        continue;
+      }
+
+      const isWarning = tile.state === UNSTABLE_TILE_STATES.WARNING;
+      const warnRatio = isWarning ? 1 - tile.countdown / UNSTABLE_TILE_CONFIG.collapseDelay : 0;
+      const shakeX = isWarning
+        ? Math.sin(gameState.animationTime * 54 + i) * (1.2 + warnRatio * 3.2)
+        : 0;
+      const shakeY = isWarning
+        ? Math.cos(gameState.animationTime * 46 + i) * (0.6 + warnRatio * 1.4)
+        : 0;
+
+      const tx = tile.x + shakeX;
+      const ty = tile.y + shakeY;
+
+      ctx.save();
+      if (tile.regrowProgress < 1) {
+        const cx = tx + tile.width / 2;
+        const cy = ty + tile.height / 2;
+        ctx.translate(cx, cy);
+        ctx.scale(0.6 + 0.4 * tile.regrowProgress, 0.6 + 0.4 * tile.regrowProgress);
+        ctx.translate(-cx, -cy);
+        ctx.globalAlpha = tile.regrowProgress;
+      }
+
+      // Soft drop shadow beneath tile
+      ctx.fillStyle = 'rgba(4, 12, 8, 0.45)';
+      ctx.beginPath();
+      traceRoundedRect(ctx, tx + 2, ty + 4, tile.width, tile.height + 1, 5);
+      ctx.fill();
+
+      // Cracked amber-sandstone body (clearly distinct from solid moss-green platforms)
+      ctx.fillStyle = isWarning
+        ? warnRatio > 0.65
+          ? '#6e3422'
+          : '#664324'
+        : '#543c24';
+      ctx.strokeStyle = isWarning
+        ? warnRatio > 0.65
+          ? '#ff6b52'
+          : '#f4b04c'
+        : '#d69548';
+      ctx.lineWidth = isWarning ? 2 : 1.5;
+
+      ctx.beginPath();
+      traceRoundedRect(ctx, tx, ty, tile.width, tile.height, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Withered amber-ochre top crust (visually signals fragile footing)
+      ctx.fillStyle = isWarning ? '#e5873c' : '#9c6a37';
+      ctx.fillRect(tx + 2, ty + 1, tile.width - 4, 4);
+
+      // Jagged fracture cracks etched across the stone face
+      ctx.strokeStyle = isWarning ? '#ff9f68' : '#24170c';
+      ctx.lineWidth = isWarning ? 1.8 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(tx + tile.width * 0.24, ty + 1);
+      ctx.lineTo(tx + tile.width * 0.3, ty + 8);
+      ctx.lineTo(tx + tile.width * 0.22, ty + tile.height - 1);
+
+      ctx.moveTo(tx + tile.width * 0.66, ty + 1);
+      ctx.lineTo(tx + tile.width * 0.6, ty + 9);
+      ctx.lineTo(tx + tile.width * 0.72, ty + tile.height - 1);
+      ctx.stroke();
+
+      // Small amber hazard diamond emblem in center so player recognizes it immediately
+      const midX = tx + tile.width / 2;
+      const midY = ty + tile.height * 0.58;
+      ctx.fillStyle = isWarning ? '#ffcf70' : '#d69548';
+      ctx.beginPath();
+      ctx.moveTo(midX, midY - 3.5);
+      ctx.lineTo(midX + 4, midY);
+      ctx.lineTo(midX, midY + 3.5);
+      ctx.lineTo(midX - 4, midY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Visual countdown warning bar & timer readout above trembling tile
+      if (isWarning) {
+        const barW = tile.width - 10;
+        const barX = tx + 5;
+        const barY = ty - 11;
+        const remRatio = Math.max(0, tile.countdown / UNSTABLE_TILE_CONFIG.collapseDelay);
+
+        ctx.fillStyle = 'rgba(10, 18, 14, 0.85)';
+        ctx.fillRect(barX, barY, barW, 5);
+        ctx.fillStyle = remRatio < 0.35 ? '#ff6b52' : '#f4b04c';
+        ctx.fillRect(barX, barY, barW * remRatio, 5);
+
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+        ctx.fillStyle = remRatio < 0.35 ? '#ff8b75' : '#ffd485';
+        ctx.fillText(tile.countdown.toFixed(1) + 's', midX, barY - 3);
+      }
+
+      ctx.restore();
+    }
+
+    // Tumbling sandstone crumble debris particles
+    for (let i = 0; i < gameState.tileDebris.length; i += 1) {
+      const d = gameState.tileDebris[i];
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.angle);
+      ctx.globalAlpha = Math.max(0, d.alpha);
+      ctx.fillStyle = d.color;
+      ctx.strokeStyle = '#1d1208';
+      ctx.lineWidth = 1;
+      ctx.fillRect(-d.size / 2, -d.size / 2, d.size, d.size * 0.8);
+      ctx.strokeRect(-d.size / 2, -d.size / 2, d.size, d.size * 0.8);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  /**
    * Find the top Y of the platform directly supporting or below the explorer for shadow projection.
    * @returns {number}
    */
@@ -3488,9 +3830,10 @@
     const p = gameState.player;
     const halfW = p.width / 2;
     let closestY = PLAYER_CONFIG.spawnY;
+    const activePlatforms = getCollidablePlatforms();
 
-    for (let i = 0; i < CONSERVATORY_PLATFORMS.length; i += 1) {
-      const plat = CONSERVATORY_PLATFORMS[i];
+    for (let i = 0; i < activePlatforms.length; i += 1) {
+      const plat = activePlatforms[i];
       const overlaps = p.x + halfW > plat.x && p.x - halfW < plat.x + plat.width;
       if (overlaps && plat.y >= p.y - 2 && plat.y < closestY) {
         closestY = plat.y;
@@ -3834,6 +4177,7 @@
     renderArchimedesMechanism(ctx);
     renderSpecimenPlaque(ctx);
     renderConservatoryPlatforms(ctx);
+    renderUnstableTiles(ctx);
     renderPlayer(ctx);
     renderFooterPrompt(ctx);
     renderForegroundLayer(ctx);
@@ -3939,6 +4283,19 @@
         }),
         solidCollisionsResolved: gameState.solidCollisionsResolved,
         liftFeedbackCount: gameState.liftFeedbacks.length,
+        unstableTiles: gameState.unstableTiles.map(function (t) {
+          return {
+            id: t.id,
+            x: t.x,
+            y: t.y,
+            width: t.width,
+            state: t.state,
+            collidable: t.collidable,
+            countdown: Math.round(t.countdown * 1000) / 1000,
+            regenTimer: Math.round(t.regenTimer * 1000) / 1000
+          };
+        }),
+        tileDebrisCount: gameState.tileDebris.length,
         waterCollectionPoints: gameState.waterCollectionPoints.map(function (cp) {
           return {
             id: cp.id,
