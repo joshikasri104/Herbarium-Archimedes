@@ -173,6 +173,18 @@ body {
   border-color: rgba(125, 228, 250, 0.28);
 }
 
+.hud-target {
+  border-color: rgba(111, 211, 152, 0.34);
+}
+
+.hud-target .hud-icon {
+  color: var(--emerald-glow);
+}
+
+.hud-target .hud-value {
+  color: var(--emerald-glow);
+}
+
 .hud-meta {
   display: flex;
   flex-direction: column;

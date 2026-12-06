@@ -57,14 +57,14 @@
 
   /** 8-level puzzle progression manifest */
   const LEVEL_BLUEPRINTS = Object.freeze([
-    { id: 1, code: 'I',    title: 'Seed Scale',          specimen: 'Ginkgo biloba',        grid: { cols: 5, rows: 5 }, water: 12 },
-    { id: 2, code: 'II',   title: 'Spiral Phyllotaxis',  specimen: 'Helianthus annuus',    grid: { cols: 6, rows: 5 }, water: 14 },
-    { id: 3, code: 'III',  title: 'Siphon Root',         specimen: 'Nymphaea alba',        grid: { cols: 6, rows: 6 }, water: 16 },
-    { id: 4, code: 'IV',   title: 'Archimedean Screw',   specimen: 'Vitis vinifera',       grid: { cols: 7, rows: 6 }, water: 18 },
-    { id: 5, code: 'V',    title: 'Canopy Fulcrum',      specimen: 'Quercus robur',        grid: { cols: 7, rows: 6 }, water: 18 },
-    { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', grid: { cols: 8, rows: 6 }, water: 20 },
-    { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  grid: { cols: 8, rows: 7 }, water: 22 },
-    { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  grid: { cols: 9, rows: 7 }, water: 24 }
+    { id: 1, code: 'I',    title: 'Seed Scale',          specimen: 'Ginkgo biloba',        grid: { cols: 5, rows: 5 }, water: 6 },
+    { id: 2, code: 'II',   title: 'Spiral Phyllotaxis',  specimen: 'Helianthus annuus',    grid: { cols: 6, rows: 5 }, water: 8 },
+    { id: 3, code: 'III',  title: 'Siphon Root',         specimen: 'Nymphaea alba',        grid: { cols: 6, rows: 6 }, water: 10 },
+    { id: 4, code: 'IV',   title: 'Archimedean Screw',   specimen: 'Vitis vinifera',       grid: { cols: 7, rows: 6 }, water: 12 },
+    { id: 5, code: 'V',    title: 'Canopy Fulcrum',      specimen: 'Quercus robur',        grid: { cols: 7, rows: 6 }, water: 12 },
+    { id: 6, code: 'VI',   title: 'Buoyant Spore',       specimen: 'Dryopteris filix-mas', grid: { cols: 8, rows: 6 }, water: 14 },
+    { id: 7, code: 'VII',  title: 'Solar Astrolabe',     specimen: 'Passiflora caerulea',  grid: { cols: 8, rows: 7 }, water: 16 },
+    { id: 8, code: 'VIII', title: 'The Grand Herbarium', specimen: 'Archimedes Specimen',  grid: { cols: 9, rows: 7 }, water: 18 }
   ]);
 
   /** Static conservatory botanical and mechanical prop layout */
@@ -235,8 +235,8 @@
   }
 
   /**
-   * Separate WaterCollectionPoint game object representing a conservatory
-   * receiver (Cistern Funnel or Left Hydro Siphon).
+   * Separate WaterCollectionPoint game object representing an elevated
+   * conservatory water cistern target.
    */
   class WaterCollectionPoint {
     constructor(config) {
@@ -245,8 +245,11 @@
       this.x = config.x;
       this.y = config.y;
       this.radius = config.radius;
+      this.targetCount = config.targetCount || 3;
       this.collectedCount = 0;
       this.pulse = 0;
+      this.deliveryAnimTimer = 0;
+      this.splashDrops = [];
       this.hovered = false;
     }
 
@@ -267,6 +270,7 @@
       levelEl: null,
       timerEl: null,
       waterEl: null,
+      targetEl: null,
       scoreEl: null,
       startBtn: null,
       restartBtn: null
@@ -285,7 +289,11 @@
     animationTime: 0,
     collectedWater: 0,
     waterCount: 0,
-    maxWater: GAME_CONFIG.initialWater,
+    deliveredCount: 0,
+    targetParcels: 6,
+    maxWater: 6,
+    levelCompleted: false,
+    completionBonus: 100,
     waterDeliveryState: DELIVERY_STATES.WAITING,
     deliveryTimer: 0,
     lastDeliveredLabel: '',
@@ -456,17 +464,19 @@
     return [
       new WaterCollectionPoint({
         id: 'cistern-funnel',
-        label: 'Cistern Funnel',
+        label: 'East Upper Cistern',
         x: 776,
         y: 238,
-        radius: 30
+        radius: 30,
+        targetCount: 3
       }),
       new WaterCollectionPoint({
         id: 'left-siphon',
-        label: 'Hydro Siphon',
+        label: 'West Upper Cistern',
         x: 512,
         y: 224,
-        radius: 30
+        radius: 30,
+        targetCount: 3
       })
     ];
   }
@@ -564,8 +574,14 @@
    * Reset all water parcels, collection points, and delivery tracking.
    */
   function resetWaterSystem() {
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const target = level ? level.water : 6;
     gameState.collectedWater = 0;
     gameState.waterCount = 0;
+    gameState.deliveredCount = 0;
+    gameState.targetParcels = target;
+    gameState.maxWater = target;
+    gameState.levelCompleted = false;
     gameState.waterDeliveryState = DELIVERY_STATES.WAITING;
     gameState.deliveryTimer = 0;
     gameState.lastDeliveredLabel = '';
@@ -621,11 +637,15 @@
     if (hud.waterEl) {
       hud.waterEl.textContent = String(gameState.waterCount);
     }
+    if (hud.targetEl) {
+      hud.targetEl.textContent =
+        String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels);
+    }
     if (hud.scoreEl) {
       hud.scoreEl.textContent = String(gameState.score);
     }
     if (hud.startBtn) {
-      hud.startBtn.disabled = gameState.phase === 'PLAYING';
+      hud.startBtn.disabled = gameState.phase === 'PLAYING' || gameState.levelCompleted;
     }
   }
 
@@ -700,7 +720,7 @@
     const level = gameState.levels[gameState.activeLevelIndex];
     gameState.phase = 'IDLE';
     gameState.elapsedSeconds = 0;
-    gameState.maxWater = level ? level.water : GAME_CONFIG.initialWater;
+    gameState.maxWater = level ? level.water : 6;
     gameState.score = 0;
     gameState.tiles = [];
     gameState.ripples = [];
@@ -715,7 +735,7 @@
    * Start gameplay for the active level.
    */
   function startGame() {
-    if (gameState.phase === 'PLAYING') {
+    if (gameState.phase === 'PLAYING' || gameState.levelCompleted) {
       return;
     }
     gameState.phase = 'PLAYING';
@@ -953,7 +973,7 @@
         }
 
         const mech = gameState.mechanism;
-        if (isPointOnMechanism(pt.x, pt.y)) {
+        if (!gameState.levelCompleted && isPointOnMechanism(pt.x, pt.y)) {
           selectMechanism(true);
           mech.isDragging = true;
           mech.dragLastPointerAngle = Math.atan2(pt.y - mech.pivotY, pt.x - mech.pivotX);
@@ -1167,8 +1187,33 @@
   }
 
   /**
+   * Mark the active level as completed when all required water parcels are delivered.
+   */
+  function completeCurrentLevel() {
+    if (gameState.levelCompleted) {
+      return;
+    }
+
+    const level = gameState.levels[gameState.activeLevelIndex];
+    gameState.levelCompleted = true;
+    gameState.phase = 'COMPLETED';
+    gameState.score += gameState.completionBonus;
+
+    if (level) {
+      level.completed = true;
+    }
+    const nextLevel = gameState.levels[gameState.activeLevelIndex + 1];
+    if (nextLevel) {
+      nextLevel.unlocked = true;
+    }
+
+    selectMechanism(false);
+    syncHud();
+  }
+
+  /**
    * Complete delivery of a WaterParcel into an upper WaterCollectionPoint,
-   * updating collected water tracking, delivery state, HUD, score, and visual feedback.
+   * updating delivery counters, splash animations, HUD target progress, and Level 1 completion.
    * @param {WaterParcel} parcel
    * @param {WaterCollectionPoint} cp
    */
@@ -1181,9 +1226,24 @@
 
     cp.collectedCount += parcel.volume;
     cp.pulse = 1;
+    cp.deliveryAnimTimer = 0.85;
+
+    // Spawn celebratory splash droplets for the cistern delivery animation
+    for (let s = 0; s < 8; s += 1) {
+      const spread = (s - 3.5) * 18;
+      cp.splashDrops.push({
+        x: cp.x + (s - 3.5) * 3,
+        y: cp.y - 6,
+        vx: spread,
+        vy: -75 - (s % 3) * 28,
+        radius: 2.2 + (s % 2) * 0.8,
+        alpha: 0.95
+      });
+    }
 
     gameState.collectedWater += parcel.volume;
     gameState.waterCount = gameState.collectedWater;
+    gameState.deliveredCount += parcel.volume;
     gameState.waterDeliveryState = DELIVERY_STATES.DELIVERED;
     gameState.deliveryTimer = 1.65;
     gameState.lastDeliveredLabel = cp.label;
@@ -1193,11 +1253,11 @@
       mech.containerFill = Math.min(0.95, mech.containerFill + 0.14);
     }
 
-    let feedbackText = '+' + String(parcel.volume) + ' WATER LIFTED';
+    let feedbackText = '+' + String(parcel.volume) + ' DELIVERED';
     if (gameState.phase === 'PLAYING') {
       const gained = GAME_CONFIG.pointsPerBloom * parcel.volume;
       gameState.score += gained;
-      feedbackText = '+' + String(parcel.volume) + ' WATER  •  +' + String(gained);
+      feedbackText = '+' + String(parcel.volume) + ' DELIVERED  •  +' + String(gained);
     }
 
     // Dual visual feedback rings + floating celebration banner
@@ -1210,7 +1270,11 @@
       alpha: 1
     });
 
-    syncHud();
+    if (!gameState.levelCompleted && gameState.deliveredCount >= gameState.targetParcels) {
+      completeCurrentLevel();
+    } else {
+      syncHud();
+    }
   }
 
   /**
@@ -1223,11 +1287,24 @@
     const mech = gameState.mechanism;
     const step = (Math.PI * 2) / mech.armCount;
 
-    // Decay collection point reception pulse, delivery timer, and floating lift feedback
+    // Decay cistern reception pulse, delivery animations, and splash particles
     for (let c = 0; c < gameState.waterCollectionPoints.length; c += 1) {
       const cp = gameState.waterCollectionPoints[c];
       if (cp.pulse > 0) {
         cp.pulse = Math.max(0, cp.pulse - dt * 2.2);
+      }
+      if (cp.deliveryAnimTimer > 0) {
+        cp.deliveryAnimTimer = Math.max(0, cp.deliveryAnimTimer - dt);
+      }
+      for (let s = cp.splashDrops.length - 1; s >= 0; s -= 1) {
+        const sd = cp.splashDrops[s];
+        sd.vy += 260 * dt;
+        sd.x += sd.vx * dt;
+        sd.y += sd.vy * dt;
+        sd.alpha -= dt * 1.45;
+        if (sd.alpha <= 0) {
+          cp.splashDrops.splice(s, 1);
+        }
       }
     }
 
@@ -2502,23 +2579,31 @@
     ctx.fill();
     ctx.stroke();
 
+    const cp = gameState.waterCollectionPoints.find(function (pt) {
+      return pt.id === 'cistern-funnel';
+    });
+    const delivered = cp ? cp.collectedCount : 0;
+    const animGlow = cp ? cp.deliveryAnimTimer : 0;
+    const tankFill = Math.max(mech.containerFill, Math.min(1, 0.14 + delivered * 0.22));
+
     // Rippling collected water column inside container
-    if (mech.containerFill > 0) {
+    if (tankFill > 0) {
       ctx.save();
       ctx.beginPath();
       traceRoundedRect(ctx, tankX + 3, tankY + 3, tankW - 6, tankH - 6, 10);
       ctx.clip();
 
-      const waterTop = tankY + tankH - (tankH - 10) * mech.containerFill;
+      const waterTop = tankY + tankH - (tankH - 10) * tankFill;
       const waterGrad = ctx.createLinearGradient(0, waterTop, 0, tankY + tankH);
-      waterGrad.addColorStop(0, pal.aqua);
+      waterGrad.addColorStop(0, animGlow > 0 ? '#b6f6ff' : pal.aqua);
       waterGrad.addColorStop(1, pal.aquaDeep);
 
       ctx.fillStyle = waterGrad;
       ctx.beginPath();
       ctx.moveTo(tankX, tankY + tankH);
       for (let wx = tankX; wx <= tankX + tankW; wx += 6) {
-        const wave = Math.sin(wx * 0.1 + gameState.animationTime * 3.4) * 2.5;
+        const amp = 2.5 + animGlow * 4.5;
+        const wave = Math.sin(wx * 0.1 + gameState.animationTime * 3.8) * amp;
         ctx.lineTo(wx, waterTop + wave);
       }
       ctx.lineTo(tankX + tankW, tankY + tankH);
@@ -2528,7 +2613,7 @@
     }
 
     // Specular glass highlight & brass graduation ticks
-    ctx.fillStyle = 'rgba(220, 250, 255, 0.16)';
+    ctx.fillStyle = animGlow > 0 ? 'rgba(125, 228, 250, 0.28)' : 'rgba(220, 250, 255, 0.16)';
     ctx.fillRect(tankX + 7, tankY + 10, 8, tankH - 20);
 
     ctx.strokeStyle = pal.brassSoft;
@@ -2543,27 +2628,26 @@
 
     // Label plaque on container base
     ctx.fillStyle = 'rgba(8, 22, 16, 0.92)';
-    ctx.strokeStyle = pal.brassSoft;
+    ctx.strokeStyle = animGlow > 0 ? pal.emerald : pal.brassSoft;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
-    traceRoundedRect(ctx, tankX - 6, tankY + tankH + 8, tankW + 12, 34, 7);
+    traceRoundedRect(ctx, tankX - 8, tankY + tankH + 8, tankW + 16, 34, 7);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = pal.brass;
-    ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
-    ctx.fillText('COLLECTION', tankX + tankW / 2, tankY + tankH + 21);
+    ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('EAST CISTERN', tankX + tankW / 2, tankY + tankH + 21);
     ctx.fillStyle = pal.aqua;
     ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
-    ctx.fillText('LIFTED: ' + String(mech.liftedCount), tankX + tankW / 2, tankY + tankH + 35);
+    ctx.fillText('DELIVERED: ' + String(delivered), tankX + tankW / 2, tankY + tankH + 35);
 
     ctx.restore();
   }
 
   /**
-   * Render the Upper-Left Brass Botanical Hydro Siphon (WaterCollectionPoint #2 at -155 deg).
-   * Feeds collected water visually toward the Hydro-Vessel.
+   * Render the Elevated West Botanical Water Cistern (WaterCollectionPoint #2 at -155 deg).
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderLeftHydroSiphon(ctx) {
@@ -2574,6 +2658,12 @@
     const cx = cp ? cp.x : 512;
     const cy = cp ? cp.y : 224;
     const pulse = cp ? cp.pulse : 0;
+    const animGlow = cp ? cp.deliveryAnimTimer : 0;
+    const delivered = cp ? cp.collectedCount : 0;
+    const tankW = 58;
+    const tankH = 104;
+    const tankX = cx - tankW / 2 - 4;
+    const tankY = cy + 20;
 
     ctx.save();
 
@@ -2581,66 +2671,97 @@
     ctx.strokeStyle = pal.ironHighlight;
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(cx - 12, cy + 20);
-    ctx.lineTo(cx - 20, 466);
+    ctx.moveTo(tankX + tankW / 2, tankY + tankH);
+    ctx.lineTo(tankX + tankW / 2 - 6, 466);
     ctx.stroke();
 
     // Copper siphon tube curving toward lower left aqueduct
     ctx.strokeStyle = pal.brassDark;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(cx - 12, cy + 20);
-    ctx.quadraticCurveTo(cx - 46, cy + 72, cx - 38, 424);
+    ctx.moveTo(tankX + 8, tankY + tankH - 16);
+    ctx.quadraticCurveTo(tankX - 24, tankY + tankH + 14, tankX - 10, 424);
     ctx.stroke();
 
     ctx.strokeStyle = pal.brass;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(cx - 12, cy + 20);
-    ctx.quadraticCurveTo(cx - 46, cy + 72, cx - 38, 424);
+    ctx.moveTo(tankX + 8, tankY + tankH - 17);
+    ctx.quadraticCurveTo(tankX - 24, tankY + tankH + 13, tankX - 10, 424);
     ctx.stroke();
 
-    // Brass lotus catch-cup
+    // Brass flared catch-funnel
     ctx.fillStyle = '#4e3b18';
-    ctx.strokeStyle = pulse > 0.1 ? pal.emerald : pal.brassBright;
+    ctx.strokeStyle = pulse > 0.1 || animGlow > 0 ? pal.emerald : pal.brassBright;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(cx - 24, cy - 10);
-    ctx.lineTo(cx + 22, cy - 10);
-    ctx.lineTo(cx + 12, cy + 20);
-    ctx.lineTo(cx - 16, cy + 20);
+    ctx.moveTo(cx - 32, cy - 10);
+    ctx.lineTo(cx + 24, cy - 10);
+    ctx.lineTo(tankX + tankW - 8, tankY);
+    ctx.lineTo(tankX + 8, tankY);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Shimmering aqua pool inside siphon cup
-    ctx.fillStyle = pal.aquaMid;
+    // Elevated glass cistern tank
+    ctx.fillStyle = 'rgba(5, 18, 14, 0.88)';
+    ctx.strokeStyle = pal.brass;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(cx - 1, cy - 8, 18, 4.5, 0, 0, Math.PI * 2);
+    traceRoundedRect(ctx, tankX, tankY, tankW, tankH, 11);
     ctx.fill();
+    ctx.stroke();
 
-    // Mini count readout
-    ctx.fillStyle = 'rgba(8, 22, 16, 0.9)';
-    ctx.strokeStyle = pal.brassSoft;
-    ctx.lineWidth = 1.2;
+    // Rippling water column inside West Cistern
+    const fillRatio = Math.min(1, 0.14 + delivered * 0.22);
+    ctx.save();
     ctx.beginPath();
-    traceRoundedRect(ctx, cx - 32, cy + 26, 56, 26, 6);
+    traceRoundedRect(ctx, tankX + 3, tankY + 3, tankW - 6, tankH - 6, 9);
+    ctx.clip();
+
+    const waterTop = tankY + tankH - (tankH - 10) * fillRatio;
+    const wGrad = ctx.createLinearGradient(0, waterTop, 0, tankY + tankH);
+    wGrad.addColorStop(0, animGlow > 0 ? '#b6f6ff' : pal.aqua);
+    wGrad.addColorStop(1, pal.aquaDeep);
+    ctx.fillStyle = wGrad;
+    ctx.beginPath();
+    ctx.moveTo(tankX, tankY + tankH);
+    for (let wx = tankX; wx <= tankX + tankW; wx += 6) {
+      const amp = 2 + animGlow * 4;
+      const wave = Math.sin(wx * 0.1 + gameState.animationTime * 3.6) * amp;
+      ctx.lineTo(wx, waterTop + wave);
+    }
+    ctx.lineTo(tankX + tankW, tankY + tankH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = animGlow > 0 ? 'rgba(125, 228, 250, 0.28)' : 'rgba(220, 250, 255, 0.15)';
+    ctx.fillRect(tankX + 6, tankY + 8, 7, tankH - 16);
+
+    // Label plaque on West Cistern base
+    ctx.fillStyle = 'rgba(8, 22, 16, 0.92)';
+    ctx.strokeStyle = animGlow > 0 ? pal.emerald : pal.brassSoft;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    traceRoundedRect(ctx, tankX - 8, tankY + tankH + 8, tankW + 16, 34, 7);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = pal.brass;
-    ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
-    ctx.fillText('SIPHON', cx - 4, cy + 37);
+    ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
+    ctx.fillText('WEST CISTERN', tankX + tankW / 2, tankY + tankH + 21);
     ctx.fillStyle = pal.aqua;
-    ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
-    ctx.fillText(String(cp ? cp.collectedCount : 0), cx - 4, cy + 49);
+    ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+    ctx.fillText('DELIVERED: ' + String(delivered), tankX + tankW / 2, tankY + tankH + 35);
 
     ctx.restore();
   }
 
   /**
-   * Render all separate WaterCollectionPoint receivers with alignment & pulse rings.
+   * Render visible water delivery target beacons, alignment rings,
+   * and successful delivery splash animations above all upper cisterns.
    * @param {CanvasRenderingContext2D} ctx
    */
   function renderWaterCollectionPoints(ctx) {
@@ -2649,14 +2770,54 @@
     ctx.save();
     for (let i = 0; i < gameState.waterCollectionPoints.length; i += 1) {
       const cp = gameState.waterCollectionPoints[i];
-      const breathe = 0.5 + 0.5 * Math.sin(gameState.animationTime * 3 + i);
-      const ringRadius = cp.radius - 4 + cp.pulse * 8;
+      const breathe = 0.5 + 0.5 * Math.sin(gameState.animationTime * 3.2 + i);
+      const ringRadius = cp.radius - 4 + cp.pulse * 9;
+      const isAnimating = cp.deliveryAnimTimer > 0;
 
-      ctx.strokeStyle = cp.pulse > 0.08 ? pal.emerald : 'rgba(125, 228, 250, ' + (0.28 + breathe * 0.25) + ')';
-      ctx.lineWidth = cp.pulse > 0.08 ? 2.6 : 1.6;
+      // Outer concentric target ring
+      ctx.strokeStyle = isAnimating
+        ? pal.emerald
+        : 'rgba(125, 228, 250, ' + (0.34 + breathe * 0.3) + ')';
+      ctx.lineWidth = isAnimating ? 3 : 1.8;
       ctx.beginPath();
       ctx.arc(cp.x, cp.y, ringRadius, 0, Math.PI * 2);
       ctx.stroke();
+
+      // Visible pulsing "TARGET" beacon chevron above each cistern funnel
+      const bob = Math.sin(gameState.animationTime * 4 + i) * 3;
+      const beaconY = cp.y - 36 + bob;
+      ctx.fillStyle = isAnimating ? pal.emerald : pal.brassBright;
+      ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(isAnimating ? 'DELIVERED!' : 'TARGET', cp.x, beaconY - 8);
+
+      ctx.strokeStyle = isAnimating ? pal.emerald : pal.brassBright;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cp.x - 6, beaconY - 4);
+      ctx.lineTo(cp.x, beaconY + 2);
+      ctx.lineTo(cp.x + 6, beaconY - 4);
+      ctx.stroke();
+
+      // Delivery glow beam & celebratory splash droplets
+      if (isAnimating) {
+        const beamAlpha = Math.min(0.45, cp.deliveryAnimTimer * 0.55);
+        const beamGrad = ctx.createLinearGradient(cp.x, cp.y - 54, cp.x, cp.y + 12);
+        beamGrad.addColorStop(0, 'rgba(111, 211, 152, 0)');
+        beamGrad.addColorStop(1, 'rgba(125, 228, 250, ' + beamAlpha + ')');
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(cp.x - 16, cp.y - 54, 32, 66);
+      }
+
+      for (let s = 0; s < cp.splashDrops.length; s += 1) {
+        const sd = cp.splashDrops[s];
+        ctx.globalAlpha = Math.max(0, sd.alpha);
+        ctx.fillStyle = '#c8f8ff';
+        ctx.beginPath();
+        ctx.arc(sd.x, sd.y, sd.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
@@ -3125,26 +3286,123 @@
     ctx.stroke();
 
     ctx.fillStyle =
-      gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED
-        ? pal.aqua
-        : gameState.phase === 'PLAYING'
-          ? pal.emerald
-          : pal.brass;
+      gameState.levelCompleted
+        ? pal.emerald
+        : gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED
+          ? pal.aqua
+          : gameState.phase === 'PLAYING'
+            ? pal.emerald
+            : pal.brass;
     ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
-    const statusHeading = 'DELIVERY: ' + gameState.waterDeliveryState;
+    const statusHeading = gameState.levelCompleted
+      ? 'LEVEL 1 COMPLETE!'
+      : 'DELIVERY: ' + gameState.waterDeliveryState;
     ctx.fillText(statusHeading, x + w / 2, y + 346);
 
     ctx.fillStyle = pal.parchment;
     ctx.font = '12px Georgia, serif';
-    const statusNote =
-      gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED && gameState.lastDeliveredLabel
+    const statusNote = gameState.levelCompleted
+      ? 'All ' + String(gameState.targetParcels) + ' parcels delivered!'
+      : gameState.waterDeliveryState === DELIVERY_STATES.DELIVERED && gameState.lastDeliveredLabel
         ? 'Delivered to ' + gameState.lastDeliveredLabel
         : gameState.mechanism.selected
           ? 'A/D or Drag to rotate • Esc/Click out'
           : gameState.phase === 'PLAYING'
-            ? 'Click wheel to align water parcels'
+            ? 'Target: ' + String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels) + ' parcels'
             : 'Press Start Game to begin';
     ctx.fillText(statusNote, x + w / 2, y + 370);
+
+    ctx.restore();
+  }
+
+  /**
+   * Render celebratory Level 1 completion message overlay when all target parcels are delivered.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  function renderLevelCompletionOverlay(ctx) {
+    if (!gameState.levelCompleted) {
+      return;
+    }
+
+    const level = gameState.levels[gameState.activeLevelIndex];
+    const pal = GAME_CONFIG.palette;
+    const w = GAME_CONFIG.worldWidth;
+    const h = GAME_CONFIG.worldHeight;
+    const cardW = 480;
+    const cardH = 228;
+    const cardX = (w - cardW) / 2;
+    const cardY = (h - cardH) / 2 - 12;
+
+    ctx.save();
+
+    // Soft conservatory dim scrim
+    ctx.fillStyle = 'rgba(4, 14, 10, 0.58)';
+    ctx.fillRect(0, 0, w, h);
+
+    // Ornate botanical completion plaque
+    ctx.fillStyle = 'rgba(10, 28, 20, 0.96)';
+    ctx.strokeStyle = pal.brassBright;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = pal.emeraldSoft;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    traceRoundedRect(ctx, cardX + 8, cardY + 8, cardW - 16, cardH - 16, 12);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = pal.emerald;
+    ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+    ctx.fillText('CONSERVATORY MILESTONE ACHIEVED', w / 2, cardY + 38);
+
+    ctx.fillStyle = pal.parchment;
+    ctx.font = 'bold 28px Georgia, serif';
+    ctx.fillText('Level ' + (level ? level.id : 1) + ' Complete!', w / 2, cardY + 74);
+
+    ctx.fillStyle = pal.brassBright;
+    ctx.font = 'italic 15px Georgia, serif';
+    ctx.fillText(
+      'All ' + String(gameState.targetParcels) + ' required water parcels delivered to the upper cisterns',
+      w / 2,
+      cardY + 104
+    );
+
+    // Summary stat pills inside completion modal
+    const stats = [
+      { label: 'TIME', val: formatTimer(gameState.elapsedSeconds) },
+      { label: 'DELIVERED', val: String(gameState.deliveredCount) + ' / ' + String(gameState.targetParcels) },
+      { label: 'SCORE', val: String(gameState.score) }
+    ];
+    const pillW = 126;
+    const pillGap = 16;
+    const startX = w / 2 - (stats.length * pillW + (stats.length - 1) * pillGap) / 2;
+    for (let i = 0; i < stats.length; i += 1) {
+      const px = startX + i * (pillW + pillGap);
+      const py = cardY + 124;
+      ctx.fillStyle = 'rgba(16, 42, 30, 0.9)';
+      ctx.strokeStyle = pal.brassSoft;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      traceRoundedRect(ctx, px, py, pillW, 52, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = pal.sageMuted;
+      ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(stats[i].label, px + pillW / 2, py + 20);
+
+      ctx.fillStyle = i === 1 ? pal.aqua : pal.parchment;
+      ctx.font = 'bold 16px "Trebuchet MS", sans-serif';
+      ctx.fillText(stats[i].val, px + pillW / 2, py + 41);
+    }
+
+    ctx.fillStyle = pal.sageMuted;
+    ctx.font = '13px "Trebuchet MS", sans-serif';
+    ctx.fillText('Press "Restart" in the top bar to replay Level 1', w / 2, cardY + 204);
 
     ctx.restore();
   }
@@ -3579,6 +3837,7 @@
     renderPlayer(ctx);
     renderFooterPrompt(ctx);
     renderForegroundLayer(ctx);
+    renderLevelCompletionOverlay(ctx);
 
     ctx.restore();
   }
@@ -3628,6 +3887,7 @@
       levelEl: document.getElementById('hud-level'),
       timerEl: document.getElementById('hud-timer'),
       waterEl: document.getElementById('hud-water'),
+      targetEl: document.getElementById('hud-target'),
       scoreEl: document.getElementById('hud-score'),
       startBtn: document.getElementById('btn-start'),
       restartBtn: document.getElementById('btn-restart')
@@ -3661,6 +3921,9 @@
         timer: formatTimer(gameState.elapsedSeconds),
         waterCount: gameState.waterCount,
         collectedWater: gameState.collectedWater,
+        deliveredCount: gameState.deliveredCount,
+        targetParcels: gameState.targetParcels,
+        levelCompleted: gameState.levelCompleted,
         waterDeliveryState: gameState.waterDeliveryState,
         waterParcels: gameState.waterParcels.map(function (p) {
           return {
