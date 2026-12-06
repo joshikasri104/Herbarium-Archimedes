@@ -1095,7 +1095,6 @@
     liftFeedbacks: [],
     solidCollisionsResolved: 0,
     score: 0,
-    tiles: [],
     ripples: [],
     dustPuffs: [],
     spores: [],
@@ -1113,7 +1112,6 @@
       backdropKey: '',
       backdropCacheHits: 0
     },
-    hoveredTile: null,
     keys: {
       left: false,
       right: false,
@@ -2994,10 +2992,6 @@
     return null;
   }
 
-  function isPointOnMechanism(wx, wy) {
-    return Boolean(findMechanismAtPoint(wx, wy));
-  }
-
   /**
    * Format elapsed seconds into MM:SS for the HUD timer.
    * @param {number} totalSeconds
@@ -4040,9 +4034,7 @@
     gameState.timeLimit = level && typeof level.timeLimit === 'number' ? level.timeLimit : 0;
     gameState.maxWater = level ? level.water : 6;
     gameState.score = 0;
-    gameState.tiles = [];
     gameState.ripples = [];
-    gameState.hoveredTile = null;
     gameState.vfx.interactionBursts = [];
     gameState.vfx.celebrationParticles = [];
     gameState.vfx.defeatParticles = [];
@@ -4200,51 +4192,6 @@
       x: (cssX - vp.offsetX) / vp.scale,
       y: (cssY - vp.offsetY) / vp.scale
     };
-  }
-
-  /**
-   * Find which tile (if any) lies at the given world coordinate.
-   * @param {number} wx
-   * @param {number} wy
-   * @returns {Object|null}
-   */
-  function findTileAt(wx, wy) {
-    const level = gameState.levels[gameState.activeLevelIndex];
-    if (!level) {
-      return null;
-    }
-
-    const layout = getGridLayout(level);
-    for (let i = 0; i < gameState.tiles.length; i += 1) {
-      const tile = gameState.tiles[i];
-      const tx = layout.x + tile.col * (layout.tileSize + layout.gap);
-      const ty = layout.y + tile.row * (layout.tileSize + layout.gap);
-      if (wx >= tx && wx <= tx + layout.tileSize && wy >= ty && wy <= ty + layout.tileSize) {
-        return tile;
-      }
-    }
-    return null;
-  }
-
-  /**
-   * Irrigate an unbloomed tile when playing to preview live botanical interactivity.
-   * @param {Object} tile
-   */
-  function activateTile(tile) {
-    if (!tile || tile.bloomed || gameState.phase !== 'PLAYING' || gameState.waterCount <= 0) {
-      return;
-    }
-
-    const level = gameState.levels[gameState.activeLevelIndex];
-    const layout = getGridLayout(level);
-    const cx = layout.x + tile.col * (layout.tileSize + layout.gap) + layout.tileSize / 2;
-    const cy = layout.y + tile.row * (layout.tileSize + layout.gap) + layout.tileSize / 2;
-
-    tile.bloomed = true;
-    gameState.waterCount -= 1;
-    gameState.score += GAME_CONFIG.pointsPerBloom;
-    gameState.ripples.push({ x: cx, y: cy, radius: 6, alpha: 0.9 });
-    syncHud();
   }
 
   /**
