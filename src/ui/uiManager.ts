@@ -89,6 +89,8 @@ export class UiManager {
     const purityPct = carried ? Math.round(carried.purity * 100) : -1;
     const delivered = sim.presses.reduce((a, p) => a + p.deliveredVolume, 0);
     const required = sim.presses.reduce((a, p) => a + p.requiredVolume, 0);
+    const screwKey = sim.screws.map((s) => `${s.id}:${s.aligned ? 1 : 0}`).join(',');
+    const basinKey = sim.basins.map((b) => `${b.id}:${b.waterHeight.toFixed(1)}:${b.aligned ? 1 : 0}`).join(',');
     const toast = sim.toastTimer > 0 ? sim.toastText : '';
 
     return [
@@ -97,9 +99,13 @@ export class UiManager {
       chamberIndex,
       delivered,
       required,
+      screwKey,
+      basinKey,
       carried?.volume ?? 0,
       purityPct,
       Math.round(sim.player.contamination),
+      sim.player.inCloche ? 1 : 0,
+      sim.player.inSpore ? 1 : 0,
       sim.windLabel,
       sim.sporeWavePhase,
       Math.ceil((sim.sporeWaveDurationTicks - sim.sporeWaveTicks) / 60),
