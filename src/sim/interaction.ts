@@ -115,7 +115,7 @@ export function findTargetsNear(
         label: valve.activeTicks > 0 ? 'Flushing Lane…' : ready ? 'Pull Flush Valve' : 'Recharging Valve',
         available: ready,
         dist,
-        priority: 2,
+        priority: ready ? 1 : 3,
       });
     }
   }
