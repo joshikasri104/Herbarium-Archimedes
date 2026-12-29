@@ -4,7 +4,7 @@ export const CHAMBER_02_CAUSEWAY: ChamberDef = {
   index: 1,
   roman: 'II',
   title: 'Crumbling Causeway',
-  subtitle: 'Limestone tiles give way exactly 2.0 seconds after stepping onto them. Toss water across gaps with Q.',
+  subtitle: 'Cross the North or South crumbling causeway (2.0s tiles) to hydrate Silver Ginkgo Leaf (2 water) and unseal the Brass Arch.',
   cols: 14,
   rows: 9,
   layout: [
@@ -39,8 +39,9 @@ export const CHAMBER_02_CAUSEWAY: ChamberDef = {
   emitters: [],
   valves: [],
   hints: [
-    { col: 6, row: 2, text: '2.0s Crumble — Keep Moving!' },
-    { col: 6, row: 6, text: 'Q / Shift: Toss Water' },
+    { col: 6, row: 2, text: 'North Lane · 2.0s Tiles' },
+    { col: 6, row: 6, text: 'South Lane · Q to Toss' },
+    { col: 10, row: 2, text: 'Target A: 2 Water' },
   ],
   parTimeSec: 34,
 };

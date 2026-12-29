@@ -14,6 +14,10 @@ export function drawLevel1TutorialGuide(
   vp: RenderViewport,
   time: number,
 ): void {
+  if (sim.chamberIndex === 1) {
+    drawLevel2SplitLaneOverlay(ctx, sim, vp, time);
+    return;
+  }
   if (sim.chamberIndex !== 0) return;
 
   const s = vp.tileSize;
@@ -152,6 +156,120 @@ export function drawLevel1TutorialGuide(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('SPECIMEN · FERN FROND NO. 4', vp.offsetX + vp.boardW * 0.5, plaqueY + 10.5);
+
+  ctx.restore();
+}
+
+/**
+ * Purely visual split-lane & dual-target presentation for Chamber II (Crumbling Causeway):
+ * highlights North/South 2.0s bridge integrity pips, chasm framing cables,
+ * and dual targets (Specimen Press -> Brass Exit Arch) with zero gameplay impact.
+ */
+function drawLevel2SplitLaneOverlay(
+  ctx: CanvasRenderingContext2D,
+  sim: SimulationState,
+  vp: RenderViewport,
+  time: number,
+): void {
+  const s = vp.tileSize;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4.0);
+
+  ctx.save();
+
+  // Archival nameplate along top cornice identifying Chamber II dual-lane exhibit.
+  const plaqueW = Math.min(280, vp.boardW * 0.48);
+  const plaqueX = vp.offsetX + vp.boardW * 0.5 - plaqueW * 0.5;
+  const plaqueY = vp.offsetY + s * 0.62;
+  ctx.fillStyle = 'rgba(29, 44, 41, 0.86)';
+  ctx.beginPath();
+  ctx.roundRect(plaqueX, plaqueY, plaqueW, 20, 6);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201, 162, 82, 0.7)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.font = '700 10px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SPECIMEN · SILVER GINKGO · SPLIT CAUSEWAY', vp.offsetX + vp.boardW * 0.5, plaqueY + 10.5);
+
+  // Subtle brass suspension guide cables spanning the central abyss between lanes.
+  const cableLeft = vp.offsetX + 4.9 * s;
+  const cableRight = vp.offsetX + 8.1 * s;
+  ctx.strokeStyle = 'rgba(201, 162, 82, 0.28)';
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([5, 6]);
+  ctx.beginPath();
+  ctx.moveTo(cableLeft, vp.offsetY + 3.05 * s);
+  ctx.lineTo(cableRight, vp.offsetY + 3.05 * s);
+  ctx.moveTo(cableLeft, vp.offsetY + 5.95 * s);
+  ctx.lineTo(cableRight, vp.offsetY + 5.95 * s);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Live bridge integrity 3-pip status gauges for North (row 3) and South (row 5) lanes.
+  const lanes = [
+    { row: 3, y: vp.offsetY + 3.02 * s, label: 'N' },
+    { row: 5, y: vp.offsetY + 6.02 * s, label: 'S' },
+  ];
+  for (const lane of lanes) {
+    const gx = vp.offsetX + 6.5 * s;
+    for (let i = 0; i < 3; i++) {
+      const tile = sim.tiles[lane.row]?.[5 + i];
+      const intact = tile?.crumbleState === 'intact';
+      const warning =
+        tile?.crumbleState === 'cracking' ||
+        tile?.crumbleState === 'fracturing' ||
+        tile?.crumbleState === 'critical';
+      ctx.fillStyle = intact
+        ? 'rgba(111, 227, 200, 0.85)'
+        : warning
+          ? '#e07124'
+          : 'rgba(120, 112, 100, 0.45)';
+      ctx.beginPath();
+      ctx.arc(gx + (i - 1) * 11, lane.y, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Dual-target highlight rings: Target A (Press) & Target B (Exit Arch).
+  const press = sim.presses[0];
+  if (press && !press.complete) {
+    const px = vp.offsetX + (press.col + 0.5) * s;
+    const py = vp.offsetY + (press.row + 0.5) * s;
+    ctx.strokeStyle = `rgba(85, 214, 235, ${0.42 + pulse * 0.3})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(px, py, s * (0.46 + pulse * 0.08), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const ex = vp.offsetX + (sim.chamber.exit[0] + 0.5) * s;
+  const ey = vp.offsetY + (sim.chamber.exit[1] + 0.5) * s;
+  ctx.strokeStyle = sim.archOpen
+    ? `rgba(242, 216, 141, ${0.65 + pulse * 0.3})`
+    : 'rgba(201, 162, 82, 0.28)';
+  ctx.lineWidth = sim.archOpen ? 2.6 : 1.6;
+  ctx.beginPath();
+  ctx.arc(ex, ey, s * (sim.archOpen ? 0.48 + pulse * 0.1 : 0.42), 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (sim.archOpen && !sim.chamberComplete) {
+    const label = '✦ TARGET B · EXIT';
+    ctx.font = '700 9.5px Georgia, serif';
+    const tw = ctx.measureText(label).width + 14;
+    ctx.fillStyle = 'rgba(42, 34, 18, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(ex - tw * 0.5, ey + s * 0.52, tw, 17, 8);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.brassBright;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.brassBright;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, ex, ey + s * 0.52 + 8.5);
+  }
 
   ctx.restore();
 }
