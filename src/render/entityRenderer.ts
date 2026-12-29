@@ -367,9 +367,21 @@ function drawWaterOrb(
   const color =
     purity >= 0.7 ? PALETTE.waterPure : purity >= 0.4 ? PALETTE.waterCloudy : PALETTE.waterToxic;
 
+  // Crafted Victorian botanical glass water ampoule / flask container.
+  ctx.save();
+  // Brass neck collar at top of flask.
+  ctx.fillStyle = PALETTE.brassDark;
+  ctx.strokeStyle = PALETTE.brassBright;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.roundRect(x - r * 0.34, y - r * 1.16, r * 0.68, r * 0.38, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glass bulb filled with sloshing aqua water matching live purity.
   const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.12, x, y, r);
-  grad.addColorStop(0, '#eefeff');
-  grad.addColorStop(0.45, color);
+  grad.addColorStop(0, '#f2ffff');
+  grad.addColorStop(0.46, color);
   grad.addColorStop(1, purity >= 0.7 ? PALETTE.waterDeep : '#512a6c');
 
   ctx.fillStyle = grad;
@@ -377,11 +389,18 @@ function drawWaterOrb(
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+  // Crisp translucent glass rim + curved specular glint.
+  ctx.strokeStyle = 'rgba(232, 252, 255, 0.85)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Volume pip for heavy parcels.
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.68, Math.PI * 1.12, Math.PI * 1.52);
+  ctx.stroke();
+
+  // Volume pip for heavy flasks (Vol 2+).
   if (volume >= 2) {
     ctx.fillStyle = '#fff9ea';
     ctx.font = `700 ${Math.max(10, Math.round(r * 0.95))}px Georgia, serif`;
@@ -389,6 +408,7 @@ function drawWaterOrb(
     ctx.textBaseline = 'middle';
     ctx.fillText(String(volume), x, y + 1);
   }
+  ctx.restore();
 }
 
 /**

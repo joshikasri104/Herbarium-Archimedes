@@ -183,8 +183,11 @@ export function stepParcels(sim: SimulationState, dt: number): void {
     }
   }
 
-  // Prune delivered/lost historical parcels to keep array bounded.
-  if (sim.parcels.length > 32) {
+  // Prune only completed/lost historical parcels — active/flowing/held parcels never disappear.
+  const inactiveCount = sim.parcels.filter(
+    (p) => p.state === 'delivered' || p.state === 'lost',
+  ).length;
+  if (inactiveCount > 12) {
     sim.parcels = sim.parcels.filter(
       (p) => p.state !== 'delivered' && p.state !== 'lost',
     );

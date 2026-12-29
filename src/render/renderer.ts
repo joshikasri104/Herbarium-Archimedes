@@ -1,4 +1,5 @@
 import { drawArchimedesScrews } from './archimedesRenderer.ts';
+import { drawBotanicalChannels } from './channelRenderer.ts';
 import {
   drawConservatoryBackground,
   drawConservatoryStructures,
@@ -60,6 +61,9 @@ export function renderSimulation(
     drawArchimedesBasinProps(ctx, basin, vp, time);
   }
 
+  // Draw designated botanical aqueduct channel troughs beneath lifted parcels.
+  drawBotanicalChannels(ctx, sim, vp, time);
+
   // Draw rotating pressed-flora Archimedes water-lifting screw mechanisms & conduits.
   drawArchimedesScrews(ctx, sim, vp, time);
 
@@ -84,9 +88,14 @@ export function renderSimulation(
   // Draw courier character.
   drawPlayer(ctx, sim.player, vp, time);
 
-  // Draw carried & airborne parcels above courier.
+  // Draw carried, airborne, flowing, and held water container parcels above channels & explorer.
   for (const parcel of sim.parcels) {
-    if (parcel.state === 'carried' || parcel.state === 'airborne') {
+    if (
+      parcel.state === 'carried' ||
+      parcel.state === 'airborne' ||
+      parcel.state === 'flowing' ||
+      parcel.state === 'held'
+    ) {
       drawWaterParcel(ctx, parcel, vp);
     }
   }

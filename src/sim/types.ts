@@ -47,6 +47,8 @@ export type ParcelState =
   | 'ground'
   | 'carried'
   | 'airborne'
+  | 'flowing'
+  | 'held'
   | 'delivered'
   | 'lost';
 
@@ -58,7 +60,7 @@ export interface WaterParcel {
   state: ParcelState;
   x: number;
   y: number;
-  z: number; // arc height for toss
+  z: number; // arc / channel elevation height
   startX: number;
   startY: number;
   targetX: number;
@@ -66,6 +68,37 @@ export interface WaterParcel {
   airTime: number;
   airDuration: number;
   sloshPhase: number;
+  /** Optional channel segment ID when traveling through botanical aqueducts. */
+  channelId?: string;
+  channelProgress?: number; // 0..1 along segment
+}
+
+export interface ChannelSegmentDef {
+  id: string;
+  from: [number, number];
+  to: [number, number];
+  fromElevation: number;
+  toElevation: number;
+  /** Flow speed in segment progress units per second. */
+  speed: number;
+  /** Optional Archimedes screw ID that MUST be aligned for parcels to pass. */
+  requiresScrewId?: string;
+  /** Optional next connected channel segment ID. */
+  nextChannelId?: string;
+  /** Optional basin receiving parcels at the end of this channel. */
+  targetBasinId?: string;
+  /** Optional cistern replenished at the end of this channel. */
+  targetCisternId?: string;
+  /** Optional press hydrated at the end of this channel. */
+  targetPressId?: string;
+  /** Whether this channel automatically emits a container parcel from `from`. */
+  autoEmit?: boolean;
+}
+
+export interface ChannelSegmentState extends ChannelSegmentDef {
+  emitTicks: number;
+  emitIntervalTicks: number;
+  active: boolean; // live flow state based on linked Archimedes screw alignment
 }
 
 export interface CisternDef {
@@ -244,6 +277,7 @@ export interface ChamberDef {
   emitters: SporeEmitterDef[];
   valves: ValveDef[];
   screws?: ArchimedesScrewDef[];
+  channels?: ChannelSegmentDef[];
   hints?: SignpostHint[];
   parTimeSec: number;
 }
@@ -340,6 +374,7 @@ export interface SimulationState {
   plumes: SporePlume[];
   valves: ValveState[];
   screws: ArchimedesScrewState[];
+  channels: ChannelSegmentState[];
   windIndex: number;
   windTicks: number;
   windX: number;

@@ -1,5 +1,6 @@
 import { createScrewState } from './archimedesScrew.ts';
 import { createBasinState } from './buoyancy.ts';
+import { createChannelState } from './channels.ts';
 import type {
   ChamberDef,
   CisternState,
@@ -143,6 +144,8 @@ export function buildChamberState(
     return createScrewState(sc);
   });
 
+  const channels = (chamber.channels ?? []).map((ch) => createChannelState(ch));
+
   // Any cistern fed by a misaligned Archimedes screw starts starved until the player aligns it.
   for (const sc of screws) {
     if (!sc.aligned && sc.targetCisternId) {
@@ -170,6 +173,7 @@ export function buildChamberState(
     plumes: [],
     valves,
     screws,
+    channels,
     windIndex: 0,
     windTicks: 0,
     windX: initWind?.vx ?? 0,

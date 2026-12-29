@@ -13,6 +13,7 @@ import {
 } from './constants.ts';
 import { rotateScrew, stepScrews } from './archimedesScrew.ts';
 import { stepBasins } from './buoyancy.ts';
+import { stepChannels } from './channels.ts';
 import {
   canOccupyCircle,
   hasFooting,
@@ -370,8 +371,9 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
     }
   }
 
-  // Step parcels, Archimedes lifting screws & spores.
+  // Step parcels, botanical channel networks, Archimedes lifting screws & spores.
   stepParcels(sim, FIXED_DT);
+  stepChannels(sim);
   stepScrews(sim);
   stepSpores(sim, getCarriedParcel(sim));
 
