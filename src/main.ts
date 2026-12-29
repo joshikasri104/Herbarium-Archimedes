@@ -2,8 +2,10 @@ import { SynthAudio } from './audio/synthAudio.ts';
 import { InputController } from './input/controller.ts';
 import { CHAMBERS } from './levels/index.ts';
 import { renderSimulation } from './render/renderer.ts';
+import { computeViewport } from './render/viewport.ts';
 import { FIXED_DT, MAX_FRAME_DT } from './sim/constants.ts';
 import { drainEvents, stepSimulation } from './sim/engine.ts';
+import { findTargetAtWorldPoint } from './sim/interaction.ts';
 import { buildChamberState } from './sim/levelEngine.ts';
 import type { SimulationState } from './sim/types.ts';
 import type { ScreenMode } from './ui/hud.ts';
@@ -113,7 +115,17 @@ const ui = new UiManager(uiLayer, CHAMBERS, {
   },
 });
 
+function screenToWorld(clientX: number, clientY: number): { x: number; y: number } {
+  const vp = computeViewport(cssWidth, cssHeight, sim.chamber.cols, sim.chamber.rows);
+  return {
+    x: (clientX - vp.offsetX) / vp.tileSize,
+    y: (clientY - vp.offsetY) / vp.tileSize,
+  };
+}
+
 const input = new InputController({
+  canvas,
+  screenToWorld,
   onRestart: () => {
     if (mode === 'playing' || mode === 'paused' || mode === 'complete') {
       loadChamber(currentChamberIdx, 'playing');
@@ -164,17 +176,26 @@ function frame(now: number): void {
   animTime += dt;
 
   if (mode === 'playing') {
+    const hoverWorld = input.getHoverWorld();
+    sim.hoveredTarget = hoverWorld
+      ? findTargetAtWorldPoint(sim, hoverWorld.x, hoverWorld.y)
+      : null;
+    canvas.style.cursor = sim.hoveredTarget?.available ? 'pointer' : 'default';
+
     accumulator += dt;
     while (accumulator >= FIXED_DT) {
       stepSimulation(sim, input.poll());
       audio.handleEvents(drainEvents(sim));
       if (sim.chamberComplete && mode === 'playing') {
         mode = 'complete';
+        canvas.style.cursor = 'default';
         syncUI(true);
       }
       accumulator -= FIXED_DT;
     }
   } else {
+    sim.hoveredTarget = null;
+    canvas.style.cursor = 'default';
     // Drain queued key taps so menu presses never carry into the first frame of gameplay.
     input.poll();
     if (mode === 'complete') {

@@ -229,6 +229,10 @@ export function buildChamberState(
     toastText: '',
     toastTimer: 0,
     bloomProgress: 0,
+    interactCooldownTicks: 0,
+    activeTarget: null,
+    hoveredTarget: null,
+    interactionBursts: [],
     pendingEvents: [],
   };
 }

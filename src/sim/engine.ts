@@ -3,6 +3,7 @@ import {
   FIXED_DT,
   FLUSH_DURATION_TICKS,
   INTERACT_ANIM_TICKS,
+  INTERACT_COOLDOWN_TICKS,
   JUMP_BUFFER_TICKS,
   JUMP_CLEAR_HEIGHT,
   JUMP_GRAVITY,
@@ -17,9 +18,13 @@ import { stepChannels } from './channels.ts';
 import {
   canOccupyCircle,
   hasFooting,
-  isWithinRadius,
   sampleElevation,
 } from './collision.ts';
+import {
+  findNearestInteractable,
+  findTargetAtWorldPoint,
+  spawnInteractionBurst,
+} from './interaction.ts';
 import {
   deliverParcelToBasin,
   deliverParcelToPress,
@@ -30,131 +35,120 @@ import {
 } from './parcels.ts';
 import { stepSpores } from './spores.ts';
 import { stepTiles, triggerTileIfUnstable } from './tiles.ts';
-import type { InputState, SimulationState } from './types.ts';
+import type { InputState, InteractableTarget, SimulationState } from './types.ts';
 
 /**
- * Executes contextual interact (`E` / `Space`).
+ * Executes a validated interaction against a specific mechanism (or drops carried parcel),
+ * enforcing a cooldown debounce guard to prevent unintended double-activations.
  */
-function handleInteract(sim: SimulationState): void {
-  const px = sim.player.x;
-  const py = sim.player.y;
+function activateTarget(sim: SimulationState, target: InteractableTarget | null): boolean {
+  if (sim.interactCooldownTicks > 0) return false;
+
   const carried = getCarriedParcel(sim);
-  sim.player.interactAnimTicks = INTERACT_ANIM_TICKS;
-  sim.pendingEvents.push({ type: 'player_interact' });
-
-  // 1. If carrying a parcel, prefer depositing into nearby Press -> Basin -> Filter.
-  if (carried) {
-    for (const press of sim.presses) {
-      if (press.complete) continue;
-      if (isWithinRadius(px, py, press.col + 0.5, press.row + 0.5, 1.35)) {
-        deliverParcelToPress(sim, carried, press.id);
-        return;
-      }
+  if (!target) {
+    if (carried) {
+      carried.state = 'ground';
+      carried.x = sim.player.x;
+      carried.y = sim.player.y;
+      carried.z = 0;
+      sim.player.carriedParcelId = null;
+      sim.interactCooldownTicks = INTERACT_COOLDOWN_TICKS;
+      sim.player.interactAnimTicks = INTERACT_ANIM_TICKS;
+      return true;
     }
+    return false;
+  }
 
-    for (const basin of sim.basins) {
-      const nearIntake = isWithinRadius(
-        px,
-        py,
-        basin.intakeTile[0] + 0.5,
-        basin.intakeTile[1] + 0.5,
-        1.35,
-      );
-      const nearBasinEdge = basin.basinTiles.some(([bc, br]) =>
-        isWithinRadius(px, py, bc + 0.5, br + 0.5, 1.25),
-      );
-      if (nearIntake || nearBasinEdge) {
-        deliverParcelToBasin(sim, carried, basin.id);
-        return;
+  if (!target.available) {
+    sim.toastText = target.label;
+    sim.toastTimer = 1.6;
+    return false;
+  }
+
+  let succeeded = false;
+  switch (target.kind) {
+    case 'screw': {
+      succeeded = rotateScrew(sim, target.id);
+      if (succeeded) {
+        const screw = sim.screws.find((s) => s.id === target.id);
+        spawnInteractionBurst(sim, target.x, target.y, screw?.aligned ? '#6fe3c8' : '#f2d88d');
+        sim.screenShake = Math.min(1, sim.screenShake + 0.08);
       }
+      break;
     }
-
-    // Check charcoal filter purification.
-    for (let r = 0; r < sim.chamber.rows; r++) {
-      for (let c = 0; c < sim.chamber.cols; c++) {
-        if (sim.tiles[r][c].kind === 'filter') {
-          if (isWithinRadius(px, py, c + 0.5, r + 0.5, 1.35)) {
-            if (carried.purity < 0.99) {
-              carried.purity = 1.0;
-              sim.toastText = 'Water parcel purified!';
-              sim.toastTimer = 1.8;
-              sim.pendingEvents.push({ type: 'parcel_purified' });
-            }
-            return;
-          }
+    case 'press': {
+      if (carried) {
+        succeeded = deliverParcelToPress(sim, carried, target.id);
+        spawnInteractionBurst(sim, target.x, target.y, succeeded ? '#55e0a8' : '#e04f3a');
+      }
+      break;
+    }
+    case 'basin': {
+      if (carried) {
+        succeeded = deliverParcelToBasin(sim, carried, target.id);
+        spawnInteractionBurst(sim, target.x, target.y, '#55d6eb');
+      }
+      break;
+    }
+    case 'filter': {
+      if (carried && carried.purity < 0.99) {
+        carried.purity = 1.0;
+        sim.toastText = 'Water parcel purified!';
+        sim.toastTimer = 1.8;
+        sim.pendingEvents.push({ type: 'parcel_purified' });
+        spawnInteractionBurst(sim, target.x, target.y, '#7ce2ef');
+        succeeded = true;
+      }
+      break;
+    }
+    case 'valve': {
+      succeeded = triggerValve(sim, target.id);
+      if (succeeded) {
+        spawnInteractionBurst(sim, target.x, target.y, '#7ce2ef');
+      }
+      break;
+    }
+    case 'cistern': {
+      if (!carried) {
+        succeeded = Boolean(spawnParcelFromCistern(sim, target.id));
+        if (succeeded) {
+          spawnInteractionBurst(sim, target.x, target.y, '#55d6eb');
         }
       }
+      break;
     }
-
-    // Allow pulling a water-flush valve even while carrying water.
-    for (const valve of sim.valves) {
-      if (isWithinRadius(px, py, valve.col + 0.5, valve.row + 0.5, 1.35)) {
-        triggerValve(sim, valve.id);
-        return;
+    case 'parcel': {
+      if (!carried) {
+        const parcel = sim.parcels.find((p) => p.id === target.id && p.state === 'ground');
+        if (parcel) {
+          parcel.state = 'carried';
+          sim.player.carriedParcelId = parcel.id;
+          sim.pendingEvents.push({ type: 'parcel_pickup', volume: parcel.volume });
+          spawnInteractionBurst(sim, target.x, target.y, '#55d6eb');
+          succeeded = true;
+        }
       }
-    }
-
-    // Allow rotating an Archimedes pressed-flora screw mechanism even while carrying water.
-    for (const screw of sim.screws) {
-      if (isWithinRadius(px, py, screw.col + 0.5, screw.row + 0.5, 1.35)) {
-        rotateScrew(sim, screw.id);
-        return;
-      }
-    }
-
-    // Otherwise gently set parcel down right on the player's current safe tile.
-    carried.state = 'ground';
-    carried.x = px;
-    carried.y = py;
-    carried.z = 0;
-    sim.player.carriedParcelId = null;
-    return;
-  }
-
-  // 2. Empty-handed: pick up nearby ground parcel first.
-  for (const parcel of sim.parcels) {
-    if (parcel.state === 'ground' && isWithinRadius(px, py, parcel.x, parcel.y, 0.95)) {
-      parcel.state = 'carried';
-      sim.player.carriedParcelId = parcel.id;
-      sim.pendingEvents.push({ type: 'parcel_pickup', volume: parcel.volume });
-      return;
+      break;
     }
   }
 
-  // 3. Draw fresh water parcel from ready cistern.
-  for (const cistern of sim.cisterns) {
-    if (!cistern.ready) continue;
-    if (isWithinRadius(px, py, cistern.col + 0.5, cistern.row + 0.5, 1.35)) {
-      spawnParcelFromCistern(sim, cistern.id);
-      return;
-    }
+  if (succeeded) {
+    sim.interactCooldownTicks = INTERACT_COOLDOWN_TICKS;
+    sim.player.interactAnimTicks = INTERACT_ANIM_TICKS;
+    sim.pendingEvents.push({ type: 'player_interact' });
   }
-
-  // 4. Pull brass water-flush valve.
-  for (const valve of sim.valves) {
-    if (isWithinRadius(px, py, valve.col + 0.5, valve.row + 0.5, 1.35)) {
-      triggerValve(sim, valve.id);
-      return;
-    }
-  }
-
-  // 5. Rotate pressed-flora Archimedes screw mechanism 90° clockwise.
-  for (const screw of sim.screws) {
-    if (isWithinRadius(px, py, screw.col + 0.5, screw.row + 0.5, 1.35)) {
-      rotateScrew(sim, screw.id);
-      return;
-    }
-  }
+  return succeeded;
 }
 
-function triggerValve(sim: SimulationState, valveId: string): void {
+function triggerValve(sim: SimulationState, valveId: string): boolean {
   const valve = sim.valves.find((v) => v.id === valveId);
-  if (!valve || valve.cooldownTicks > 0) return;
+  if (!valve || valve.cooldownTicks > 0) return false;
   valve.activeTicks = FLUSH_DURATION_TICKS;
   valve.cooldownTicks = FLUSH_DURATION_TICKS + 120;
   sim.toastText = 'Flush valve open — spore lane cleared!';
   sim.toastTimer = 2.0;
   sim.pendingEvents.push({ type: 'valve_flush', id: valve.id });
+  return true;
 }
 
 /**
@@ -213,15 +207,35 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
 
   const carried = getCarriedParcel(sim);
 
-  // Relax squash/stretch & transient animation timers smoothly back to rest.
+  // Relax squash/stretch & transient animation/debounce timers smoothly.
   sim.player.squashX += (1 - sim.player.squashX) * 0.24;
   sim.player.squashY += (1 - sim.player.squashY) * 0.24;
   if (sim.player.interactAnimTicks > 0) sim.player.interactAnimTicks -= 1;
+  if (sim.interactCooldownTicks > 0) sim.interactCooldownTicks -= 1;
   if (sim.player.landDust > 0) sim.player.landDust = Math.max(0, sim.player.landDust - FIXED_DT * 3.0);
 
-  // Actions
+  for (let i = sim.interactionBursts.length - 1; i >= 0; i--) {
+    const b = sim.interactionBursts[i];
+    b.life += FIXED_DT;
+    if (b.life >= b.maxLife) sim.interactionBursts.splice(i, 1);
+  }
+
+  // Update nearest proximity interaction indicator.
+  sim.activeTarget = findNearestInteractable(sim);
+
+  // Actions: keyboard interact OR direct mouse click on an in-range mechanism.
   if (input.interactPressed) {
-    handleInteract(sim);
+    activateTarget(sim, sim.activeTarget);
+  } else if (
+    input.clickWorldX !== undefined &&
+    input.clickWorldX !== null &&
+    input.clickWorldY !== undefined &&
+    input.clickWorldY !== null
+  ) {
+    const clickedTarget = findTargetAtWorldPoint(sim, input.clickWorldX, input.clickWorldY);
+    if (clickedTarget) {
+      activateTarget(sim, clickedTarget);
+    }
   }
   if (input.tossPressed) {
     tossCarriedParcel(sim);

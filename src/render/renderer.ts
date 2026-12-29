@@ -1,5 +1,6 @@
 import { drawArchimedesScrews } from './archimedesRenderer.ts';
 import { drawBotanicalChannels } from './channelRenderer.ts';
+import { drawInteractionFeedback } from './interactionRenderer.ts';
 import {
   drawConservatoryBackground,
   drawConservatoryStructures,
@@ -87,6 +88,9 @@ export function renderSimulation(
 
   // Draw courier character.
   drawPlayer(ctx, sim.player, vp, time);
+
+  // Draw interaction reticles, floating `[E / Click]` prompts, and feedback bursts.
+  drawInteractionFeedback(ctx, sim, vp, time);
 
   // Draw carried, airborne, flowing, and held water container parcels above channels & explorer.
   for (const parcel of sim.parcels) {

@@ -5,6 +5,10 @@ export class InputController {
   private queuedJump = false;
   private queuedInteract = false;
   private queuedToss = false;
+  private queuedClick: { x: number; y: number } | null = null;
+  private hoverScreen: { x: number; y: number } | null = null;
+  private canvas: HTMLCanvasElement | null;
+  private screenToWorld?: (clientX: number, clientY: number) => { x: number; y: number };
   private onRestart?: () => void;
   private onPause?: () => void;
   private onMute?: () => void;
@@ -12,26 +16,46 @@ export class InputController {
   private onUnlockAudio?: () => void;
 
   constructor(callbacks: {
+    canvas?: HTMLCanvasElement;
+    screenToWorld?: (clientX: number, clientY: number) => { x: number; y: number };
     onRestart?: () => void;
     onPause?: () => void;
     onMute?: () => void;
     onSelectChamber?: (idx: number) => void;
     onUnlockAudio?: () => void;
   }) {
+    this.canvas = callbacks.canvas ?? null;
+    this.screenToWorld = callbacks.screenToWorld;
     this.onRestart = callbacks.onRestart;
     this.onPause = callbacks.onPause;
     this.onMute = callbacks.onMute;
     this.onSelectChamber = callbacks.onSelectChamber;
     this.onUnlockAudio = callbacks.onUnlockAudio;
+
     window.addEventListener('keydown', this.handleKeyDown, { passive: false });
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
+    if (this.canvas) {
+      this.canvas.addEventListener('mousemove', this.handleMouseMove);
+      this.canvas.addEventListener('mousedown', this.handleMouseDown);
+      this.canvas.addEventListener('mouseleave', this.handleMouseLeave);
+    }
   }
 
   public dispose(): void {
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
+    if (this.canvas) {
+      this.canvas.removeEventListener('mousemove', this.handleMouseMove);
+      this.canvas.removeEventListener('mousedown', this.handleMouseDown);
+      this.canvas.removeEventListener('mouseleave', this.handleMouseLeave);
+    }
+  }
+
+  public getHoverWorld(): { x: number; y: number } | null {
+    if (!this.hoverScreen || !this.screenToWorld) return null;
+    return this.screenToWorld(this.hoverScreen.x, this.hoverScreen.y);
   }
 
   public poll(): InputState {
@@ -43,10 +67,13 @@ export class InputController {
       jumpPressed: this.queuedJump,
       interactPressed: this.queuedInteract,
       tossPressed: this.queuedToss,
+      clickWorldX: this.queuedClick?.x ?? null,
+      clickWorldY: this.queuedClick?.y ?? null,
     };
     this.queuedJump = false;
     this.queuedInteract = false;
     this.queuedToss = false;
+    this.queuedClick = null;
     return state;
   }
 
@@ -61,6 +88,21 @@ export class InputController {
   public triggerToss(): void {
     this.queuedToss = true;
   }
+
+  private handleMouseMove = (e: MouseEvent): void => {
+    this.hoverScreen = { x: e.clientX, y: e.clientY };
+  };
+
+  private handleMouseLeave = (): void => {
+    this.hoverScreen = null;
+  };
+
+  private handleMouseDown = (e: MouseEvent): void => {
+    if (e.button !== 0 || !this.screenToWorld) return;
+    this.onUnlockAudio?.();
+    const world = this.screenToWorld(e.clientX, e.clientY);
+    this.queuedClick = world;
+  };
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     this.onUnlockAudio?.();
@@ -103,5 +145,6 @@ export class InputController {
 
   private handleBlur = (): void => {
     this.held.clear();
+    this.hoverScreen = null;
   };
 }

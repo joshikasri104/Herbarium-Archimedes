@@ -21,6 +21,8 @@ export const JUMP_GRAVITY = 19.5; // downward acceleration
 export const JUMP_BUFFER_TICKS = 7; // ~116ms early-jump input buffer
 export const JUMP_CLEAR_HEIGHT = 0.14; // height above which player clears cracks/voids
 export const INTERACT_ANIM_TICKS = 16; // ~0.27s reaching pulse animation
+export const INTERACT_RADIUS = 1.4; // tile distance to interact with mechanisms
+export const INTERACT_COOLDOWN_TICKS = 14; // ~233ms debounce prevents double-activation
 
 /** Parcel weight/volume rules. */
 export const PARCEL_SPEED_FACTOR: Record<1 | 2 | 3, number> = {

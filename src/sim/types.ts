@@ -342,6 +342,32 @@ export type SimEvent =
   | { type: 'chamber_complete' }
   | { type: 'game_complete' };
 
+export type InteractableKind =
+  | 'screw'
+  | 'cistern'
+  | 'press'
+  | 'basin'
+  | 'filter'
+  | 'valve'
+  | 'parcel';
+
+export interface InteractableTarget {
+  kind: InteractableKind;
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  available: boolean;
+}
+
+export interface InteractionBurst {
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
 export interface InputState {
   up: boolean;
   down: boolean;
@@ -350,6 +376,9 @@ export interface InputState {
   jumpPressed: boolean;
   interactPressed: boolean;
   tossPressed: boolean;
+  /** Optional world-space click coordinate from mouse interaction. */
+  clickWorldX?: number | null;
+  clickWorldY?: number | null;
 }
 
 export interface ChamberStats {
@@ -392,5 +421,9 @@ export interface SimulationState {
   toastText: string;
   toastTimer: number;
   bloomProgress: number; // Finale conservatory bloom 0..1
+  interactCooldownTicks: number;
+  activeTarget: InteractableTarget | null;
+  hoveredTarget: InteractableTarget | null;
+  interactionBursts: InteractionBurst[];
   pendingEvents: SimEvent[];
 }
