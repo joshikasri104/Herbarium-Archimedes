@@ -3,8 +3,13 @@ import {
   PARCEL_TOSS_DISTANCE,
   PARCEL_TOSS_DURATION,
 } from './constants.ts';
-import { pourVolumeIntoBasin } from './buoyancy.ts';
-import { clampTossTarget, isWithinRadius } from './collision.ts';
+import { findRaftBasinAt, pourVolumeIntoBasin } from './buoyancy.ts';
+import {
+  clampTossTarget,
+  findSafeAdjacentSpot,
+  isSolidPropAt,
+  isWithinRadius,
+} from './collision.ts';
 import { isTileCollapsed } from './tiles.ts';
 import type { SimulationState, WaterParcel } from './types.ts';
 
@@ -179,6 +184,20 @@ export function stepParcels(sim: SimulationState, dt: number): void {
         parcel.state = 'lost';
         sim.stats.parcelsLost += 1;
         sim.pendingEvents.push({ type: 'parcel_splash_lost' });
+      } else if (tile.kind === 'basin') {
+        const basin = findRaftBasinAt(sim.basins, col, row);
+        if (!basin || basin.waterHeight < 0.2) {
+          parcel.state = 'lost';
+          sim.stats.parcelsLost += 1;
+          sim.pendingEvents.push({ type: 'parcel_splash_lost' });
+        } else {
+          // Ride smoothly on top of the bobbing Archimedes pressed-flora raft.
+          parcel.z = basin.raftHeight * 0.52;
+        }
+      } else if (tile.elevation === 1) {
+        parcel.z = 0.52;
+      } else {
+        parcel.z = 0;
       }
     }
   }
@@ -202,21 +221,23 @@ function resolveParcelLanding(sim: SimulationState, parcel: WaterParcel): void {
   for (const press of sim.presses) {
     if (!press.complete && isWithinRadius(parcel.x, parcel.y, press.col + 0.5, press.row + 0.5, 1.05)) {
       if (deliverParcelToPress(sim, parcel, press.id)) return;
+      // Rejected contaminated parcel bounces cleanly onto nearest walkable tile beside press.
+      const safe = findSafeAdjacentSpot(sim, press.col, press.row, parcel.startX, parcel.startY);
       parcel.state = 'ground';
-      parcel.x = press.col + 0.5;
-      parcel.y = press.row + 0.5;
+      parcel.x = safe.x;
+      parcel.y = safe.y;
       return;
     }
   }
 
-  // Check Archimedes basin intake OR basin water surface directly.
+  // Check Archimedes basin intake OR basin water surface directly (tight radius avoids swallowing adjacent prop tosses).
   for (const basin of sim.basins) {
     const nearIntake = isWithinRadius(
       parcel.x,
       parcel.y,
       basin.intakeTile[0] + 0.5,
       basin.intakeTile[1] + 0.5,
-      1.05,
+      0.72,
     );
     const inBasin = basin.basinTiles.some(([bc, br]) => bc === col && br === row);
     if (nearIntake || inBasin) {
@@ -225,10 +246,13 @@ function resolveParcelLanding(sim: SimulationState, parcel: WaterParcel): void {
     }
   }
 
-  // Check filter basin purification.
+  // Check filter basin purification — pop purified flask safely beside pedestal.
   const tile = sim.tiles[row]?.[col];
   if (tile && tile.kind === 'filter') {
     parcel.purity = 1.0;
+    const safe = findSafeAdjacentSpot(sim, col, row, parcel.startX, parcel.startY);
+    parcel.x = safe.x;
+    parcel.y = safe.y;
     parcel.state = 'ground';
     sim.pendingEvents.push({ type: 'parcel_purified' });
     return;
@@ -240,6 +264,13 @@ function resolveParcelLanding(sim: SimulationState, parcel: WaterParcel): void {
     sim.stats.parcelsLost += 1;
     sim.pendingEvents.push({ type: 'parcel_splash_lost' });
     return;
+  }
+
+  // Prevent resting water flasks from getting stuck inside solid mechanisms (cistern/valve/screw).
+  if (isSolidPropAt(sim, col, row)) {
+    const safe = findSafeAdjacentSpot(sim, col, row, parcel.startX, parcel.startY);
+    parcel.x = safe.x;
+    parcel.y = safe.y;
   }
 
   // Otherwise rests safely on tile.

@@ -63,6 +63,15 @@ export const CHAMBER_05_DOME: ChamberDef = {
     { vx: -1.3, vy: 0.25, durationTicks: 270, label: 'SW Draft' },
     { vx: 0, vy: 0, durationTicks: 100, label: 'Calm' },
   ],
+  sporeWave: {
+    cleanTicks: 390, // 6.5s safe window (harder than Chamber IV)
+    warningTicks: 180, // 3.0s warning telegraph
+    activeTicks: 540, // 9.0s active spore surge
+    clearingTicks: 150, // 2.5s calm venting
+  },
+  contaminationZones: [
+    { id: 'z_central', minCol: 4, maxCol: 7, minRow: 2, maxRow: 6, label: 'Dome Drift Corridor' },
+  ],
   emitters: [
     {
       id: 'e1',

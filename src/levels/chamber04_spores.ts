@@ -42,6 +42,16 @@ export const CHAMBER_04_SPORES: ChamberDef = {
     { vx: -1.45, vy: 0, durationTicks: 360, label: 'West Draft' },
     { vx: 0, vy: 0, durationTicks: 120, label: 'Calm' },
   ],
+  sporeWave: {
+    cleanTicks: 540, // 9.0s safe window
+    warningTicks: 210, // 3.5s warning telegraph
+    activeTicks: 420, // 7.0s active spore surge
+    clearingTicks: 180, // 3.0s calm venting
+  },
+  contaminationZones: [
+    { id: 'z_north', minCol: 6, maxCol: 8, minRow: 2, maxRow: 3, label: 'North Drift Zone' },
+    { id: 'z_south', minCol: 6, maxCol: 8, minRow: 5, maxRow: 6, label: 'South Drift Zone' },
+  ],
   emitters: [
     { id: 'e1', col: 6, row: 2, intervalTicks: 185, offsetTicks: 40, radius: 0.95 },
     { id: 'e2', col: 6, row: 6, intervalTicks: 210, offsetTicks: 110, radius: 0.95 },

@@ -120,6 +120,40 @@ body {
   box-shadow: none;
 }
 
+.wave-badge {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.wave-badge.clean {
+  background: rgba(85, 214, 175, 0.16);
+  color: #a6f7df;
+  border-color: rgba(85, 214, 175, 0.4);
+}
+
+.wave-badge.warning {
+  background: rgba(232, 185, 52, 0.26);
+  color: #ffe99c;
+  border-color: #f2d88d;
+}
+
+.wave-badge.active {
+  background: rgba(141, 75, 191, 0.34);
+  color: #e4ff8f;
+  border-color: #b9e348;
+}
+
+.wave-badge.clearing {
+  background: rgba(85, 214, 235, 0.18);
+  color: #baf3ff;
+  border-color: rgba(85, 214, 235, 0.4);
+}
+
 .meter-track {
   width: 68px;
   height: 7px;

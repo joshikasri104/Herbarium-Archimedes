@@ -171,6 +171,24 @@ export interface WindPhase {
   label: string;
 }
 
+export type SporeWavePhase = 'clean' | 'warning' | 'active' | 'clearing';
+
+export interface ContaminationZoneDef {
+  id: string;
+  minCol: number;
+  maxCol: number;
+  minRow: number;
+  maxRow: number;
+  label?: string;
+}
+
+export interface SporeWaveConfig {
+  cleanTicks: number;
+  warningTicks: number;
+  activeTicks: number;
+  clearingTicks: number;
+}
+
 export interface SporeEmitterDef {
   id: string;
   col: number;
@@ -274,6 +292,8 @@ export interface ChamberDef {
   presses: PressDef[];
   basins: ArchimedesBasinDef[];
   windSchedule: WindPhase[];
+  sporeWave?: SporeWaveConfig;
+  contaminationZones?: ContaminationZoneDef[];
   emitters: SporeEmitterDef[];
   valves: ValveDef[];
   screws?: ArchimedesScrewDef[];
@@ -333,6 +353,9 @@ export type SimEvent =
   | { type: 'screw_lift_parcel'; id: string }
   | { type: 'valve_flush'; id: string }
   | { type: 'spore_puff'; x: number; y: number }
+  | { type: 'spore_warning'; remainingSec: number }
+  | { type: 'spore_surge_start' }
+  | { type: 'spore_surge_clear' }
   | { type: 'player_jump' }
   | { type: 'player_land' }
   | { type: 'player_interact' }
@@ -422,6 +445,10 @@ export interface SimulationState {
   windX: number;
   windY: number;
   windLabel: string;
+  sporeWavePhase: SporeWavePhase;
+  sporeWaveTicks: number;
+  sporeWaveDurationTicks: number;
+  sporeWaveCount: number;
   player: PlayerState;
   archOpen: boolean;
   chamberComplete: boolean;

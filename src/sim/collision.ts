@@ -121,8 +121,67 @@ export function hasFooting(sim: SimulationState, x: number, y: number): boolean 
 }
 
 /**
- * Ray-marches a water parcel toss from `(startX, startY)` toward `(targetX, targetY)`,
- * clamping inside chamber bounds and stopping before solid conservatory walls.
+ * Checks whether a tile coordinate is a solid non-walkable pedestal/mechanism.
+ */
+export function isSolidPropAt(sim: SimulationState, col: number, row: number): boolean {
+  const tile = sim.tiles[row]?.[col];
+  if (!tile) return false;
+  return (
+    tile.kind === 'wall' ||
+    tile.kind === 'cistern' ||
+    tile.kind === 'press' ||
+    tile.kind === 'filter' ||
+    tile.kind === 'valve' ||
+    tile.kind === 'screw'
+  );
+}
+
+/**
+ * Finds the nearest safe walkable tile center beside `(col, row)` so dropped,
+ * purified, or rejected water parcels never rest stuck inside a solid mechanism.
+ */
+export function findSafeAdjacentSpot(
+  sim: SimulationState,
+  col: number,
+  row: number,
+  preferX: number,
+  preferY: number,
+): { x: number; y: number } {
+  const offsets: Array<[number, number]> = [
+    [0, 1],
+    [0, -1],
+    [-1, 0],
+    [1, 0],
+    [-1, 1],
+    [1, 1],
+    [-1, -1],
+    [1, -1],
+  ];
+  let best: { x: number; y: number; dist: number } | null = null;
+  for (const [dc, dr] of offsets) {
+    const nc = col + dc;
+    const nr = row + dr;
+    const tile = sim.tiles[nr]?.[nc];
+    if (!tile) continue;
+    if (isSolidPropAt(sim, nc, nr) || tile.kind === 'void' || isTileCollapsed(tile)) continue;
+    if (tile.kind === 'basin') {
+      const basin = findRaftBasinAt(sim.basins, nc, nr);
+      if (!basin || basin.waterHeight < 0.2) continue;
+    }
+    const cx = nc + 0.5;
+    const cy = nr + 0.5;
+    const dist = Math.hypot(cx - preferX, cy - preferY);
+    if (!best || dist < best.dist) {
+      best = { x: cx, y: cy, dist };
+    }
+  }
+  return best ? { x: best.x, y: best.y } : { x: preferX, y: preferY };
+}
+
+/**
+ * Ray-marches a water parcel toss from `(startX, startY)` toward `(targetX, targetY)`
+ * at fine sub-tile resolution (`24` steps), clamping inside chamber bounds and
+ * stopping cleanly before solid conservatory walls to prevent corner tunneling.
  */
 export function clampTossTarget(
   sim: SimulationState,
@@ -136,7 +195,7 @@ export function clampTossTarget(
 
   let finalX = tx;
   let finalY = ty;
-  const steps = 10;
+  const steps = 24;
   for (let i = 1; i <= steps; i++) {
     const sx = startX + ((tx - startX) * i) / steps;
     const sy = startY + ((ty - startY) * i) / steps;
@@ -145,6 +204,10 @@ export function clampTossTarget(
       finalY = startY + ((ty - startY) * (i - 1)) / steps;
       break;
     }
+  }
+  // Guarantee final coordinate never lands inside a wall tile due to rounding.
+  if (isWallAt(sim, Math.floor(finalX), Math.floor(finalY))) {
+    return { x: startX, y: startY };
   }
   return { x: finalX, y: finalY };
 }

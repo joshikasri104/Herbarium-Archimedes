@@ -179,6 +179,10 @@ export function buildChamberState(
     windX: initWind?.vx ?? 0,
     windY: initWind?.vy ?? 0,
     windLabel: initWind?.label ?? 'Still',
+    sporeWavePhase: 'clean',
+    sporeWaveTicks: 0,
+    sporeWaveDurationTicks: chamber.sporeWave?.cleanTicks ?? 0,
+    sporeWaveCount: 0,
     player: {
       x: startX,
       y: startY,

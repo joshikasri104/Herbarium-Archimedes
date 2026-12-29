@@ -152,6 +152,15 @@ export class SynthAudio {
         case 'spore_puff':
           this.playNoise(0.18, 420, 0.055);
           break;
+        case 'spore_warning':
+          this.playTone(340, 260, 0.22, 'triangle', 0.08);
+          break;
+        case 'spore_surge_start':
+          this.playNoise(0.45, 520, 0.09);
+          break;
+        case 'spore_surge_clear':
+          this.playTone(420, 560, 0.24, 'sine', 0.06);
+          break;
         case 'player_jump':
           this.playTone(230, 420, 0.11, 'sine', 0.08);
           break;

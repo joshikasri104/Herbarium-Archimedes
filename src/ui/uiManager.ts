@@ -101,6 +101,8 @@ export class UiManager {
       purityPct,
       Math.round(sim.player.contamination),
       sim.windLabel,
+      sim.sporeWavePhase,
+      Math.ceil((sim.sporeWaveDurationTicks - sim.sporeWaveTicks) / 60),
       Math.floor(sim.stats.elapsedSec),
       sim.archOpen ? 1 : 0,
       muted ? 1 : 0,

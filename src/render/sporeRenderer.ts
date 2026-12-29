@@ -1,10 +1,11 @@
+import { getSporeWaveRemainingSec } from '../sim/spores.ts';
 import { PALETTE } from './palette.ts';
-import type { RenderViewport } from './tileRenderer.ts';
+import type { RenderViewport } from './viewport.ts';
 import type { SimulationState } from '../sim/types.ts';
 
 /**
- * Renders conservatory wind draft ribbons, pulsing spore pods, drifting contamination plumes,
- * and subtle player-warning edge tint when exposed.
+ * Renders contamination zones, periodic surge warning indicators, wind draft ribbons,
+ * pulsing spore pods, drifting contamination plumes, and player-warning vignette.
  */
 export function drawSporeSystem(
   ctx: CanvasRenderingContext2D,
@@ -15,6 +16,71 @@ export function drawSporeSystem(
   canvasH: number,
 ): void {
   const s = vp.tileSize;
+
+  // 0. Designated floor contamination zones with warning telegraphs & active mist carpets.
+  if (sim.chamber.contaminationZones && sim.chamber.sporeWave) {
+    const phase = sim.sporeWavePhase;
+    const rem = getSporeWaveRemainingSec(sim);
+
+    for (const z of sim.chamber.contaminationZones) {
+      const zx = vp.offsetX + z.minCol * s;
+      const zy = vp.offsetY + z.minRow * s;
+      const zw = (z.maxCol - z.minCol + 1) * s;
+      const zh = (z.maxRow - z.minRow + 1) * s;
+
+      ctx.save();
+      if (phase === 'warning') {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 10);
+        ctx.fillStyle = `rgba(216, 175, 48, ${0.08 + pulse * 0.1})`;
+        ctx.fillRect(zx, zy, zw, zh);
+        ctx.strokeStyle = `rgba(232, 196, 68, ${0.55 + pulse * 0.4})`;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(zx + 2, zy + 2, zw - 4, zh - 4);
+        ctx.setLineDash([]);
+
+        const label = `⚠ SURGE IN ${rem.toFixed(1)}s`;
+        ctx.font = '700 10px Georgia, serif';
+        const tw = ctx.measureText(label).width + 14;
+        ctx.fillStyle = 'rgba(58, 42, 16, 0.9)';
+        ctx.beginPath();
+        ctx.roundRect(zx + zw * 0.5 - tw * 0.5, zy + 6, tw, 18, 9);
+        ctx.fill();
+        ctx.strokeStyle = '#f2d88d';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#fff3c4';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, zx + zw * 0.5, zy + 15.5);
+      } else if (phase === 'active') {
+        ctx.fillStyle = 'rgba(141, 75, 191, 0.16)';
+        ctx.fillRect(zx, zy, zw, zh);
+        ctx.strokeStyle = 'rgba(185, 227, 72, 0.58)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(zx + 2, zy + 2, zw - 4, zh - 4);
+
+        ctx.fillStyle = 'rgba(218, 255, 102, 0.62)';
+        for (let k = 0; k < 8; k++) {
+          const sx = zx + (((k * 53 + time * 18) % 100) / 100) * zw;
+          const sy = zy + (((k * 37 - time * 14 + 1000) % 100) / 100) * zh;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.0 + (k % 2), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (phase === 'clearing') {
+        ctx.fillStyle = 'rgba(124, 226, 239, 0.08)';
+        ctx.fillRect(zx, zy, zw, zh);
+      } else {
+        ctx.strokeStyle = 'rgba(185, 227, 72, 0.18)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 8]);
+        ctx.strokeRect(zx + 2, zy + 2, zw - 4, zh - 4);
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+  }
 
   // 1. Translucent wind draft ribbons showing direction and calm phases.
   const windMag = Math.hypot(sim.windX, sim.windY);

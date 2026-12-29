@@ -1,4 +1,5 @@
 import { getCarriedParcel } from '../sim/parcels.ts';
+import { getSporeWaveRemainingSec } from '../sim/spores.ts';
 import type { ChamberDef, SimulationState } from '../sim/types.ts';
 
 export type ScreenMode = 'title' | 'playing' | 'paused' | 'complete';
@@ -49,6 +50,11 @@ export function renderTopHud(
             <span class="metric-dot spore"></span>
             <div class="meter-track"><div class="meter-fill spore" style="width:${Math.round(sim.player.contamination)}%"></div></div>
           </div>
+          ${sim.chamber.sporeWave ? `
+            <div class="metric wave-badge ${sim.sporeWavePhase}" title="Periodic contamination wave timer">
+              <span>${sim.sporeWavePhase.toUpperCase()} ${Math.ceil(getSporeWaveRemainingSec(sim))}s</span>
+            </div>
+          ` : ''}
           <div class="metric" title="Current conservatory draft">
             <span class="metric-dot wind"></span>
             <span>${sim.windLabel}</span>
