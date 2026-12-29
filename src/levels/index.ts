@@ -12,3 +12,12 @@ export const CHAMBERS: ChamberDef[] = [
   CHAMBER_04_SPORES,
   CHAMBER_05_DOME,
 ];
+
+export const TOTAL_CHAMBERS = CHAMBERS.length;
+
+export function getChamberByIndex(index: number): ChamberDef {
+  return CHAMBERS[Math.max(0, Math.min(CHAMBERS.length - 1, index))];
+}
+
+export { CHAMBER_METADATA, getChamberMeta, type ChamberMeta } from './metadata.ts';
+export { validateAllChambers, validateChamberConfig, type ConfigIssue } from './validator.ts';

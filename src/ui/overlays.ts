@@ -1,3 +1,4 @@
+import { getChamberMeta } from '../levels/index.ts';
 import { formatTime, type ScreenMode } from './hud.ts';
 import type { ProgressMap } from './progress.ts';
 import type { ChamberDef, SimulationState } from '../sim/types.ts';
@@ -15,14 +16,6 @@ export interface OverlayRenderState {
   muted: boolean;
   volume: number;
 }
-
-const CHAMBER_TAGS: string[] = [
-  'Basics',
-  '2.0s Crumble',
-  'Buoyancy Lift',
-  'Spore Drift',
-  'Synthesis',
-];
 
 const BOTANICAL_EMBLEM_SVG = `
   <svg class="menu-emblem" viewBox="0 0 80 40" width="76" height="38" aria-hidden="true">
@@ -137,7 +130,7 @@ function renderMainMenu(
         { length: 5 },
         (_, p) => `<span class="diff-pip ${p <= idx ? 'filled' : ''}"></span>`,
       ).join('');
-      const tag = CHAMBER_TAGS[idx] ?? 'Chamber';
+      const tag = getChamberMeta(idx).tag;
       const stars = [
         done ? '<span class="star on" title="Completed">✓</span>' : '',
         rec?.madePar ? '<span class="star gold" title="Par Mastered">★</span>' : '',
