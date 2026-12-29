@@ -6,7 +6,8 @@ import {
   PLAYER_BASE_SPEED,
   PLAYER_RADIUS,
 } from './constants.ts';
-import { findRaftBasinAt, stepBasins } from './buoyancy.ts';
+import { stepBasins } from './buoyancy.ts';
+import { canStandAt, hasFooting, isWithinRadius, sampleElevation } from './collision.ts';
 import {
   deliverParcelToBasin,
   deliverParcelToPress,
@@ -16,78 +17,8 @@ import {
   tossCarriedParcel,
 } from './parcels.ts';
 import { stepSpores } from './spores.ts';
-import { isTileCollapsed, stepTiles, triggerTileIfUnstable } from './tiles.ts';
+import { stepTiles, triggerTileIfUnstable } from './tiles.ts';
 import type { InputState, SimulationState } from './types.ts';
-
-/**
- * Checks whether a tile coordinate can be physically entered by the player.
- */
-function canStandAt(
-  sim: SimulationState,
-  x: number,
-  y: number,
-  currentElevation: number,
-): boolean {
-  const col = Math.floor(x);
-  const row = Math.floor(y);
-  if (col < 0 || col >= sim.chamber.cols || row < 0 || row >= sim.chamber.rows) {
-    return false;
-  }
-  const tile = sim.tiles[row][col];
-  if (tile.kind === 'wall') return false;
-
-  // Pedestals and locked arches are solid props you stand beside (or walk onto when arch unseals).
-  if (tile.kind === 'cistern' || tile.kind === 'press' || tile.kind === 'filter' || tile.kind === 'valve') {
-    return false;
-  }
-
-  // Basin water tiles are only walkable across an Archimedes pressed-flora raft deck.
-  if (tile.kind === 'basin') {
-    const basin = findRaftBasinAt(sim.basins, col, row);
-    if (!basin) return false;
-    return basin.waterHeight >= 0.2;
-  }
-
-  // Elevated terrace ledges require an aligned buoyant raft bridge when coming up from elevation 0.
-  if (tile.elevation > currentElevation + 0.35) {
-    // Allow if stepping directly from an aligned raft or already high enough.
-    return false;
-  }
-
-  return true;
-}
-
-/**
- * Determines the ground elevation at `(x, y)` (accounting for rising Archimedes rafts).
- */
-function sampleElevation(sim: SimulationState, x: number, y: number): number {
-  const col = Math.floor(x);
-  const row = Math.floor(y);
-  const tile = sim.tiles[row]?.[col];
-  if (!tile) return 0;
-  if (tile.kind === 'basin') {
-    const basin = findRaftBasinAt(sim.basins, col, row);
-    if (basin) return basin.raftHeight;
-  }
-  return tile.elevation;
-}
-
-/**
- * Returns true if the player has solid footing under `(x, y)`.
- */
-function hasFooting(sim: SimulationState, x: number, y: number): boolean {
-  const col = Math.floor(x);
-  const row = Math.floor(y);
-  const tile = sim.tiles[row]?.[col];
-  if (!tile) return false;
-  if (tile.kind === 'void') return false;
-  if (tile.kind === 'basin') {
-    const basin = findRaftBasinAt(sim.basins, col, row);
-    return Boolean(basin && basin.waterHeight >= 0.2);
-  }
-  if (isTileCollapsed(tile)) return false;
-  return true;
-}
 
 /**
  * Executes contextual interact (`E` / `Space`).
@@ -101,17 +32,22 @@ function handleInteract(sim: SimulationState): void {
   if (carried) {
     for (const press of sim.presses) {
       if (press.complete) continue;
-      if (Math.hypot(px - (press.col + 0.5), py - (press.row + 0.5)) <= 1.35) {
+      if (isWithinRadius(px, py, press.col + 0.5, press.row + 0.5, 1.35)) {
         deliverParcelToPress(sim, carried, press.id);
         return;
       }
     }
 
     for (const basin of sim.basins) {
-      const nearIntake =
-        Math.hypot(px - (basin.intakeTile[0] + 0.5), py - (basin.intakeTile[1] + 0.5)) <= 1.35;
-      const nearBasinEdge = basin.basinTiles.some(
-        ([bc, br]) => Math.hypot(px - (bc + 0.5), py - (br + 0.5)) <= 1.25,
+      const nearIntake = isWithinRadius(
+        px,
+        py,
+        basin.intakeTile[0] + 0.5,
+        basin.intakeTile[1] + 0.5,
+        1.35,
+      );
+      const nearBasinEdge = basin.basinTiles.some(([bc, br]) =>
+        isWithinRadius(px, py, bc + 0.5, br + 0.5, 1.25),
       );
       if (nearIntake || nearBasinEdge) {
         deliverParcelToBasin(sim, carried, basin.id);
@@ -123,7 +59,7 @@ function handleInteract(sim: SimulationState): void {
     for (let r = 0; r < sim.chamber.rows; r++) {
       for (let c = 0; c < sim.chamber.cols; c++) {
         if (sim.tiles[r][c].kind === 'filter') {
-          if (Math.hypot(px - (c + 0.5), py - (r + 0.5)) <= 1.35) {
+          if (isWithinRadius(px, py, c + 0.5, r + 0.5, 1.35)) {
             if (carried.purity < 0.99) {
               carried.purity = 1.0;
               sim.toastText = 'Water parcel purified!';
@@ -138,7 +74,7 @@ function handleInteract(sim: SimulationState): void {
 
     // Allow pulling a water-flush valve even while carrying water.
     for (const valve of sim.valves) {
-      if (Math.hypot(px - (valve.col + 0.5), py - (valve.row + 0.5)) <= 1.35) {
+      if (isWithinRadius(px, py, valve.col + 0.5, valve.row + 0.5, 1.35)) {
         triggerValve(sim, valve.id);
         return;
       }
@@ -155,7 +91,7 @@ function handleInteract(sim: SimulationState): void {
 
   // 2. Empty-handed: pick up nearby ground parcel first.
   for (const parcel of sim.parcels) {
-    if (parcel.state === 'ground' && Math.hypot(px - parcel.x, py - parcel.y) <= 0.95) {
+    if (parcel.state === 'ground' && isWithinRadius(px, py, parcel.x, parcel.y, 0.95)) {
       parcel.state = 'carried';
       sim.player.carriedParcelId = parcel.id;
       sim.pendingEvents.push({ type: 'parcel_pickup', volume: parcel.volume });
@@ -166,7 +102,7 @@ function handleInteract(sim: SimulationState): void {
   // 3. Draw fresh water parcel from ready cistern.
   for (const cistern of sim.cisterns) {
     if (!cistern.ready) continue;
-    if (Math.hypot(px - (cistern.col + 0.5), py - (cistern.row + 0.5)) <= 1.35) {
+    if (isWithinRadius(px, py, cistern.col + 0.5, cistern.row + 0.5, 1.35)) {
       spawnParcelFromCistern(sim, cistern.id);
       return;
     }
@@ -174,7 +110,7 @@ function handleInteract(sim: SimulationState): void {
 
   // 4. Pull brass water-flush valve.
   for (const valve of sim.valves) {
-    if (Math.hypot(px - (valve.col + 0.5), py - (valve.row + 0.5)) <= 1.35) {
+    if (isWithinRadius(px, py, valve.col + 0.5, valve.row + 0.5, 1.35)) {
       triggerValve(sim, valve.id);
       return;
     }

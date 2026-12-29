@@ -4,6 +4,7 @@ import {
   PARCEL_TOSS_DURATION,
 } from './constants.ts';
 import { pourVolumeIntoBasin } from './buoyancy.ts';
+import { clampTossTarget, isWithinRadius } from './collision.ts';
 import { isTileCollapsed } from './tiles.ts';
 import type { SimulationState, WaterParcel } from './types.ts';
 
@@ -50,28 +51,14 @@ export function tossCarriedParcel(sim: SimulationState): boolean {
   const dx = sim.player.facingX / dirLen;
   const dy = sim.player.facingY / dirLen;
 
-  // Clamp toss inside chamber bounds.
-  const rawTx = sim.player.x + dx * PARCEL_TOSS_DISTANCE;
-  const rawTy = sim.player.y + dy * PARCEL_TOSS_DISTANCE;
-  const tx = Math.max(0.5, Math.min(sim.chamber.cols - 0.5, rawTx));
-  const ty = Math.max(0.5, Math.min(sim.chamber.rows - 0.5, rawTy));
-
-  // Don't toss straight through a solid wall tile.
-  let finalX = tx;
-  let finalY = ty;
-  const steps = 10;
-  for (let i = 1; i <= steps; i++) {
-    const sx = sim.player.x + ((tx - sim.player.x) * i) / steps;
-    const sy = sim.player.y + ((ty - sim.player.y) * i) / steps;
-    const tc = Math.floor(sx);
-    const tr = Math.floor(sy);
-    const tile = sim.tiles[tr]?.[tc];
-    if (tile && tile.kind === 'wall') {
-      finalX = sim.player.x + ((tx - sim.player.x) * (i - 1)) / steps;
-      finalY = sim.player.y + ((ty - sim.player.y) * (i - 1)) / steps;
-      break;
-    }
-  }
+  // Clamp toss inside chamber bounds and stop before solid conservatory walls.
+  const { x: finalX, y: finalY } = clampTossTarget(
+    sim,
+    sim.player.x,
+    sim.player.y,
+    sim.player.x + dx * PARCEL_TOSS_DISTANCE,
+    sim.player.y + dy * PARCEL_TOSS_DISTANCE,
+  );
 
   parcel.state = 'airborne';
   parcel.startX = sim.player.x;
@@ -210,7 +197,7 @@ function resolveParcelLanding(sim: SimulationState, parcel: WaterParcel): void {
 
   // Check press delivery within a generous toss radius.
   for (const press of sim.presses) {
-    if (!press.complete && Math.hypot(parcel.x - (press.col + 0.5), parcel.y - (press.row + 0.5)) < 1.05) {
+    if (!press.complete && isWithinRadius(parcel.x, parcel.y, press.col + 0.5, press.row + 0.5, 1.05)) {
       if (deliverParcelToPress(sim, parcel, press.id)) return;
       parcel.state = 'ground';
       parcel.x = press.col + 0.5;
@@ -221,8 +208,13 @@ function resolveParcelLanding(sim: SimulationState, parcel: WaterParcel): void {
 
   // Check Archimedes basin intake OR basin water surface directly.
   for (const basin of sim.basins) {
-    const nearIntake =
-      Math.hypot(parcel.x - (basin.intakeTile[0] + 0.5), parcel.y - (basin.intakeTile[1] + 0.5)) < 1.05;
+    const nearIntake = isWithinRadius(
+      parcel.x,
+      parcel.y,
+      basin.intakeTile[0] + 0.5,
+      basin.intakeTile[1] + 0.5,
+      1.05,
+    );
     const inBasin = basin.basinTiles.some(([bc, br]) => bc === col && br === row);
     if (nearIntake || inBasin) {
       deliverParcelToBasin(sim, parcel, basin.id);

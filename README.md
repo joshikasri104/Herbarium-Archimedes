@@ -33,9 +33,19 @@ npm.cmd run build      # Typecheck + production bundle
 ```
 
 ## Architecture
-- `src/sim/` — Pure deterministic simulation modules (zero DOM/Canvas imports)
-- `src/levels/` — Data-driven ASCII definitions for Chambers I–V
-- `src/render/` — DPR-scaled HTML5 Canvas 2D conservatory renderer
-- `src/audio/` — Procedural Web Audio foley synthesizer
-- `src/input/` — Keyboard controller with clean focus/blur handling
-- `tests/` — Automated Node test suite verifying exact `2.000 s` crumbling, Archimedes math, spore contamination, and BFS chamber reachability
+- `index.html` — Entry HTML shell referencing `src/style.css` and `src/main.ts`
+- `src/style.css` — Conservatory glass HUD, modal overlays, and responsive styling
+- `src/main.ts` — Lean application bootstrap connecting loop, renderer, audio, input, and UI
+- `src/sim/` — Pure deterministic game logic (zero DOM/Canvas imports)
+  - `collision.ts` — Walkability, elevation sampling, footing checks, and toss ray-clamping
+  - `tiles.ts` — Exact `2.000 s` crumbling tile FSM & regeneration
+  - `buoyancy.ts` — Archimedes water displacement & buoyant raft dynamics
+  - `parcels.ts` — Water parcel lifecycle, tossing, delivery & cistern replenishment
+  - `spores.ts` — Wind schedules, emitters, plume advection & contamination
+  - `engine.ts` / `levelEngine.ts` — Fixed-timestep simulation loop & chamber state builder
+- `src/levels/` — Data-driven ASCII configurations for Chambers I–V
+- `src/render/` — DPR-scaled HTML5 Canvas 2D conservatory, tile, entity, and spore renderers
+- `src/input/` — Keyboard controller (`controller.ts`) with focus/blur handling
+- `src/audio/` — Procedural Web Audio foley synthesizer (`synthAudio.ts`)
+- `src/ui/` — Modular DOM UI components (`hud.ts`, `overlays.ts`, `uiManager.ts`)
+- `tests/` — Automated Node test suite covering crumbling timers, Archimedes math, spores, collision, and BFS chamber reachability
