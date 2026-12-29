@@ -16,6 +16,11 @@ export const CRUMBLE_REGEN_TICKS = 300; // 5.00s
 export const PLAYER_RADIUS = 0.27;
 export const PLAYER_BASE_SPEED = 4.35; // tiles/sec
 export const COYOTE_TIME_TICKS = 6; // ~100ms forgiveness before void fall
+export const JUMP_VELOCITY = 5.4; // initial upward velocity (tiles/sec equivalent)
+export const JUMP_GRAVITY = 19.5; // downward acceleration
+export const JUMP_BUFFER_TICKS = 7; // ~116ms early-jump input buffer
+export const JUMP_CLEAR_HEIGHT = 0.14; // height above which player clears cracks/voids
+export const INTERACT_ANIM_TICKS = 16; // ~0.27s reaching pulse animation
 
 /** Parcel weight/volume rules. */
 export const PARCEL_SPEED_FACTOR: Record<1 | 2 | 3, number> = {

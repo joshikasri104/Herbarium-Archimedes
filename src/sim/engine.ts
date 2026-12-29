@@ -2,12 +2,22 @@ import {
   COYOTE_TIME_TICKS,
   FIXED_DT,
   FLUSH_DURATION_TICKS,
+  INTERACT_ANIM_TICKS,
+  JUMP_BUFFER_TICKS,
+  JUMP_CLEAR_HEIGHT,
+  JUMP_GRAVITY,
+  JUMP_VELOCITY,
   PARCEL_SPEED_FACTOR,
   PLAYER_BASE_SPEED,
   PLAYER_RADIUS,
 } from './constants.ts';
 import { stepBasins } from './buoyancy.ts';
-import { canStandAt, hasFooting, isWithinRadius, sampleElevation } from './collision.ts';
+import {
+  canOccupyCircle,
+  hasFooting,
+  isWithinRadius,
+  sampleElevation,
+} from './collision.ts';
 import {
   deliverParcelToBasin,
   deliverParcelToPress,
@@ -27,6 +37,8 @@ function handleInteract(sim: SimulationState): void {
   const px = sim.player.x;
   const py = sim.player.y;
   const carried = getCarriedParcel(sim);
+  sim.player.interactAnimTicks = INTERACT_ANIM_TICKS;
+  sim.pendingEvents.push({ type: 'player_interact' });
 
   // 1. If carrying a parcel, prefer depositing into nearby Press -> Basin -> Filter.
   if (carried) {
@@ -162,10 +174,17 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
     if (sim.player.fallingTicks === 0) {
       sim.player.x = sim.player.checkpointX;
       sim.player.y = sim.player.checkpointY;
+      sim.player.z = 0;
       sim.player.vx = 0;
       sim.player.vy = 0;
+      sim.player.vz = 0;
+      sim.player.isGrounded = true;
+      sim.player.jumpBufferTicks = 0;
       sim.player.elevation = 0;
       sim.player.coyoteTicks = 0;
+      sim.player.squashX = 1.18;
+      sim.player.squashY = 0.84;
+      sim.player.landDust = 1.0;
       sim.player.respawnFlash = 1.0;
     }
     stepTiles(sim.tiles, sim.pendingEvents);
@@ -176,12 +195,25 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
 
   const carried = getCarriedParcel(sim);
 
+  // Relax squash/stretch & transient animation timers smoothly back to rest.
+  sim.player.squashX += (1 - sim.player.squashX) * 0.24;
+  sim.player.squashY += (1 - sim.player.squashY) * 0.24;
+  if (sim.player.interactAnimTicks > 0) sim.player.interactAnimTicks -= 1;
+  if (sim.player.landDust > 0) sim.player.landDust = Math.max(0, sim.player.landDust - FIXED_DT * 3.0);
+
   // Actions
   if (input.interactPressed) {
     handleInteract(sim);
   }
   if (input.tossPressed) {
     tossCarriedParcel(sim);
+  }
+
+  // Buffer jump presses so early taps right before landing still execute crisply.
+  if (input.jumpPressed) {
+    sim.player.jumpBufferTicks = JUMP_BUFFER_TICKS;
+  } else if (sim.player.jumpBufferTicks > 0) {
+    sim.player.jumpBufferTicks -= 1;
   }
 
   // Movement vector
@@ -193,7 +225,11 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
     my /= mag;
     sim.player.facingX = mx;
     sim.player.facingY = my;
+    if (Math.abs(mx) > 0.1) {
+      sim.player.facingSign = mx > 0 ? 1 : -1;
+    }
     sim.player.bobPhase += FIXED_DT * 11;
+    sim.player.walkPhase += FIXED_DT * (sim.player.isGrounded ? 13 : 4);
   } else {
     sim.player.bobPhase += FIXED_DT * 2;
   }
@@ -205,40 +241,72 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
 
   const targetVx = mx * speed;
   const targetVy = my * speed;
-  const accel = mag > 0 ? 0.34 : 0.3;
+  const accel = sim.player.isGrounded ? (mag > 0 ? 0.36 : 0.32) : mag > 0 ? 0.22 : 0.12;
   sim.player.vx += (targetVx - sim.player.vx) * accel;
   sim.player.vy += (targetVy - sim.player.vy) * accel;
 
-  // Separate axis collision resolution against walls, pedestals & unaligned terrace edges.
+  // Execute buffered jump if grounded or within coyote window.
+  if (
+    sim.player.jumpBufferTicks > 0 &&
+    (sim.player.isGrounded || sim.player.coyoteTicks < COYOTE_TIME_TICKS)
+  ) {
+    const jumpWeightScale = updatedCarried ? 0.88 : 1.0;
+    sim.player.vz = JUMP_VELOCITY * jumpWeightScale;
+    sim.player.isGrounded = false;
+    sim.player.jumpBufferTicks = 0;
+    sim.player.coyoteTicks = 0;
+    sim.player.squashX = 0.86;
+    sim.player.squashY = 1.18;
+    sim.player.landDust = 0.7;
+    sim.pendingEvents.push({ type: 'player_jump' });
+  }
+
+  // Update vertical jump arc with gravity & landing detection.
+  if (!sim.player.isGrounded || sim.player.z > 0) {
+    sim.player.vz -= JUMP_GRAVITY * FIXED_DT;
+    sim.player.z += sim.player.vz * FIXED_DT;
+    if (sim.player.z <= 0) {
+      sim.player.z = 0;
+      sim.player.vz = 0;
+      sim.player.isGrounded = true;
+      sim.player.squashX = 1.18;
+      sim.player.squashY = 0.84;
+      sim.player.landDust = 1.0;
+      sim.pendingEvents.push({ type: 'player_land' });
+    }
+  }
+
+  // Separate-axis multi-point circle collision against walls, pedestals, water channels & ledges.
+  const collisionRadius = PLAYER_RADIUS * 0.86;
+  const effectiveElev = sim.player.elevation + sim.player.z * 0.1;
   const nextX = sim.player.x + sim.player.vx * FIXED_DT;
-  const checkOffsetX = sim.player.vx >= 0 ? PLAYER_RADIUS * 0.72 : -PLAYER_RADIUS * 0.72;
-  if (canStandAt(sim, nextX + checkOffsetX, sim.player.y, sim.player.elevation)) {
+  if (canOccupyCircle(sim, nextX, sim.player.y, collisionRadius, effectiveElev)) {
     sim.player.x = nextX;
   } else {
     sim.player.vx = 0;
   }
 
   const nextY = sim.player.y + sim.player.vy * FIXED_DT;
-  const checkOffsetY = sim.player.vy >= 0 ? PLAYER_RADIUS * 0.72 : -PLAYER_RADIUS * 0.72;
-  if (canStandAt(sim, sim.player.x, nextY + checkOffsetY, sim.player.elevation)) {
+  if (canOccupyCircle(sim, sim.player.x, nextY, collisionRadius, effectiveElev)) {
     sim.player.y = nextY;
   } else {
     sim.player.vy = 0;
   }
 
-  // Clamp inside chamber bounds.
+  // Clamp strictly inside chamber bounds.
   sim.player.x = Math.max(PLAYER_RADIUS, Math.min(sim.chamber.cols - PLAYER_RADIUS, sim.player.x));
   sim.player.y = Math.max(PLAYER_RADIUS, Math.min(sim.chamber.rows - PLAYER_RADIUS, sim.player.y));
 
   // Sample ground elevation and update Archimedes buoyancy spring dynamics.
-  stepBasins(sim.basins, sim.player.x, sim.player.y, updatedCarried?.volume ?? 0);
+  const airborneClear = sim.player.z > JUMP_CLEAR_HEIGHT;
+  stepBasins(sim.basins, sim.player.x, sim.player.y, airborneClear ? 0 : (updatedCarried?.volume ?? 0));
   sim.player.elevation = sampleElevation(sim, sim.player.x, sim.player.y);
 
-  // Trigger unstable tile beneath player (exact 2.000s commit-on-trigger timer).
+  // Trigger unstable tile beneath player only while touching down (jumping clears cracks briefly).
   const pCol = Math.floor(sim.player.x);
   const pRow = Math.floor(sim.player.y);
   const underTile = sim.tiles[pRow]?.[pCol];
-  if (underTile) {
+  if (underTile && !airborneClear) {
     triggerTileIfUnstable(underTile, updatedCarried?.volume ?? 0, sim.pendingEvents);
   }
 
@@ -251,11 +319,14 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
     }
   }
 
-  // Check footing with brief coyote forgiveness before falling into abyss.
-  if (hasFooting(sim, sim.player.x, sim.player.y)) {
-    sim.player.coyoteTicks = 0;
-    // Update checkpoint only when standing on safe solid stone/start/cloche.
+  // Check footing with brief coyote forgiveness (airborne jumping crosses short voids safely).
+  if (airborneClear || hasFooting(sim, sim.player.x, sim.player.y)) {
+    if (sim.player.isGrounded) {
+      sim.player.coyoteTicks = 0;
+    }
+    // Update checkpoint only when grounded on safe solid stone/start/cloche.
     if (
+      sim.player.isGrounded &&
       underTile &&
       (underTile.kind === 'safe_start' || underTile.kind === 'cloche') &&
       underTile.elevation === 0

@@ -2,6 +2,7 @@ import type { InputState } from '../sim/types.ts';
 
 export class InputController {
   private held = new Set<string>();
+  private queuedJump = false;
   private queuedInteract = false;
   private queuedToss = false;
   private onRestart?: () => void;
@@ -39,12 +40,18 @@ export class InputController {
       down: this.held.has('KeyS') || this.held.has('ArrowDown'),
       left: this.held.has('KeyA') || this.held.has('ArrowLeft'),
       right: this.held.has('KeyD') || this.held.has('ArrowRight'),
+      jumpPressed: this.queuedJump,
       interactPressed: this.queuedInteract,
       tossPressed: this.queuedToss,
     };
+    this.queuedJump = false;
     this.queuedInteract = false;
     this.queuedToss = false;
     return state;
+  }
+
+  public triggerJump(): void {
+    this.queuedJump = true;
   }
 
   public triggerInteract(): void {
@@ -70,7 +77,9 @@ export class InputController {
     }
 
     if (!this.held.has(code)) {
-      if (code === 'KeyE' || code === 'Space' || code === 'Enter') {
+      if (code === 'Space') {
+        this.queuedJump = true;
+      } else if (code === 'KeyE' || code === 'Enter') {
         this.queuedInteract = true;
       } else if (code === 'KeyQ' || code === 'KeyF' || code === 'ShiftLeft' || code === 'ShiftRight') {
         this.queuedToss = true;

@@ -153,7 +153,7 @@ export function stepParcels(sim: SimulationState, dt: number): void {
     if (parcel.state === 'carried') {
       parcel.x = sim.player.x + sim.player.facingX * 0.22;
       parcel.y = sim.player.y + sim.player.facingY * 0.16;
-      parcel.z = 0.44 + Math.sin(sim.player.bobPhase * 1.8) * 0.04;
+      parcel.z = 0.44 + sim.player.z + Math.sin(sim.player.bobPhase * 1.8) * 0.04;
       continue;
     }
 

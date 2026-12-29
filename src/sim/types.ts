@@ -213,10 +213,15 @@ export interface ChamberDef {
 export interface PlayerState {
   x: number;
   y: number;
+  z: number; // jump height above ground surface (tile units)
   vx: number;
   vy: number;
+  vz: number; // vertical jump velocity
+  isGrounded: boolean;
+  jumpBufferTicks: number;
   facingX: number;
   facingY: number;
+  facingSign: 1 | -1; // smooth left/right orientation for botanical cap/cape
   elevation: number;
   carriedParcelId: string | null;
   contamination: number; // 0..100
@@ -225,6 +230,11 @@ export interface PlayerState {
   wiltTicks: number;
   coyoteTicks: number;
   bobPhase: number;
+  walkPhase: number;
+  squashX: number;
+  squashY: number;
+  interactAnimTicks: number;
+  landDust: number; // 0..1 landing puff visual fade
   respawnFlash: number;
   fallingTicks: number;
   fallOriginX: number;
@@ -247,6 +257,9 @@ export type SimEvent =
   | { type: 'basin_raised'; aligned: boolean; height: number }
   | { type: 'valve_flush'; id: string }
   | { type: 'spore_puff'; x: number; y: number }
+  | { type: 'player_jump' }
+  | { type: 'player_land' }
+  | { type: 'player_interact' }
   | { type: 'player_fall' }
   | { type: 'player_wilt' }
   | { type: 'arch_unsealed' }
@@ -258,6 +271,7 @@ export interface InputState {
   down: boolean;
   left: boolean;
   right: boolean;
+  jumpPressed: boolean;
   interactPressed: boolean;
   tossPressed: boolean;
 }

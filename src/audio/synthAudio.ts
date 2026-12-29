@@ -140,6 +140,15 @@ export class SynthAudio {
         case 'spore_puff':
           this.playNoise(0.18, 420, 0.055);
           break;
+        case 'player_jump':
+          this.playTone(230, 420, 0.11, 'sine', 0.08);
+          break;
+        case 'player_land':
+          this.playTone(155, 85, 0.075, 'triangle', 0.07);
+          break;
+        case 'player_interact':
+          this.playTone(390, 510, 0.08, 'sine', 0.05);
+          break;
         case 'player_fall':
           this.playTone(320, 90, 0.34, 'triangle', 0.13);
           this.playNoise(0.24, 600, 0.1);

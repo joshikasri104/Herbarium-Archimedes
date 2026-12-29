@@ -178,7 +178,8 @@ function renderMainMenu(
           </div>
           <div class="controls-strip">
             <span><span class="keycap">WASD / Arrows</span>Move</span>
-            <span><span class="keycap">E / Space</span>Interact</span>
+            <span><span class="keycap">Space</span>Jump</span>
+            <span><span class="keycap">E / Enter</span>Interact</span>
             <span><span class="keycap">Q / Shift</span>Toss Water</span>
             <span><span class="keycap">R</span>Restart</span>
             <span><span class="keycap">P / Esc</span>Pause</span>

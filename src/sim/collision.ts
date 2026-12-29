@@ -55,6 +55,39 @@ export function canStandAt(
 }
 
 /**
+ * Checks whether a circular explorer body centered at `(x, y)` with `radius`
+ * can safely occupy the tile grid without passing through walls, pedestals,
+ * unbridged water channels, or unaligned elevated platforms.
+ */
+export function canOccupyCircle(
+  sim: SimulationState,
+  x: number,
+  y: number,
+  radius: number,
+  currentElevation: number,
+): boolean {
+  const r = Math.max(0.05, radius);
+  const diag = r * 0.7071;
+  const probes: Array<[number, number]> = [
+    [x, y],
+    [x + r, y],
+    [x - r, y],
+    [x, y + r],
+    [x, y - r],
+    [x + diag, y + diag],
+    [x - diag, y + diag],
+    [x + diag, y - diag],
+    [x - diag, y - diag],
+  ];
+  for (const [px, py] of probes) {
+    if (!canStandAt(sim, px, py, currentElevation)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Determines the ground elevation at `(x, y)` including rising Archimedes rafts.
  */
 export function sampleElevation(sim: SimulationState, x: number, y: number): number {

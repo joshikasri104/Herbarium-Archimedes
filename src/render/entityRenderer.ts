@@ -392,9 +392,9 @@ function drawWaterOrb(
 }
 
 /**
- * Draws the pressed-flora botanical courier character:
- * parchment petal-cloak, golden vein markings, botanical ink outline,
- * diegetic glass-cloche/contamination ring.
+ * Draws the animated botanical explorer character:
+ * stepping boots, flowing sage leaf-cloak, satchel, explorer leaf-cap with golden plume,
+ * blinking eyes, jump height/shadow scaling, squash-and-stretch, dust puffs, and interact ring.
  */
 export function drawPlayer(
   ctx: CanvasRenderingContext2D,
@@ -406,6 +406,8 @@ export function drawPlayer(
   const px = vp.offsetX + player.x * s;
   const py = vp.offsetY + player.y * s;
   const elevLift = player.elevation * s * 0.28;
+  const jumpLift = player.z * s * 0.56;
+  const speedNorm = Math.min(1, Math.hypot(player.vx, player.vy) / 4.2);
 
   ctx.save();
 
@@ -417,86 +419,169 @@ export function drawPlayer(
     fallOffset = f * f * s * 0.9;
   }
 
-  // Contact shadow.
-  ctx.fillStyle = 'rgba(40, 35, 28, 0.28)';
+  // Soft landing / takeoff dust puffs anchored on ground plane.
+  if (player.landDust > 0.04) {
+    const dustSpread = (1 - player.landDust) * s * 0.34;
+    ctx.fillStyle = `rgba(235, 224, 198, ${player.landDust * 0.58})`;
+    for (let d = -1; d <= 1; d += 2) {
+      ctx.beginPath();
+      ctx.arc(px + d * (s * 0.14 + dustSpread), py - elevLift + s * 0.15, s * 0.08 * player.landDust + 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Ground contact shadow shrinks gently while jumping.
+  const shadowScale = Math.max(0.45, 1 - player.z * 0.48) * scale;
+  ctx.fillStyle = `rgba(40, 35, 28, ${0.3 * shadowScale})`;
   ctx.beginPath();
-  ctx.ellipse(px, py - elevLift + s * 0.16, s * 0.24 * scale, s * 0.11 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(px, py - elevLift + s * 0.16, s * 0.25 * shadowScale, s * 0.11 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.translate(px, py - elevLift + fallOffset);
-  ctx.scale(scale, scale);
-
-  // Brief golden respawn glow.
-  if (player.respawnFlash > 0) {
-    ctx.strokeStyle = `rgba(236, 208, 132, ${player.respawnFlash})`;
-    ctx.lineWidth = 3;
+  // Golden brass interaction pulse ring when pressing E / Enter.
+  if (player.interactAnimTicks > 0) {
+    const p = 1 - player.interactAnimTicks / 16;
+    ctx.strokeStyle = `rgba(242, 216, 141, ${(1 - p) * 0.9})`;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(0, 0, s * 0.36, 0, Math.PI * 2);
+    ctx.arc(px, py - elevLift - jumpLift, s * (0.28 + p * 0.48), 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Diegetic contamination arc around player feet when above 2%.
+  // Diegetic contamination arc around player ground plane when above 2%.
   if (player.contamination > 2) {
     const frac = player.contamination / 100;
     ctx.strokeStyle = player.wiltTicks > 0 ? '#cf3827' : PALETTE.sporeRim;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.arc(0, 0, s * 0.34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+    ctx.arc(px, py - elevLift, s * 0.34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
     ctx.stroke();
   }
 
-  const bob = Math.sin(player.bobPhase) * 2.5;
-  ctx.translate(0, bob - 4);
+  ctx.translate(px, py - elevLift - jumpLift + fallOffset);
 
-  // Facing angle for delicate petal-cloak tail.
-  const angle = Math.atan2(player.facingY, player.facingX);
-  ctx.save();
-  ctx.rotate(angle);
-  // Pressed-flora dried leaf wings/cape behind shoulders.
+  // Brief golden respawn halo.
+  if (player.respawnFlash > 0) {
+    ctx.strokeStyle = `rgba(236, 208, 132, ${player.respawnFlash})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.38, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Velocity lean + squash-and-stretch.
+  const lean = Math.max(-0.18, Math.min(0.18, player.vx * 0.036));
+  const bob = player.isGrounded ? Math.sin(player.bobPhase) * (1.2 + speedNorm * 2.1) : 0;
+  ctx.translate(0, bob - 4);
+  ctx.rotate(lean);
+  ctx.scale(scale * player.squashX, scale * player.squashY);
+
+  // Animated stepping explorer boots!
+  const stride = player.isGrounded ? Math.sin(player.walkPhase) * speedNorm * s * 0.095 : s * 0.05;
+  const liftL = player.isGrounded ? Math.max(0, Math.cos(player.walkPhase)) * speedNorm * 3.5 : 3;
+  const liftR = player.isGrounded ? Math.max(0, -Math.cos(player.walkPhase)) * speedNorm * 3.5 : 1;
+  ctx.fillStyle = '#5a432c';
+  ctx.strokeStyle = PALETTE.floraInk;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.1 + stride, s * 0.18 - liftL, s * 0.075, s * 0.052, 0, 0, Math.PI * 2);
+  ctx.ellipse(s * 0.1 - stride, s * 0.18 - liftR, s * 0.075, s * 0.052, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Flowing pressed-leaf adventurer cloak behind torso.
+  const capeSway = -player.facingSign * s * 0.11 + Math.sin(player.bobPhase * 0.9) * 2.5;
   ctx.fillStyle = PALETTE.floraLeaf;
   ctx.strokeStyle = PALETTE.floraInk;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.ellipse(-s * 0.16, -s * 0.15, s * 0.16, s * 0.08, -0.45, 0, Math.PI * 2);
-  ctx.ellipse(-s * 0.16, s * 0.15, s * 0.16, s * 0.08, 0.45, 0, Math.PI * 2);
+  ctx.moveTo(-s * 0.14, -s * 0.04);
+  ctx.quadraticCurveTo(capeSway * 1.4, s * 0.08, capeSway, s * 0.18);
+  ctx.lineTo(s * 0.14, s * 0.12);
+  ctx.lineTo(s * 0.14, -s * 0.04);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.restore();
 
-  // Courier parchment body (layered pressed-flora silhouette).
+  // Explorer parchment coat / body.
   const bodyColor = player.wiltTicks > 0 ? '#d8c3a5' : PALETTE.floraCream;
   ctx.fillStyle = bodyColor;
   ctx.strokeStyle = PALETTE.floraInk;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(0, 0, s * 0.22, 0, Math.PI * 2);
+  ctx.roundRect(-s * 0.17, -s * 0.06, s * 0.34, s * 0.23, s * 0.09);
   ctx.fill();
   ctx.stroke();
 
-  // Inner golden botanical crown & eyes.
-  ctx.fillStyle = PALETTE.floraGold;
+  // Leather botanical satchel strap across chest.
+  ctx.strokeStyle = '#7b542b';
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(-s * 0.12, -s * 0.16);
-  ctx.lineTo(0, -s * 0.3);
-  ctx.lineTo(s * 0.12, -s * 0.16);
-  ctx.closePath();
+  ctx.moveTo(-s * 0.11 * player.facingSign, -s * 0.05);
+  ctx.lineTo(s * 0.12 * player.facingSign, s * 0.14);
+  ctx.stroke();
+
+  // Explorer head.
+  ctx.fillStyle = bodyColor;
+  ctx.strokeStyle = PALETTE.floraInk;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.12, s * 0.165, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  const eyeOffX = player.facingX * 3.5;
-  const eyeOffY = player.facingY * 2.5;
+  // Botanical explorer leaf-brim cap + swaying golden fern plume.
+  ctx.fillStyle = '#4e7758';
+  ctx.strokeStyle = PALETTE.floraInk;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(0, -s * 0.23, s * 0.21, s * 0.06, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.23, s * 0.14, Math.PI, 0);
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden botanical feather plume.
+  ctx.strokeStyle = PALETTE.brassBright;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-player.facingSign * s * 0.08, -s * 0.31);
+  ctx.quadraticCurveTo(
+    -player.facingSign * s * 0.2,
+    -s * 0.42 + Math.sin(time * 6) * 2,
+    -player.facingSign * s * 0.24,
+    -s * 0.33,
+  );
+  ctx.stroke();
+
+  // Expressive eyes tracking facing direction with occasional gentle blink.
+  const isBlinking = (time % 4.2) > 4.08;
+  const eyeOffX = player.facingX * 3.2;
+  const eyeOffY = player.facingY * 1.6;
   ctx.fillStyle = PALETTE.floraInk;
-  ctx.beginPath();
-  ctx.arc(-4.5 + eyeOffX, -1 + eyeOffY, 2.2, 0, Math.PI * 2);
-  ctx.arc(4.5 + eyeOffX, -1 + eyeOffY, 2.2, 0, Math.PI * 2);
-  ctx.fill();
+  if (isBlinking) {
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = PALETTE.floraInk;
+    ctx.beginPath();
+    ctx.moveTo(-6 + eyeOffX, -s * 0.11 + eyeOffY);
+    ctx.lineTo(-2.5 + eyeOffX, -s * 0.11 + eyeOffY);
+    ctx.moveTo(2.5 + eyeOffX, -s * 0.11 + eyeOffY);
+    ctx.lineTo(6 + eyeOffX, -s * 0.11 + eyeOffY);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(-4.2 + eyeOffX, -s * 0.11 + eyeOffY, 2.0, 0, Math.PI * 2);
+    ctx.arc(4.2 + eyeOffX, -s * 0.11 + eyeOffY, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Soft translucent shield halo when inside a Glass Cloche shelter.
   if (player.inCloche) {
     ctx.strokeStyle = `rgba(139, 224, 223, ${0.65 + Math.sin(time * 4) * 0.2})`;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(0, 0, s * 0.38, 0, Math.PI * 2);
+    ctx.arc(0, -s * 0.04, s * 0.4, 0, Math.PI * 2);
     ctx.stroke();
   }
 

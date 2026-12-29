@@ -10,6 +10,7 @@ const IDLE: InputState = {
   down: false,
   left: false,
   right: false,
+  jumpPressed: false,
   interactPressed: false,
   tossPressed: false,
 };

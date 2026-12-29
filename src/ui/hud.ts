@@ -78,7 +78,8 @@ export function renderBottomHud(sim: SimulationState, mode: ScreenMode): string 
     <div class="hud-bottom ${mode !== 'playing' ? 'hidden' : ''}">
       <div class="hud-card key-hints">
         <span><span class="keycap">WASD</span>Move</span>
-        <span><span class="keycap">E</span>Draw / Pour / Valve</span>
+        <span><span class="keycap">Space</span>Jump</span>
+        <span><span class="keycap">E</span>Interact</span>
         <span><span class="keycap">Q</span>Toss Water</span>
         <span><span class="keycap">R</span>Restart</span>
       </div>
