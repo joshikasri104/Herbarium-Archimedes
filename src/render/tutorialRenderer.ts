@@ -20,6 +20,10 @@ export function drawLevel1TutorialGuide(
     drawLevel2SplitLaneOverlay(ctx, sim, vp, time);
     return;
   }
+  if (sim.chamberIndex === 2) {
+    drawLevel3BasinOverlay(ctx, sim, vp, time);
+    return;
+  }
   if (sim.chamberIndex !== 0) return;
 
   const s = vp.tileSize;
@@ -388,6 +392,124 @@ function drawLevel2SplitLaneOverlay(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, ex, ey + s * 0.52 + 8.5);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Purely visual Archimedes Basin showcase overlay for Chamber III:
+ * highlights the 3-step causal progression (Align Helix -> Raise Raft -> Upper Press -> Exit),
+ * brass terrace dock lock indicators, and live raft-height badge.
+ */
+function drawLevel3BasinOverlay(
+  ctx: CanvasRenderingContext2D,
+  sim: SimulationState,
+  vp: RenderViewport,
+  time: number,
+): void {
+  const s = vp.tileSize;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+  const screw = sim.screws[0];
+  const basin = sim.basins[0];
+  const press = sim.presses[0];
+
+  ctx.save();
+
+  // Archival nameplate along top conservatory cornice.
+  const plaqueW = Math.min(286, vp.boardW * 0.5);
+  const plaqueX = vp.offsetX + vp.boardW * 0.5 - plaqueW * 0.5;
+  const plaqueY = vp.offsetY + s * 0.62;
+  ctx.fillStyle = 'rgba(29, 44, 41, 0.86)';
+  ctx.beginPath();
+  ctx.roundRect(plaqueX, plaqueY, plaqueW, 20, 6);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201, 162, 82, 0.7)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.font = '700 10px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SPECIMEN · LOTUS LAMINA · ARCHIMEDES BASIN', vp.offsetX + vp.boardW * 0.5, plaqueY + 10.5);
+
+  // Brass elevation dock latch between floating raft (7,4) and elevated terrace (8,4).
+  if (basin) {
+    const latchX = vp.offsetX + 8.0 * s;
+    const latchY = vp.offsetY + 4.5 * s - basin.raftHeight * s * 0.28;
+    ctx.fillStyle = basin.aligned ? '#6fe3c8' : 'rgba(201, 162, 82, 0.65)';
+    ctx.strokeStyle = PALETTE.floraInk;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(latchX - 5, latchY - 12, 10, 24, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle bridge-height readout floating just below the raft bridge.
+    if (!basin.aligned && screw?.aligned) {
+      const label = `▲ RAFT RISING · h ${basin.waterHeight.toFixed(2)}/${basin.requiredHeight.toFixed(1)}`;
+      ctx.font = '700 9.5px Georgia, serif';
+      const tw = ctx.measureText(label).width + 14;
+      const rx = vp.offsetX + 6.5 * s;
+      const ry = vp.offsetY + 5.26 * s;
+      ctx.fillStyle = 'rgba(22, 54, 60, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(rx - tw * 0.5, ry - 9, tw, 17, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#7ce2ef';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.fillStyle = '#d7fbff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, rx, ry);
+    }
+  }
+
+  // Dynamic causal step beacon guiding player cleanly through Chamber III.
+  if (sim.archOpen) {
+    const ex = vp.offsetX + (sim.chamber.exit[0] + 0.5) * s;
+    const ey = vp.offsetY + (sim.chamber.exit[1] + 0.5) * s - s * 0.28;
+    const halo = ctx.createRadialGradient(ex, ey, 4, ex, ey, s * 1.05);
+    halo.addColorStop(0, `rgba(255, 238, 165, ${0.32 + pulse * 0.16})`);
+    halo.addColorStop(1, 'rgba(255, 238, 165, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(ex, ey, s * 1.05, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (!sim.chamberComplete) {
+      const label = '✦ ARCH UNSEALED — ENTER';
+      ctx.font = '700 9.5px Georgia, serif';
+      const tw = ctx.measureText(label).width + 14;
+      ctx.fillStyle = 'rgba(42, 34, 18, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(ex - tw * 0.5, ey - s * 0.85, tw, 18, 9);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.brassBright;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.brassBright;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, ex, ey - s * 0.85 + 9.5);
+    }
+  } else if (screw && !screw.aligned) {
+    const sx = vp.offsetX + (screw.col + 0.5) * s;
+    const sy = vp.offsetY + (screw.row + 0.5) * s;
+    ctx.strokeStyle = `rgba(242, 216, 141, ${0.5 + pulse * 0.35})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(sx, sy, s * (0.48 + pulse * 0.1), 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (basin?.aligned && press && !press.complete) {
+    const px = vp.offsetX + (press.col + 0.5) * s;
+    const py = vp.offsetY + (press.row + 0.5) * s - s * 0.28;
+    ctx.strokeStyle = `rgba(111, 227, 200, ${0.5 + pulse * 0.3})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(px, py, s * (0.48 + pulse * 0.08), 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   ctx.restore();

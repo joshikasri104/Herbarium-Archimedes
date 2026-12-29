@@ -4,7 +4,7 @@ export const CHAMBER_03_BASIN: ChamberDef = {
   index: 2,
   roman: 'III',
   title: 'Archimedes Basin',
-  subtitle: 'Rotate the pressed-flora Archimedes helix (E) to lift water into the upper cistern and raise the floating bridge.',
+  subtitle: '1. Align the pressed-flora Helix (E / Click). 2. Lift the floating raft flush with the terrace (h = V / A). 3. Hydrate Lotus Lamina.',
   cols: 14,
   rows: 9,
   layout: [
@@ -99,8 +99,9 @@ export const CHAMBER_03_BASIN: ChamberDef = {
     },
   ],
   hints: [
-    { col: 4, row: 6, text: 'E: Align Helix' },
-    { col: 6, row: 2, text: 'h = V / A Raft Lift' },
+    { col: 4, row: 6, text: '1. E / Click: Align Helix' },
+    { col: 6, row: 2, text: '2. Raft Lift (h = V / A)' },
+    { col: 10, row: 2, text: '3. Cross & Hydrate Lotus' },
   ],
   parTimeSec: 42,
 };
