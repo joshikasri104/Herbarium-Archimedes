@@ -17,6 +17,7 @@ import {
 } from './entityRenderer.ts';
 import { drawSporeSystem } from './sporeRenderer.ts';
 import { drawTile } from './tileRenderer.ts';
+import { drawLevel1TutorialGuide } from './tutorialRenderer.ts';
 import { computeViewport, type RenderViewport } from './viewport.ts';
 import type { SimulationState } from '../sim/types.ts';
 
@@ -107,6 +108,9 @@ export function renderSimulation(
 
   // Draw courier character.
   drawPlayer(ctx, sim.player, vp, time);
+
+  // Draw subtle Chamber I tutorial beacons & archival placard (purely visual).
+  drawLevel1TutorialGuide(ctx, sim, vp, time);
 
   // Draw interaction reticles, floating `[E / Click]` prompts, and feedback bursts.
   drawInteractionFeedback(ctx, sim, vp, time);

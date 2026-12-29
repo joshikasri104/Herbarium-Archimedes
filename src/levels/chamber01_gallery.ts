@@ -4,7 +4,7 @@ export const CHAMBER_01_GALLERY: ChamberDef = {
   index: 0,
   roman: 'I',
   title: 'Acclimation Gallery',
-  subtitle: 'Draw water parcels from the cistern and hydrate the mounted specimen press.',
+  subtitle: 'Step 1: Draw water from the Spring (E / Click). Step 2: Hydrate Fern Frond No. 4 (2 water). Step 3: Enter the unsealed Brass Arch.',
   cols: 14,
   rows: 9,
   layout: [
@@ -39,9 +39,11 @@ export const CHAMBER_01_GALLERY: ChamberDef = {
   emitters: [],
   valves: [],
   hints: [
-    { col: 3, row: 2, text: 'E / Space: Draw Water' },
-    { col: 6, row: 6, text: '2.0s Preview Ledge' },
-    { col: 10, row: 2, text: 'Deliver 2 Water' },
+    { col: 2, row: 5, text: 'WASD Move · Space Jump' },
+    { col: 3, row: 2, text: '1. E / Click: Draw' },
+    { col: 6, row: 2, text: '2. Carry or Toss (Q) →' },
+    { col: 6, row: 6, text: 'Optional: 2.0s Crumble' },
+    { col: 10, row: 2, text: '3. Pour 2 Water' },
   ],
   parTimeSec: 28,
 };
