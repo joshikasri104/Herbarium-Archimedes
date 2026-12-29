@@ -1,3 +1,4 @@
+import { drawArchimedesScrews } from './archimedesRenderer.ts';
 import {
   drawConservatoryBackground,
   drawConservatoryStructures,
@@ -58,6 +59,9 @@ export function renderSimulation(
   for (const basin of sim.basins) {
     drawArchimedesBasinProps(ctx, basin, vp, time);
   }
+
+  // Draw rotating pressed-flora Archimedes water-lifting screw mechanisms & conduits.
+  drawArchimedesScrews(ctx, sim, vp, time);
 
   // Draw interactive conservatory props.
   for (const cistern of sim.cisterns) {

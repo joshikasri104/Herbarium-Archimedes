@@ -1,3 +1,4 @@
+import { createScrewState } from './archimedesScrew.ts';
 import { createBasinState } from './buoyancy.ts';
 import type {
   ChamberDef,
@@ -38,6 +39,8 @@ function charToTileKind(ch: string): { kind: TileKind; elevation: 0 | 1 } {
       return { kind: 'filter', elevation: 0 };
     case 'V':
       return { kind: 'valve', elevation: 0 };
+    case 'A':
+      return { kind: 'screw', elevation: 0 };
     case '.':
     default:
       return { kind: 'void', elevation: 0 };
@@ -134,6 +137,22 @@ export function buildChamberState(
     return { ...v, activeTicks: 0, cooldownTicks: 0 };
   });
 
+  const screws = (chamber.screws ?? []).map((sc) => {
+    const tile = tiles[sc.row]?.[sc.col];
+    if (tile) tile.linkedId = sc.id;
+    return createScrewState(sc);
+  });
+
+  // Any cistern fed by a misaligned Archimedes screw starts starved until the player aligns it.
+  for (const sc of screws) {
+    if (!sc.aligned && sc.targetCisternId) {
+      const targetCistern = cisterns.find((c) => c.id === sc.targetCisternId);
+      if (targetCistern) {
+        targetCistern.ready = false;
+      }
+    }
+  }
+
   const startX = chamber.start[0] + 0.5;
   const startY = chamber.start[1] + 0.5;
   const initWind = chamber.windSchedule[0];
@@ -150,6 +169,7 @@ export function buildChamberState(
     emitters,
     plumes: [],
     valves,
+    screws,
     windIndex: 0,
     windTicks: 0,
     windX: initWind?.vx ?? 0,

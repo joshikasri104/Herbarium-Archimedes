@@ -29,12 +29,13 @@ export function canStandAt(
   const tile = sim.tiles[row][col];
   if (tile.kind === 'wall') return false;
 
-  // Pedestals are solid props you interact with from adjacent tiles.
+  // Pedestals and rotating Archimedes screw housings are solid props you interact with beside them.
   if (
     tile.kind === 'cistern' ||
     tile.kind === 'press' ||
     tile.kind === 'filter' ||
-    tile.kind === 'valve'
+    tile.kind === 'valve' ||
+    tile.kind === 'screw'
   ) {
     return false;
   }

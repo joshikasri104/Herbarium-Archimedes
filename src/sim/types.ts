@@ -12,7 +12,8 @@ export type TileKind =
   | 'cistern'
   | 'press'
   | 'filter'
-  | 'valve';
+  | 'valve'
+  | 'screw';
 
 export type CrumbleState =
   | 'intact'
@@ -179,6 +180,42 @@ export interface ValveState extends ValveDef {
   cooldownTicks: number;
 }
 
+export type RotationStep = 0 | 1 | 2 | 3; // 0°, 90°, 180°, 270°
+
+export interface ArchimedesScrewDef {
+  id: string;
+  col: number;
+  row: number;
+  initialStep: RotationStep;
+  targetStep: RotationStep;
+  /** Optional linked upper cistern kept starved until this mechanism is aligned. */
+  targetCisternId?: string;
+  /** Optional linked Archimedes basin that receives lifted water parcels when aligned. */
+  targetBasinId?: string;
+  /** Visual source coordinate for the lower water channel intake. */
+  sourceCoord?: [number, number];
+  /** Visual destination coordinate for the upper discharge spout. */
+  targetCoord?: [number, number];
+  label?: string;
+}
+
+export interface LiftedParcelAnim {
+  progress: number; // 0..1 rising along the helical pressed-flora blades
+  phase: number;
+}
+
+export interface ArchimedesScrewState extends ArchimedesScrewDef {
+  step: RotationStep;
+  visualAngle: number; // smoothly eases toward step * PI/2
+  aligned: boolean;
+  helixSpin: number; // continuous spiral spin phase while lifting water
+  liftTimerTicks: number;
+  liftIntervalTicks: number;
+  liftedCount: number;
+  liftedParcels: LiftedParcelAnim[];
+  pulseTimer: number;
+}
+
 export interface SignpostHint {
   col: number;
   row: number;
@@ -206,6 +243,7 @@ export interface ChamberDef {
   windSchedule: WindPhase[];
   emitters: SporeEmitterDef[];
   valves: ValveDef[];
+  screws?: ArchimedesScrewDef[];
   hints?: SignpostHint[];
   parTimeSec: number;
 }
@@ -255,6 +293,10 @@ export type SimEvent =
   | { type: 'parcel_rejected' }
   | { type: 'parcel_purified' }
   | { type: 'basin_raised'; aligned: boolean; height: number }
+  | { type: 'screw_rotate'; step: RotationStep; aligned: boolean }
+  | { type: 'screw_aligned'; id: string }
+  | { type: 'screw_misaligned'; id: string }
+  | { type: 'screw_lift_parcel'; id: string }
   | { type: 'valve_flush'; id: string }
   | { type: 'spore_puff'; x: number; y: number }
   | { type: 'player_jump' }
@@ -297,6 +339,7 @@ export interface SimulationState {
   emitters: SporeEmitterState[];
   plumes: SporePlume[];
   valves: ValveState[];
+  screws: ArchimedesScrewState[];
   windIndex: number;
   windTicks: number;
   windX: number;

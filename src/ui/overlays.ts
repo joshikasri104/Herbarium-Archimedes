@@ -160,8 +160,8 @@ function renderMainMenu(
           <h2 class="menu-section-title">Instructions</h2>
           <div class="manual-grid">
             <div class="manual-card">
-              <div class="manual-heading">Pressed-Flora Buoyancy</div>
-              <p>Pour water parcels into displacement basins (<em>h = V / A</em>) to raise floating pressed-flora raft bridges flush with elevated stone terraces.</p>
+              <div class="manual-heading">Pressed-Flora Archimedes Helix</div>
+              <p>Rotate botanical rotor mechanisms with <strong>E</strong> (90° per turn) until the arrow aligns with the golden rim chevron. Aligned rotors lift water parcels upward to upper cisterns and floating raft basins.</p>
             </div>
             <div class="manual-card">
               <div class="manual-heading">Water Parcel Transport</div>

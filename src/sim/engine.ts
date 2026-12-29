@@ -11,6 +11,7 @@ import {
   PLAYER_BASE_SPEED,
   PLAYER_RADIUS,
 } from './constants.ts';
+import { rotateScrew, stepScrews } from './archimedesScrew.ts';
 import { stepBasins } from './buoyancy.ts';
 import {
   canOccupyCircle,
@@ -92,6 +93,14 @@ function handleInteract(sim: SimulationState): void {
       }
     }
 
+    // Allow rotating an Archimedes pressed-flora screw mechanism even while carrying water.
+    for (const screw of sim.screws) {
+      if (isWithinRadius(px, py, screw.col + 0.5, screw.row + 0.5, 1.35)) {
+        rotateScrew(sim, screw.id);
+        return;
+      }
+    }
+
     // Otherwise gently set parcel down right on the player's current safe tile.
     carried.state = 'ground';
     carried.x = px;
@@ -124,6 +133,14 @@ function handleInteract(sim: SimulationState): void {
   for (const valve of sim.valves) {
     if (isWithinRadius(px, py, valve.col + 0.5, valve.row + 0.5, 1.35)) {
       triggerValve(sim, valve.id);
+      return;
+    }
+  }
+
+  // 5. Rotate pressed-flora Archimedes screw mechanism 90° clockwise.
+  for (const screw of sim.screws) {
+    if (isWithinRadius(px, py, screw.col + 0.5, screw.row + 0.5, 1.35)) {
+      rotateScrew(sim, screw.id);
       return;
     }
   }
@@ -353,8 +370,9 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
     }
   }
 
-  // Step parcels & spores.
+  // Step parcels, Archimedes lifting screws & spores.
   stepParcels(sim, FIXED_DT);
+  stepScrews(sim);
   stepSpores(sim, getCarriedParcel(sim));
 
   // Unseal exit arch once every Specimen Press is watered.

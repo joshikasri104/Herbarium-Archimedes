@@ -133,6 +133,18 @@ export class SynthAudio {
             this.playChord([440, 554.37, 659.25, 880], 0.55, 0.08);
           }
           break;
+        case 'screw_rotate':
+          this.playTone(240 + ev.step * 55, 190 + ev.step * 45, 0.09, 'triangle', 0.11);
+          break;
+        case 'screw_aligned':
+          this.playChord([392, 493.88, 587.33, 783.99], 0.52, 0.1);
+          break;
+        case 'screw_misaligned':
+          this.playTone(220, 150, 0.16, 'triangle', 0.07);
+          break;
+        case 'screw_lift_parcel':
+          this.playTone(460, 680, 0.11, 'sine', 0.06);
+          break;
         case 'valve_flush':
           this.playNoise(0.55, 1600, 0.13);
           this.playTone(420, 620, 0.25, 'sine', 0.08);

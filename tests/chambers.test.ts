@@ -80,7 +80,13 @@ test('every chamber has unobstructed walkable access to cistern, basin, press, a
       const t = sim.tiles[r]?.[c];
       if (!t) return false;
       if (t.kind === 'void' || t.kind === 'wall') return false;
-      if (t.kind === 'cistern' || t.kind === 'press' || t.kind === 'filter' || t.kind === 'valve') {
+      if (
+        t.kind === 'cistern' ||
+        t.kind === 'press' ||
+        t.kind === 'filter' ||
+        t.kind === 'valve' ||
+        t.kind === 'screw'
+      ) {
         return false;
       }
       if (t.kind === 'basin') return raftSet.has(`${c},${r}`);
@@ -117,6 +123,9 @@ test('every chamber has unobstructed walkable access to cistern, basin, press, a
 
     for (const c of ch.cisterns) {
       assert.ok(hasAdjacent(baseReach, c.col, c.row), `${ch.title}: cistern ${c.id} unreachable`);
+    }
+    for (const sc of ch.screws ?? []) {
+      assert.ok(hasAdjacent(baseReach, sc.col, sc.row), `${ch.title}: screw ${sc.id} unreachable`);
     }
     for (const b of ch.basins) {
       assert.ok(
