@@ -904,6 +904,77 @@ body {
 .star.gold { color: #f2d88d; }
 .star.mint { color: #a6f7ff; }
 
+/* Phase 27 — Final Victory Screen Polish */
+.victory-overlay {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(42, 62, 48, 0.35) 0%,
+    rgba(14, 26, 23, 0.68) 100%
+  );
+}
+
+.victory-card {
+  border-color: var(--brass-bright);
+  box-shadow: 0 28px 72px rgba(8, 20, 17, 0.55), 0 0 38px rgba(242, 216, 141, 0.16);
+}
+
+.stats-grid.four-stats {
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 12px;
+}
+
+.victory-summary-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.victory-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(201, 162, 82, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  color: var(--parchment-muted);
+}
+
+.victory-pill.done {
+  border-color: rgba(111, 227, 200, 0.58);
+  background: rgba(85, 214, 175, 0.14);
+}
+
+.vp-roman {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 10px;
+  color: var(--brass-bright);
+  letter-spacing: 0.1em;
+}
+
+.vp-status {
+  font-size: 13px;
+  font-weight: 700;
+  color: #8eead3;
+}
+
+.vp-time {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 10.5px;
+}
+
+@media (max-width: 720px) {
+  .stats-grid.four-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .victory-summary-row {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 .level-brief {
   font-size: 13px;
   line-height: 1.45;

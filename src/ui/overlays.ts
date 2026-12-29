@@ -97,17 +97,95 @@ export function renderOverlay(state: OverlayRenderState): string {
       .filter(Boolean)
       .join('');
 
+    if (isFinal) {
+      const completedCount = chambers.filter((_, i) => progress[i]?.completed).length;
+      const parCount = chambers.filter((_, i) => progress[i]?.madePar).length;
+      const zeroFallCount = chambers.filter((_, i) => progress[i]?.zeroFalls).length;
+      const totalBestSec = chambers.reduce(
+        (sum, _, i) => sum + (progress[i]?.bestTimeSec ?? 0),
+        0,
+      );
+      const summaryPills = chambers
+        .map((c, i) => {
+          const rec = progress[i];
+          return `
+            <div class="victory-pill ${rec?.completed ? 'done' : ''}">
+              <span class="vp-roman">${c.roman}</span>
+              <span class="vp-status">${rec?.completed ? '✓' : '○'}</span>
+              <span class="vp-time">${rec?.bestTimeSec ? formatTime(rec.bestTimeSec) : '—'}</span>
+            </div>
+          `;
+        })
+        .join('');
+
+      return `
+        <div class="overlay victory-overlay">
+          <div class="modal-card wide victory-card menu-transition">
+            <div class="menu-corner tl"></div>
+            <div class="menu-corner tr"></div>
+            <div class="menu-corner bl"></div>
+            <div class="menu-corner br"></div>
+            <div class="modal-eyebrow">Conservatory Archive Complete // Grand Dome Bloomed</div>
+            ${BOTANICAL_EMBLEM_SVG}
+            <h2 class="modal-title hero-title">Herbarium Restored</h2>
+            <p class="modal-subtitle">
+              Every pressed specimen across the sunlit glass conservatory flourishes once again.
+              You mastered water parcel transport, Archimedes displacement, crumbling causeways, and spore containment.
+            </p>
+            ${badges ? `<div class="btn-row" style="margin: -8px 0 14px;">${badges}</div>` : ''}
+            <div class="stats-grid four-stats">
+              <div class="stat-box">
+                <div class="stat-value">${completedCount}/${chambers.length}</div>
+                <div class="stat-label">Wings Restored</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value">${formatTime(totalBestSec || sim.stats.elapsedSec)}</div>
+                <div class="stat-label">Total Best Time</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value">${parCount}/${chambers.length}</div>
+                <div class="stat-label">Par Badges ★</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value">${zeroFallCount}/${chambers.length}</div>
+                <div class="stat-label">Zero-Fall Runs ✦</div>
+              </div>
+            </div>
+            <div class="victory-summary-row">${summaryPills}</div>
+            <div class="stats-grid" style="margin-top: 12px; margin-bottom: 18px;">
+              <div class="stat-box">
+                <div class="stat-value">${formatTime(sim.stats.elapsedSec)}</div>
+                <div class="stat-label">Finale Time</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value">${sim.stats.parcelsPure}</div>
+                <div class="stat-label">Pure Delivered</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value">${sim.stats.falls}</div>
+                <div class="stat-label">Finale Falls</div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="primary-btn" id="btn-replay">Play Again (I)</button>
+              <button class="ghost-btn" id="btn-restart-modal">Replay Grand Dome</button>
+              <button class="ghost-btn" id="btn-menu-levels">Level Selection</button>
+              <button class="ghost-btn" id="btn-title">Main Menu</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     return `
       <div class="overlay">
         <div class="modal-card menu-transition">
-          <div class="modal-eyebrow">${isFinal ? 'Protocol Complete // Grand Dome Bloomed' : isTutorial ? 'Tutorial Complete // Specimen Preserved' : `Chamber ${sim.chamber.roman} Complete`}</div>
-          <h2 class="modal-title">${isFinal ? 'Herbarium Restored' : sim.chamber.title}</h2>
+          <div class="modal-eyebrow">${isTutorial ? 'Tutorial Complete // Specimen Preserved' : `Chamber ${sim.chamber.roman} Complete`}</div>
+          <h2 class="modal-title">${sim.chamber.title}</h2>
           <p class="modal-subtitle">
-            ${isFinal
-              ? 'Every pressed specimen across all five conservatory wings flourishes under sunlit glass.'
-              : isTutorial
-                ? `${sim.presses[0]?.specimen ?? 'Fern Frond No. 4'} is fully hydrated and archived under glass. You mastered water drawing, parcel delivery, and unsealing the Brass Arch!`
-                : `${sim.presses[0]?.specimen ?? 'Specimen'} hydrated and preserved. ${madePar ? 'Completed within Par Time!' : 'Advance to the next conservatory wing.'}`}
+            ${isTutorial
+              ? `${sim.presses[0]?.specimen ?? 'Fern Frond No. 4'} is fully hydrated and archived under glass. You mastered water drawing, parcel delivery, and unsealing the Brass Arch!`
+              : `${sim.presses[0]?.specimen ?? 'Specimen'} hydrated and preserved. ${madePar ? 'Completed within Par Time!' : 'Advance to the next conservatory wing.'}`}
           </p>
           ${badges ? `<div class="btn-row" style="margin: -8px 0 16px;">${badges}</div>` : ''}
           <div class="stats-grid">
@@ -125,9 +203,7 @@ export function renderOverlay(state: OverlayRenderState): string {
             </div>
           </div>
           <div class="btn-row">
-            ${isFinal
-              ? `<button class="primary-btn" id="btn-replay">Play Again</button>`
-              : `<button class="primary-btn" id="btn-next">Next Chamber →</button>`}
+            <button class="primary-btn" id="btn-next">Next Chamber →</button>
             <button class="ghost-btn" id="btn-restart-modal">${sim.stats.falls > 0 ? 'Retry for Zero Falls' : 'Replay Chamber'}</button>
             <button class="ghost-btn" id="btn-menu-levels">Level Selection</button>
             <button class="ghost-btn" id="btn-title">Main Menu</button>
