@@ -70,10 +70,13 @@ export function renderOverlay(state: OverlayRenderState): string {
           <p class="modal-subtitle">${sim.chamber.subtitle}</p>
           <div class="menu-stack compact">
             <button class="primary-btn menu-btn" id="btn-resume">Resume Experiment</button>
-            <button class="ghost-btn menu-btn" id="btn-restart-modal">Restart Chamber</button>
+            <button class="ghost-btn menu-btn" id="btn-restart-modal">Retry Chamber (R)</button>
             <button class="ghost-btn menu-btn" id="btn-menu-levels">Level Selection</button>
             <button class="ghost-btn menu-btn" id="btn-title">Main Menu</button>
           </div>
+          <p class="setting-desc" style="margin-top: 12px;">
+            Falls this run: <strong>${sim.stats.falls}</strong> · Parcels lost: <strong>${sim.stats.parcelsLost}</strong>
+          </p>
           <div class="chamber-select-row">
             ${chamberPills}
           </div>
@@ -125,7 +128,7 @@ export function renderOverlay(state: OverlayRenderState): string {
             ${isFinal
               ? `<button class="primary-btn" id="btn-replay">Play Again</button>`
               : `<button class="primary-btn" id="btn-next">Next Chamber →</button>`}
-            <button class="ghost-btn" id="btn-restart-modal">Replay Chamber</button>
+            <button class="ghost-btn" id="btn-restart-modal">${sim.stats.falls > 0 ? 'Retry for Zero Falls' : 'Replay Chamber'}</button>
             <button class="ghost-btn" id="btn-menu-levels">Level Selection</button>
             <button class="ghost-btn" id="btn-title">Main Menu</button>
           </div>

@@ -404,8 +404,15 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
         sim.pendingEvents.push({ type: 'parcel_splash_lost' });
       }
       sim.pendingEvents.push({ type: 'player_fall' });
-      sim.toastText = 'Tile crumbled! Recovering at safe checkpoint…';
-      sim.toastTimer = 1.9;
+      const causeTile = sim.tiles[Math.floor(sim.player.y)]?.[Math.floor(sim.player.x)];
+      const reason =
+        causeTile?.kind === 'unstable' || causeTile?.kind === 'unstable_heavy'
+          ? 'Limestone tile crumbled! Recovering at safe checkpoint (press R to retry).'
+          : causeTile?.kind === 'basin'
+            ? 'Slipped into the basin channel! Recovering at safe checkpoint (R to retry).'
+            : 'Fell into the conservatory abyss! Recovering at safe checkpoint (R to retry).';
+      sim.toastText = reason;
+      sim.toastTimer = 2.4;
     }
   }
 

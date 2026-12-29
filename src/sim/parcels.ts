@@ -87,8 +87,8 @@ export function deliverParcelToPress(
 
   if (press.minPurity > 0 && parcel.purity < press.minPurity) {
     press.rejectedTimer = 1.1;
-    sim.toastText = 'Too spore-contaminated! Purify at filter basin or draw fresh water.';
-    sim.toastTimer = 2.6;
+    sim.toastText = 'Water spoiled (<70% purity)! Rinse at the Filter Basin or draw fresh water.';
+    sim.toastTimer = 2.8;
     sim.pendingEvents.push({ type: 'parcel_rejected' });
     return false;
   }
@@ -183,6 +183,8 @@ export function stepParcels(sim: SimulationState, dt: number): void {
       if (!tile || tile.kind === 'void' || isTileCollapsed(tile)) {
         parcel.state = 'lost';
         sim.stats.parcelsLost += 1;
+        sim.toastText = 'Water flask lost — spring cistern is refilling…';
+        sim.toastTimer = 2.0;
         sim.pendingEvents.push({ type: 'parcel_splash_lost' });
       } else if (tile.kind === 'basin') {
         const basin = findRaftBasinAt(sim.basins, col, row);

@@ -449,6 +449,12 @@ export function drawPlayer(
     const f = 1 - player.fallingTicks / 28;
     scale = Math.max(0.2, 1 - f * 0.8);
     fallOffset = f * f * s * 0.9;
+    // Crisp recovery countdown arc around the explorer while returning to safe checkpoint.
+    ctx.strokeStyle = 'rgba(242, 216, 141, 0.85)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(px, py - elevLift, s * 0.34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f);
+    ctx.stroke();
   }
 
   // Soft landing / takeoff dust puffs anchored on ground plane.

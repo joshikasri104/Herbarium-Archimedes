@@ -259,8 +259,8 @@ export function stepSpores(sim: SimulationState, carriedParcel: WaterParcel | un
     if (sim.player.contamination >= 100 && sim.player.wiltTicks <= 0) {
       sim.player.wiltTicks = WILT_SLOW_TICKS;
       sim.player.contamination = 55;
-      sim.toastText = 'Spore wilt! Shelter under a glass cloche.';
-      sim.toastTimer = 2.4;
+      sim.toastText = 'Spore wilt! Shelter in a Glass Cloche (or press R to retry).';
+      sim.toastTimer = 2.6;
       sim.pendingEvents.push({ type: 'player_wilt' });
     }
   } else {
