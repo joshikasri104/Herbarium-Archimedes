@@ -18,10 +18,63 @@ const DUST_MOTES: DustMote[] = Array.from({ length: 44 }, (_, i) => ({
   phase: i * 1.17,
 }));
 
+// Offscreen static backdrop cache — invalidated only on viewport resize.
+let cachedBgCanvas: HTMLCanvasElement | null = null;
+let cachedBgW = 0;
+let cachedBgH = 0;
+
+function getStaticDomeCanvas(w: number, h: number): HTMLCanvasElement {
+  if (cachedBgCanvas && cachedBgW === w && cachedBgH === h) {
+    return cachedBgCanvas;
+  }
+  const off = cachedBgCanvas ?? document.createElement('canvas');
+  off.width = Math.max(1, Math.floor(w));
+  off.height = Math.max(1, Math.floor(h));
+  const octx = off.getContext('2d');
+  if (octx) {
+    const sky = octx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#d9efe9');
+    sky.addColorStop(0.45, PALETTE.skyMid);
+    sky.addColorStop(0.82, '#9abcb2');
+    sky.addColorStop(1, '#799c92');
+    octx.fillStyle = sky;
+    octx.fillRect(0, 0, w, h);
+
+    // Distant glasshouse canopy haze for atmospheric depth.
+    octx.fillStyle = 'rgba(54, 88, 76, 0.14)';
+    octx.beginPath();
+    octx.moveTo(0, h);
+    for (let i = 0; i <= 12; i++) {
+      const px = (w / 12) * i;
+      const py = h * (0.68 - Math.sin(i * 1.15) * 0.045 - (i % 2) * 0.035);
+      octx.lineTo(px, py);
+    }
+    octx.lineTo(w, h);
+    octx.closePath();
+    octx.fill();
+
+    drawGreenhouseDome(octx, w, h);
+
+    // Static condensation droplets on upper glass panes.
+    octx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    for (let i = 0; i < 18; i++) {
+      const dx = ((i * 59 + 11) % 100) * 0.01 * w;
+      const dy = ((i * 23 + 7) % 45) * 0.01 * h;
+      octx.beginPath();
+      octx.arc(dx, dy, 1.5 + (i % 3) * 0.7, 0, Math.PI * 2);
+      octx.fill();
+    }
+  }
+  cachedBgCanvas = off;
+  cachedBgW = w;
+  cachedBgH = h;
+  return off;
+}
+
 /**
  * Draws the transparent Victorian botanical glass conservatory backdrop:
- * sky gradient, wrought-iron glass dome arches, specular glass panes,
- * creeping ivy, hanging fern baskets, caustic light shafts, and drifting pollen.
+ * cached sky/glass dome/canopy layer + animated prismatic glints, foliage,
+ * mist drift, caustic light shafts, and floating pollen motes.
  */
 export function drawConservatoryBackground(
   ctx: CanvasRenderingContext2D,
@@ -32,14 +85,8 @@ export function drawConservatoryBackground(
   const w = vp.cssWidth;
   const h = vp.cssHeight;
 
-  // Sunlit sky seen through transparent conservatory glass panes.
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#d9efe9');
-  sky.addColorStop(0.45, PALETTE.skyMid);
-  sky.addColorStop(0.82, '#9abcb2');
-  sky.addColorStop(1, '#799c92');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
+  // Blit cached static greenhouse dome in a single GPU draw call.
+  ctx.drawImage(getStaticDomeCanvas(w, h), 0, 0, w, h);
 
   if (bloomProgress > 0) {
     ctx.save();
@@ -48,35 +95,8 @@ export function drawConservatoryBackground(
     ctx.restore();
   }
 
-  // Distant glasshouse canopy haze for atmospheric depth.
+  // Animated prismatic skylight glints sliding gently across dome transoms.
   ctx.save();
-  ctx.fillStyle = 'rgba(54, 88, 76, 0.14)';
-  ctx.beginPath();
-  ctx.moveTo(0, h);
-  for (let i = 0; i <= 12; i++) {
-    const px = (w / 12) * i;
-    const py = h * (0.68 - Math.sin(i * 1.15) * 0.045 - (i % 2) * 0.035);
-    ctx.lineTo(px, py);
-  }
-  ctx.lineTo(w, h);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  // Vaulted transparent greenhouse glass dome & iron ribs.
-  drawGreenhouseDome(ctx, w, h);
-
-  // Subtle condensation sheen droplets on upper glass panes.
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
-  for (let i = 0; i < 18; i++) {
-    const dx = ((i * 59 + 11) % 100) * 0.01 * w;
-    const dy = ((i * 23 + 7) % 45) * 0.01 * h;
-    ctx.beginPath();
-    ctx.arc(dx, dy, 1.5 + (i % 3) * 0.7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Soft prismatic skylight glints sliding gently across dome transoms.
   for (let g = 0; g < 3; g++) {
     const gx = ((time * 0.018 + g * 0.33) % 1) * w;
     const gy = h * (0.08 + g * 0.045);

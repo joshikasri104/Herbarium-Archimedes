@@ -2,7 +2,7 @@ import { SynthAudio } from './audio/synthAudio.ts';
 import { InputController } from './input/controller.ts';
 import { CHAMBERS } from './levels/index.ts';
 import { renderSimulation } from './render/renderer.ts';
-import { computeViewport } from './render/viewport.ts';
+import { computeViewport, type RenderViewport } from './render/viewport.ts';
 import { FIXED_DT, MAX_FRAME_DT } from './sim/constants.ts';
 import { drainEvents, stepSimulation } from './sim/engine.ts';
 import { findTargetAtWorldPoint } from './sim/interaction.ts';
@@ -26,6 +26,7 @@ let sim: SimulationState = buildChamberState(CHAMBERS[0], 0, CHAMBERS.length);
 
 let cssWidth = window.innerWidth;
 let cssHeight = window.innerHeight;
+let cachedViewport: RenderViewport = computeViewport(cssWidth, cssHeight, sim.chamber.cols, sim.chamber.rows);
 let lastTime = performance.now();
 let accumulator = 0;
 let animTime = 0;
@@ -66,6 +67,7 @@ function setMode(nextMode: ScreenMode, nextMenuView?: MenuView): void {
 function loadChamber(idx: number, nextMode: ScreenMode): void {
   currentChamberIdx = Math.max(0, Math.min(CHAMBERS.length - 1, idx));
   sim = buildChamberState(CHAMBERS[currentChamberIdx], currentChamberIdx, CHAMBERS.length);
+  cachedViewport = computeViewport(cssWidth, cssHeight, sim.chamber.cols, sim.chamber.rows);
   accumulator = 0;
   lastTime = performance.now();
   setMode(nextMode, nextMode === 'playing' ? 'home' : menuView);
@@ -142,10 +144,9 @@ const ui = new UiManager(uiLayer, CHAMBERS, {
 });
 
 function screenToWorld(clientX: number, clientY: number): { x: number; y: number } {
-  const vp = computeViewport(cssWidth, cssHeight, sim.chamber.cols, sim.chamber.rows);
   return {
-    x: (clientX - vp.offsetX) / vp.tileSize,
-    y: (clientY - vp.offsetY) / vp.tileSize,
+    x: (clientX - cachedViewport.offsetX) / cachedViewport.tileSize,
+    y: (clientY - cachedViewport.offsetY) / cachedViewport.tileSize,
   };
 }
 
@@ -188,6 +189,8 @@ function resize(): void {
   canvas.style.width = `${cssWidth}px`;
   canvas.style.height = `${cssHeight}px`;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  cachedViewport = computeViewport(cssWidth, cssHeight, sim.chamber.cols, sim.chamber.rows);
 }
 
 window.addEventListener('resize', resize);
@@ -243,7 +246,7 @@ function frame(now: number): void {
     }
   }
 
-  renderSimulation(ctx, sim, cssWidth, cssHeight, animTime);
+  renderSimulation(ctx, sim, cssWidth, cssHeight, animTime, cachedViewport);
   syncUI(false);
   requestAnimationFrame(frame);
 }

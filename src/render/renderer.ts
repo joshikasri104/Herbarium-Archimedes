@@ -32,11 +32,12 @@ export function renderSimulation(
   cssWidth: number,
   cssHeight: number,
   time: number,
+  cachedVp?: RenderViewport,
 ): void {
   ctx.save();
 
-  // Compute guaranteed single-screen responsive viewport framing the chamber.
-  const vp = computeViewport(cssWidth, cssHeight, sim.chamber.cols, sim.chamber.rows);
+  // Reuse precomputed responsive viewport when available (recomputed only on resize/chamber change).
+  const vp = cachedVp ?? computeViewport(cssWidth, cssHeight, sim.chamber.cols, sim.chamber.rows);
   const { tileSize } = vp;
 
   // Transparent glass dome backdrop, botanical foliage, caustics, and pollen motes.
@@ -83,10 +84,14 @@ export function renderSimulation(
   }
 
   // Draw designated botanical aqueduct channel troughs beneath lifted parcels.
-  drawBotanicalChannels(ctx, sim, vp, time);
+  if (sim.channels.length > 0) {
+    drawBotanicalChannels(ctx, sim, vp, time);
+  }
 
   // Draw rotating pressed-flora Archimedes water-lifting screw mechanisms & conduits.
-  drawArchimedesScrews(ctx, sim, vp, time);
+  if (sim.screws.length > 0) {
+    drawArchimedesScrews(ctx, sim, vp, time);
+  }
 
   // Draw interactive conservatory props.
   for (const cistern of sim.cisterns) {
