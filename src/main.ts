@@ -7,6 +7,7 @@ import { drainEvents, stepSimulation } from './sim/engine.ts';
 import { buildChamberState } from './sim/levelEngine.ts';
 import type { SimulationState } from './sim/types.ts';
 import type { ScreenMode } from './ui/hud.ts';
+import type { MenuView } from './ui/overlays.ts';
 import { UiManager } from './ui/uiManager.ts';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -15,6 +16,7 @@ const ctx = canvas.getContext('2d')!;
 
 const audio = new SynthAudio();
 let mode: ScreenMode = 'title';
+let menuView: MenuView = 'home';
 let currentChamberIdx = 0;
 let sim: SimulationState = buildChamberState(CHAMBERS[0], 0, CHAMBERS.length);
 
@@ -24,12 +26,27 @@ let lastTime = performance.now();
 let accumulator = 0;
 let animTime = 0;
 
+function syncUI(force = false): void {
+  ui.sync({
+    sim,
+    mode,
+    menuView,
+    chamberIndex: currentChamberIdx,
+    muted: audio.muted,
+    volume: audio.volume,
+    force,
+  });
+}
+
 function loadChamber(idx: number, nextMode: ScreenMode): void {
   currentChamberIdx = Math.max(0, Math.min(CHAMBERS.length - 1, idx));
   sim = buildChamberState(CHAMBERS[currentChamberIdx], currentChamberIdx, CHAMBERS.length);
   mode = nextMode;
+  if (nextMode === 'playing') {
+    menuView = 'home';
+  }
   accumulator = 0;
-  ui.sync(sim, mode, currentChamberIdx, audio.muted, true);
+  syncUI(true);
 }
 
 const ui = new UiManager(uiLayer, CHAMBERS, {
@@ -40,23 +57,46 @@ const ui = new UiManager(uiLayer, CHAMBERS, {
   onResume: () => {
     audio.unlock();
     mode = 'playing';
-    ui.sync(sim, mode, currentChamberIdx, audio.muted, true);
+    syncUI(true);
   },
   onRestart: () => {
     audio.unlock();
     loadChamber(currentChamberIdx, 'playing');
   },
   onPauseToggle: () => {
-    mode = mode === 'paused' ? 'playing' : 'paused';
-    ui.sync(sim, mode, currentChamberIdx, audio.muted, true);
+    if (mode === 'playing' || mode === 'paused') {
+      mode = mode === 'paused' ? 'playing' : 'paused';
+      syncUI(true);
+    }
   },
   onMuteToggle: () => {
+    audio.unlock();
     audio.toggleMute();
-    ui.sync(sim, mode, currentChamberIdx, audio.muted, true);
+    syncUI(true);
+  },
+  onVolumeChange: (vol) => {
+    audio.unlock();
+    audio.setVolume(vol);
+  },
+  onSoundTest: () => {
+    audio.playPreview();
   },
   onTitle: () => {
     mode = 'title';
-    ui.sync(sim, mode, currentChamberIdx, audio.muted, true);
+    menuView = 'home';
+    syncUI(true);
+  },
+  onMenuViewChange: (view) => {
+    audio.unlock();
+    menuView = view;
+    syncUI(true);
+  },
+  onPreviewChamber: (idx) => {
+    audio.unlock();
+    // Previews the chosen chamber on the live conservatory canvas while staying in menu.
+    loadChamber(idx, 'title');
+    menuView = 'levels';
+    syncUI(true);
   },
   onNextChamber: () => {
     audio.unlock();
@@ -67,6 +107,7 @@ const ui = new UiManager(uiLayer, CHAMBERS, {
     loadChamber(0, 'playing');
   },
   onSelectChamber: (idx) => {
+    if (mode === 'title') return; // Menu requires clicking Play Game / Play Chamber.
     audio.unlock();
     loadChamber(idx, 'playing');
   },
@@ -79,16 +120,23 @@ const input = new InputController({
     }
   },
   onPause: () => {
+    if (mode === 'title' && menuView !== 'home') {
+      menuView = 'home';
+      syncUI(true);
+      return;
+    }
     if (mode === 'playing' || mode === 'paused') {
       mode = mode === 'playing' ? 'paused' : 'playing';
-      ui.sync(sim, mode, currentChamberIdx, audio.muted, true);
+      syncUI(true);
     }
   },
   onMute: () => {
     audio.toggleMute();
-    ui.sync(sim, mode, currentChamberIdx, audio.muted, true);
+    syncUI(true);
   },
   onSelectChamber: (idx) => {
+    // Only allow number shortcuts during active play; on the main menu the player must click Play Game.
+    if (mode !== 'playing' && mode !== 'paused') return;
     if (idx >= 0 && idx < CHAMBERS.length) {
       loadChamber(idx, 'playing');
     }
@@ -122,18 +170,22 @@ function frame(now: number): void {
       audio.handleEvents(drainEvents(sim));
       if (sim.chamberComplete && mode === 'playing') {
         mode = 'complete';
-        ui.sync(sim, mode, currentChamberIdx, audio.muted, true);
+        syncUI(true);
       }
       accumulator -= FIXED_DT;
     }
-  } else if (mode === 'complete') {
-    sim.bloomProgress = Math.min(1, sim.bloomProgress + dt * 0.6);
+  } else {
+    // Drain queued key taps so menu presses never carry into the first frame of gameplay.
+    input.poll();
+    if (mode === 'complete') {
+      sim.bloomProgress = Math.min(1, sim.bloomProgress + dt * 0.6);
+    }
   }
 
   renderSimulation(ctx, sim, cssWidth, cssHeight, animTime);
-  ui.sync(sim, mode, currentChamberIdx, audio.muted);
+  syncUI(false);
   requestAnimationFrame(frame);
 }
 
-ui.sync(sim, mode, currentChamberIdx, audio.muted, true);
+syncUI(true);
 requestAnimationFrame(frame);

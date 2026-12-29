@@ -1,43 +1,56 @@
 import { formatTime, type ScreenMode } from './hud.ts';
-import type { SimulationState } from '../sim/types.ts';
+import type { ChamberDef, SimulationState } from '../sim/types.ts';
 
-export function renderOverlay(
-  sim: SimulationState,
-  mode: ScreenMode,
-  chamberPills: string,
-): string {
+export type MenuView = 'home' | 'levels' | 'instructions' | 'sound' | 'exit';
+
+export interface OverlayRenderState {
+  sim: SimulationState;
+  mode: ScreenMode;
+  menuView: MenuView;
+  chambers: ChamberDef[];
+  selectedChamberIdx: number;
+  chamberPills: string;
+  muted: boolean;
+  volume: number;
+}
+
+const CHAMBER_TAGS: string[] = [
+  'Basics',
+  '2.0s Crumble',
+  'Buoyancy Lift',
+  'Spore Drift',
+  'Synthesis',
+];
+
+const BOTANICAL_EMBLEM_SVG = `
+  <svg class="menu-emblem" viewBox="0 0 80 40" width="76" height="38" aria-hidden="true">
+    <path d="M40 36 L40 6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M40 28 C28 28, 22 20, 14 14 C26 14, 34 18, 40 28 Z" fill="currentColor" opacity="0.72"/>
+    <path d="M40 28 C52 28, 58 20, 66 14 C54 14, 46 18, 40 28 Z" fill="currentColor" opacity="0.72"/>
+    <path d="M40 18 C32 17, 27 11, 24 6 C32 7, 37 11, 40 18 Z" fill="currentColor" opacity="0.9"/>
+    <path d="M40 18 C48 17, 53 11, 56 6 C48 7, 43 11, 40 18 Z" fill="currentColor" opacity="0.9"/>
+    <circle cx="40" cy="5" r="2.8" fill="currentColor"/>
+  </svg>
+`;
+
+export function renderOverlay(state: OverlayRenderState): string {
+  const { sim, mode, menuView, chambers, selectedChamberIdx, chamberPills, muted, volume } = state;
+
   if (mode === 'title') {
-    return `
-      <div class="overlay">
-        <div class="modal-card">
-          <div class="modal-eyebrow">Botanical Glass Conservatory</div>
-          <h1 class="modal-title">Herbarium Archimedes</h1>
-          <p class="modal-subtitle">
-            Guide a pressed-flora courier across crumbling limestone tiles, raise buoyant flora bridges
-            by water displacement, and guard delicate water parcels against drifting spores.
-          </p>
-          <div class="btn-row">
-            <button class="primary-btn" id="btn-start">Enter Conservatory</button>
-          </div>
-          <div class="chamber-select-row">
-            ${chamberPills}
-          </div>
-        </div>
-      </div>
-    `;
+    return renderMainMenu(menuView, chambers, selectedChamberIdx, muted, volume);
   }
 
   if (mode === 'paused') {
     return `
       <div class="overlay">
-        <div class="modal-card">
-          <div class="modal-eyebrow">Conservatory Paused</div>
+        <div class="modal-card menu-transition">
+          <div class="modal-eyebrow">Archive Suspended // Pause</div>
           <h2 class="modal-title">Chamber ${sim.chamber.roman} — ${sim.chamber.title}</h2>
           <p class="modal-subtitle">${sim.chamber.subtitle}</p>
-          <div class="btn-row">
-            <button class="primary-btn" id="btn-resume">Resume</button>
-            <button class="ghost-btn" id="btn-restart-modal">Restart Chamber</button>
-            <button class="ghost-btn" id="btn-title">Title Screen</button>
+          <div class="menu-stack compact">
+            <button class="primary-btn menu-btn" id="btn-resume">Resume Experiment</button>
+            <button class="ghost-btn menu-btn" id="btn-restart-modal">Restart Chamber</button>
+            <button class="ghost-btn menu-btn" id="btn-title">Main Menu</button>
           </div>
           <div class="chamber-select-row">
             ${chamberPills}
@@ -52,8 +65,8 @@ export function renderOverlay(
     const madePar = sim.stats.elapsedSec <= sim.stats.parTimeSec;
     return `
       <div class="overlay">
-        <div class="modal-card">
-          <div class="modal-eyebrow">${isFinal ? 'Grand Dome Bloomed' : `Chamber ${sim.chamber.roman} Complete`}</div>
+        <div class="modal-card menu-transition">
+          <div class="modal-eyebrow">${isFinal ? 'Protocol Complete // Grand Dome Bloomed' : `Chamber ${sim.chamber.roman} Complete`}</div>
           <h2 class="modal-title">${isFinal ? 'Herbarium Restored' : sim.chamber.title}</h2>
           <p class="modal-subtitle">
             ${isFinal
@@ -79,6 +92,7 @@ export function renderOverlay(
               ? `<button class="primary-btn" id="btn-replay">Play Again</button>`
               : `<button class="primary-btn" id="btn-next">Next Chamber →</button>`}
             <button class="ghost-btn" id="btn-restart-modal">Replay Chamber</button>
+            <button class="ghost-btn" id="btn-title">Main Menu</button>
           </div>
         </div>
       </div>
@@ -86,4 +100,189 @@ export function renderOverlay(
   }
 
   return '';
+}
+
+function renderMainMenu(
+  view: MenuView,
+  chambers: ChamberDef[],
+  selectedIdx: number,
+  muted: boolean,
+  volume: number,
+): string {
+  if (view === 'levels') {
+    const cards = chambers
+      .map((c, idx) => {
+        const pips = Array.from(
+          { length: 5 },
+          (_, p) => `<span class="diff-pip ${p <= idx ? 'filled' : ''}"></span>`,
+        ).join('');
+        const tag = CHAMBER_TAGS[idx] ?? 'Chamber';
+        return `
+          <button class="level-card ${idx === selectedIdx ? 'selected' : ''}" data-select-level="${idx}">
+            <div class="level-card-head">
+              <span class="level-roman">Chamber ${c.roman}</span>
+              <span class="level-tag">${tag}</span>
+            </div>
+            <div class="level-name">${c.title}</div>
+            <div class="level-meta">
+              <span class="diff-row" aria-label="Difficulty ${idx + 1} of 5">${pips}</span>
+              <span class="level-par">Par ${formatTime(c.parTimeSec)}</span>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+
+    const selected = chambers[selectedIdx] ?? chambers[0];
+    return `
+      <div class="overlay menu-overlay">
+        <div class="modal-card wide menu-transition">
+          <div class="modal-eyebrow">Conservatory Wing Index // Select Specimen Chamber</div>
+          <h2 class="menu-section-title">Level Selection</h2>
+          <div class="level-grid">
+            ${cards}
+          </div>
+          <p class="level-brief"><strong>Chamber ${selected.roman}:</strong> ${selected.subtitle}</p>
+          <div class="btn-row">
+            <button class="ghost-btn" id="btn-menu-back">← Back</button>
+            <button class="primary-btn" id="btn-start">Play Chamber ${selected.roman}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (view === 'instructions') {
+    return `
+      <div class="overlay menu-overlay">
+        <div class="modal-card wide menu-transition">
+          <div class="modal-eyebrow">Field Manual // Protocol Specimen Brief</div>
+          <h2 class="menu-section-title">Instructions</h2>
+          <div class="manual-grid">
+            <div class="manual-card">
+              <div class="manual-heading">Pressed-Flora Buoyancy</div>
+              <p>Pour water parcels into displacement basins (<em>h = V / A</em>) to raise floating pressed-flora raft bridges flush with elevated stone terraces.</p>
+            </div>
+            <div class="manual-card">
+              <div class="manual-heading">Water Parcel Transport</div>
+              <p>Draw light (Vol 1) or heavy (Vol 2) parcels from spring cisterns. Heavier water slows your stride and lifts basins faster. Toss parcels over gaps with <strong>Q</strong>.</p>
+            </div>
+            <div class="manual-card">
+              <div class="manual-heading">2.0s Crumbling Tiles</div>
+              <p>Cracked limestone gives way strictly <strong>2.00 seconds</strong> after contact. Brass-riveted <strong>2+</strong> tiles crack only under heavy parcels.</p>
+            </div>
+            <div class="manual-card">
+              <div class="manual-heading">Spore-Drift Containment</div>
+              <p>Cross drafts between protective <strong>Glass Cloches</strong>. Purify contaminated water at charcoal <strong>Filter Basins</strong> or pull <strong>Flush Valves</strong>.</p>
+            </div>
+          </div>
+          <div class="controls-strip">
+            <span><span class="keycap">WASD / Arrows</span>Move</span>
+            <span><span class="keycap">E / Space</span>Interact</span>
+            <span><span class="keycap">Q / Shift</span>Toss Water</span>
+            <span><span class="keycap">R</span>Restart</span>
+            <span><span class="keycap">P / Esc</span>Pause</span>
+            <span><span class="keycap">M</span>Mute</span>
+          </div>
+          <div class="btn-row">
+            <button class="ghost-btn" id="btn-menu-back">← Back</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (view === 'sound') {
+    const pct = Math.round(volume * 100);
+    return `
+      <div class="overlay menu-overlay">
+        <div class="modal-card menu-transition">
+          <div class="modal-eyebrow">Acoustic Array // Glasshouse Synthesis</div>
+          <h2 class="menu-section-title">Sound Settings</h2>
+          <div class="settings-panel">
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Audio Output</div>
+                <div class="setting-desc">Procedural stone ticks, liquid chimes &amp; harp cues</div>
+              </div>
+              <button class="toggle-btn ${muted ? 'off' : 'on'}" id="btn-sound-toggle">
+                ${muted ? 'MUTED' : 'ENABLED'}
+              </button>
+            </div>
+            <div class="setting-row column">
+              <div class="setting-label-row">
+                <span class="setting-label">Master Volume</span>
+                <span class="setting-value" id="volume-readout">${muted ? '0%' : `${pct}%`}</span>
+              </div>
+              <input
+                type="range"
+                id="slider-volume"
+                class="brass-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="${pct}"
+                aria-label="Master Volume"
+              />
+            </div>
+            <div class="setting-row">
+              <span class="setting-desc">Test conservatory resonance</span>
+              <button class="ghost-btn" id="btn-sound-test">♪ Preview Chime</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="ghost-btn" id="btn-menu-back">← Back</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (view === 'exit') {
+    return `
+      <div class="overlay menu-overlay dimmed">
+        <div class="modal-card menu-transition">
+          <div class="modal-eyebrow">Archive Sealed // Standby Mode</div>
+          <h2 class="menu-section-title">Conservatory Closed</h2>
+          <p class="modal-subtitle">
+            All glasshouse louvers and water manifolds are resting safely in standby.
+            You may close this browser tab or re-enter the menu below.
+          </p>
+          <div class="btn-row">
+            <button class="primary-btn" id="btn-menu-back">Return to Main Menu</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Default Home Main Menu view.
+  const selected = chambers[selectedIdx] ?? chambers[0];
+  return `
+    <div class="overlay menu-overlay">
+      <div class="modal-card menu-home menu-transition">
+        <div class="menu-corner tl"></div>
+        <div class="menu-corner tr"></div>
+        <div class="menu-corner bl"></div>
+        <div class="menu-corner br"></div>
+        <div class="modal-eyebrow">Archive Unit IV // Botanical Science Conservatory</div>
+        ${BOTANICAL_EMBLEM_SVG}
+        <h1 class="modal-title hero-title">Herbarium Archimedes</h1>
+        <div class="brass-divider"><span>SPECIMEN PROTOCOL · V.I–V.V</span></div>
+        <p class="modal-subtitle">
+          Guide a pressed-flora courier across crumbling limestone tiles, elevate floating bridges
+          through Archimedes displacement, and shield pure water from drifting spores.
+        </p>
+        <div class="menu-stack">
+          <button class="primary-btn menu-btn" id="btn-start">
+            Play Game <span class="btn-sub">Chamber ${selected.roman}</span>
+          </button>
+          <button class="ghost-btn menu-btn" id="btn-menu-levels">Level Selection</button>
+          <button class="ghost-btn menu-btn" id="btn-menu-instructions">Instructions</button>
+          <button class="ghost-btn menu-btn" id="btn-menu-sound">Sound Settings</button>
+          <button class="ghost-btn menu-btn exit-btn" id="btn-menu-exit">Exit Conservatory</button>
+        </div>
+      </div>
+    </div>
+  `;
 }

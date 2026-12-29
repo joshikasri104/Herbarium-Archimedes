@@ -6,7 +6,7 @@ import {
   renderTopHud,
   type ScreenMode,
 } from './hud.ts';
-import { renderOverlay } from './overlays.ts';
+import { renderOverlay, type MenuView } from './overlays.ts';
 import type { ChamberDef, SimulationState } from '../sim/types.ts';
 
 export interface UiCallbacks {
@@ -15,15 +15,29 @@ export interface UiCallbacks {
   onRestart: () => void;
   onPauseToggle: () => void;
   onMuteToggle: () => void;
+  onVolumeChange: (volume: number) => void;
+  onSoundTest: () => void;
   onTitle: () => void;
+  onMenuViewChange: (view: MenuView) => void;
+  onPreviewChamber: (index: number) => void;
   onNextChamber: () => void;
   onReplayGame: () => void;
   onSelectChamber: (index: number) => void;
 }
 
+export interface UiRenderParams {
+  sim: SimulationState;
+  mode: ScreenMode;
+  menuView: MenuView;
+  chamberIndex: number;
+  muted: boolean;
+  volume: number;
+  force?: boolean;
+}
+
 /**
- * Manages DOM HUD and overlay rendering using a lightweight state signature diff
- * so the game loop avoids unnecessary DOM churn at 60 FPS.
+ * Manages DOM HUD, multi-view main menu, and modal overlays using a lightweight
+ * state signature diff so the game loop avoids unnecessary DOM churn at 60 FPS.
  */
 export class UiManager {
   private container: HTMLElement;
@@ -37,14 +51,9 @@ export class UiManager {
     this.callbacks = callbacks;
   }
 
-  public sync(
-    sim: SimulationState,
-    mode: ScreenMode,
-    chamberIndex: number,
-    muted: boolean,
-    force = false,
-  ): void {
-    const sig = this.buildSignature(sim, mode, chamberIndex, muted);
+  public sync(params: UiRenderParams): void {
+    const { sim, mode, menuView, chamberIndex, muted, volume, force = false } = params;
+    const sig = this.buildSignature(sim, mode, menuView, chamberIndex, muted, volume);
     if (!force && sig === this.lastKey) return;
     this.lastKey = sig;
 
@@ -53,7 +62,16 @@ export class UiManager {
       renderTopHud(sim, mode, pills, muted),
       renderToast(sim, mode),
       renderBottomHud(sim, mode),
-      renderOverlay(sim, mode, pills),
+      renderOverlay({
+        sim,
+        mode,
+        menuView,
+        chambers: this.chambers,
+        selectedChamberIdx: chamberIndex,
+        chamberPills: pills,
+        muted,
+        volume,
+      }),
     ].join('');
 
     this.bindEvents();
@@ -62,8 +80,10 @@ export class UiManager {
   private buildSignature(
     sim: SimulationState,
     mode: ScreenMode,
+    menuView: MenuView,
     chamberIndex: number,
     muted: boolean,
+    volume: number,
   ): string {
     const carried = getCarriedParcel(sim);
     const purityPct = carried ? Math.round(carried.purity * 100) : -1;
@@ -73,6 +93,7 @@ export class UiManager {
 
     return [
       mode,
+      menuView,
       chamberIndex,
       delivered,
       required,
@@ -83,6 +104,7 @@ export class UiManager {
       Math.floor(sim.stats.elapsedSec),
       sim.archOpen ? 1 : 0,
       muted ? 1 : 0,
+      Math.round(volume * 100),
       toast,
     ].join('|');
   }
@@ -94,9 +116,44 @@ export class UiManager {
     document.getElementById('btn-restart-modal')?.addEventListener('click', this.callbacks.onRestart);
     document.getElementById('btn-pause')?.addEventListener('click', this.callbacks.onPauseToggle);
     document.getElementById('btn-mute')?.addEventListener('click', this.callbacks.onMuteToggle);
+    document.getElementById('btn-sound-toggle')?.addEventListener('click', this.callbacks.onMuteToggle);
+    document.getElementById('btn-sound-test')?.addEventListener('click', this.callbacks.onSoundTest);
     document.getElementById('btn-title')?.addEventListener('click', this.callbacks.onTitle);
     document.getElementById('btn-next')?.addEventListener('click', this.callbacks.onNextChamber);
     document.getElementById('btn-replay')?.addEventListener('click', this.callbacks.onReplayGame);
+
+    document.getElementById('btn-menu-levels')?.addEventListener('click', () => {
+      this.callbacks.onMenuViewChange('levels');
+    });
+    document.getElementById('btn-menu-instructions')?.addEventListener('click', () => {
+      this.callbacks.onMenuViewChange('instructions');
+    });
+    document.getElementById('btn-menu-sound')?.addEventListener('click', () => {
+      this.callbacks.onMenuViewChange('sound');
+    });
+    document.getElementById('btn-menu-exit')?.addEventListener('click', () => {
+      this.callbacks.onMenuViewChange('exit');
+    });
+    document.getElementById('btn-menu-back')?.addEventListener('click', () => {
+      this.callbacks.onMenuViewChange('home');
+    });
+
+    const slider = document.getElementById('slider-volume') as HTMLInputElement | null;
+    if (slider) {
+      slider.addEventListener('input', () => {
+        const val = Number(slider.value) / 100;
+        const readout = document.getElementById('volume-readout');
+        if (readout) readout.textContent = `${slider.value}%`;
+        this.callbacks.onVolumeChange(val);
+      });
+    }
+
+    this.container.querySelectorAll<HTMLButtonElement>('[data-select-level]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.selectLevel);
+        if (!Number.isNaN(idx)) this.callbacks.onPreviewChamber(idx);
+      });
+    });
 
     this.container.querySelectorAll<HTMLButtonElement>('[data-chamber]').forEach((btn) => {
       btn.addEventListener('click', () => {

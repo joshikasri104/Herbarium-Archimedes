@@ -344,6 +344,395 @@ body {
   display: none !important;
 }
 
+/* Phase 4 — Botanical Sci-Fi Main Menu & Smooth Transitions */
+@keyframes menuEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.menu-overlay {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(22, 40, 36, 0.34) 0%,
+    rgba(16, 30, 27, 0.62) 100%
+  );
+  backdrop-filter: blur(4px);
+}
+
+.menu-overlay.dimmed {
+  background: rgba(12, 22, 20, 0.78);
+  backdrop-filter: blur(8px);
+}
+
+.menu-transition {
+  animation: menuEnter 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-card {
+  position: relative;
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+}
+
+.modal-card.wide {
+  width: min(740px, 100%);
+}
+
+.menu-home {
+  width: min(500px, 100%);
+  padding: 32px 34px;
+}
+
+.menu-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: var(--brass-bright);
+  border-style: solid;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.menu-corner.tl { top: 11px; left: 11px; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+.menu-corner.tr { top: 11px; right: 11px; border-width: 2px 2px 0 0; border-radius: 0 4px 0 0; }
+.menu-corner.bl { bottom: 11px; left: 11px; border-width: 0 0 2px 2px; border-radius: 0 0 0 4px; }
+.menu-corner.br { bottom: 11px; right: 11px; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+.menu-emblem {
+  display: block;
+  margin: 4px auto 8px;
+  color: var(--brass-bright);
+  filter: drop-shadow(0 0 10px rgba(242, 216, 141, 0.25));
+}
+
+.hero-title {
+  font-size: clamp(30px, 5vw, 42px);
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 18px rgba(10, 22, 19, 0.55);
+}
+
+.menu-section-title {
+  font-size: clamp(24px, 3.6vw, 31px);
+  color: var(--parchment);
+  margin-bottom: 16px;
+}
+
+.brass-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 14px;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--brass-bright);
+  opacity: 0.85;
+}
+
+.brass-divider::before,
+.brass-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201, 162, 82, 0.65), transparent);
+}
+
+.menu-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 6px;
+}
+
+.menu-stack.compact {
+  max-width: 300px;
+  margin: 6px auto 0;
+}
+
+.menu-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 18px;
+  font-size: 14.5px;
+  letter-spacing: 0.04em;
+}
+
+.menu-btn .btn-sub {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 10.5px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(33, 27, 18, 0.2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.exit-btn {
+  margin-top: 4px;
+  color: #e6cbbd;
+  border-color: rgba(217, 130, 112, 0.42);
+}
+
+.exit-btn:hover {
+  border-color: #ef9c88;
+  background: rgba(92, 46, 39, 0.55);
+}
+
+/* Level Selection Grid */
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.level-card {
+  font-family: inherit;
+  cursor: pointer;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: rgba(20, 34, 31, 0.65);
+  border: 1.5px solid rgba(201, 162, 82, 0.32);
+  color: var(--parchment);
+  transition: transform 140ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.level-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brass-bright);
+  background: rgba(42, 66, 60, 0.78);
+}
+
+.level-card.selected {
+  border-color: var(--brass-bright);
+  background: rgba(201, 162, 82, 0.2);
+  box-shadow: 0 0 0 1px rgba(242, 216, 141, 0.35), 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.level-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.level-roman {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--brass-bright);
+}
+
+.level-tag {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 9.5px;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(85, 214, 235, 0.16);
+  color: #9ce9f5;
+  border: 1px solid rgba(85, 214, 235, 0.3);
+}
+
+.level-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--parchment);
+  margin-bottom: 8px;
+}
+
+.level-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--parchment-muted);
+}
+
+.diff-row {
+  display: flex;
+  gap: 3px;
+}
+
+.diff-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid rgba(201, 162, 82, 0.55);
+}
+
+.diff-pip.filled {
+  background: var(--brass-bright);
+  border-color: var(--brass-bright);
+}
+
+.level-brief {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--parchment-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(201, 162, 82, 0.25);
+  border-radius: 10px;
+  padding: 9px 14px;
+  margin-bottom: 14px;
+}
+
+/* Field Manual Instructions */
+.manual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.manual-card {
+  background: rgba(20, 34, 31, 0.58);
+  border: 1px solid rgba(201, 162, 82, 0.32);
+  border-radius: 11px;
+  padding: 12px 14px;
+}
+
+.manual-heading {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  margin-bottom: 5px;
+}
+
+.manual-card p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--parchment-muted);
+}
+
+.controls-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(201, 162, 82, 0.22);
+  font-size: 12px;
+  color: var(--parchment-muted);
+  margin-bottom: 14px;
+}
+
+/* Sound Settings Panel */
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  background: rgba(20, 34, 31, 0.55);
+  border: 1px solid rgba(201, 162, 82, 0.32);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-row.column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.setting-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.setting-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--parchment);
+}
+
+.setting-desc {
+  font-size: 12px;
+  color: var(--parchment-muted);
+}
+
+.setting-value {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 12px;
+  color: var(--brass-bright);
+}
+
+.toggle-btn {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  padding: 7px 14px;
+  border-radius: 99px;
+  cursor: pointer;
+  border: 1.5px solid var(--brass);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.toggle-btn.on {
+  background: rgba(79, 200, 170, 0.24);
+  border-color: #6fe3c8;
+  color: #b8fff0;
+}
+
+.toggle-btn.off {
+  background: rgba(217, 82, 63, 0.22);
+  border-color: #d96b59;
+  color: #ffd3ca;
+}
+
+.brass-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+  cursor: pointer;
+}
+
+.brass-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--brass-bright);
+  border: 2px solid #2b2316;
+  box-shadow: 0 0 8px rgba(242, 216, 141, 0.45);
+}
+
+.brass-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--brass-bright);
+  border: 2px solid #2b2316;
+}
+
 @media (max-width: 720px) {
   .hud-top {
     flex-wrap: wrap;
@@ -356,7 +745,11 @@ body {
     font-size: 12px;
     gap: 10px;
   }
-  .modal-card {
+  .modal-card,
+  .menu-home {
     padding: 22px 18px;
+  }
+  .manual-grid {
+    grid-template-columns: 1fr;
   }
 }

@@ -6,25 +6,82 @@ import type { SimEvent } from '../sim/types.ts';
  */
 export class SynthAudio {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   public muted = false;
+  public volume = 0.75;
+
+  constructor() {
+    try {
+      const savedVol = localStorage.getItem('herbarium_volume');
+      const savedMute = localStorage.getItem('herbarium_muted');
+      if (savedVol !== null) {
+        const parsed = Number(savedVol);
+        if (!Number.isNaN(parsed)) this.volume = Math.max(0, Math.min(1, parsed));
+      }
+      if (savedMute !== null) {
+        this.muted = savedMute === '1';
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsers.
+    }
+  }
 
   public unlock(): void {
-    if (this.muted) return;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+      this.masterGain.connect(this.ctx.destination);
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
+    this.applyGain();
+  }
+
+  public setVolume(value: number): void {
+    this.volume = Math.max(0, Math.min(1, value));
+    if (this.volume > 0 && this.muted) {
+      this.muted = false;
+    }
+    this.applyGain();
+    this.persist();
+  }
+
+  public setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.applyGain();
+    this.persist();
   }
 
   public toggleMute(): boolean {
-    this.muted = !this.muted;
+    this.setMuted(!this.muted);
     return this.muted;
+  }
+
+  public playPreview(): void {
+    this.unlock();
+    if (this.muted || !this.ctx) return;
+    this.playArpeggio([392, 493.88, 587.33, 783.99], 0.08, 0.14);
+  }
+
+  private applyGain(): void {
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
+    }
+  }
+
+  private persist(): void {
+    try {
+      localStorage.setItem('herbarium_volume', String(this.volume));
+      localStorage.setItem('herbarium_muted', this.muted ? '1' : '0');
+    } catch {
+      // Ignore storage access errors in restricted browsers.
+    }
   }
 
   public handleEvents(events: SimEvent[]): void {
@@ -121,7 +178,7 @@ export class SynthAudio {
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.masterGain ?? ctx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -139,7 +196,7 @@ export class SynthAudio {
       gain.gain.linearRampToValueAtTime(volume, now + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.masterGain ?? ctx.destination);
       osc.start(now);
       osc.stop(now + duration + 0.04);
     });
@@ -157,7 +214,7 @@ export class SynthAudio {
       gain.gain.setValueAtTime(volume, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.masterGain ?? ctx.destination);
       osc.start(now);
       osc.stop(now + 0.6);
     });
@@ -178,7 +235,7 @@ export class SynthAudio {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.masterGain ?? ctx.destination);
     src.start(now);
     src.stop(now + duration + 0.02);
   }
