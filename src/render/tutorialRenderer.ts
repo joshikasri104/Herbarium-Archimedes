@@ -1,3 +1,5 @@
+import { clampTossTarget } from '../sim/collision.ts';
+import { CRUMBLE_DURATION_TICKS, PARCEL_TOSS_DISTANCE } from '../sim/constants.ts';
 import { getCarriedParcel } from '../sim/parcels.ts';
 import { PALETTE } from './palette.ts';
 import type { RenderViewport } from './viewport.ts';
@@ -209,11 +211,17 @@ function drawLevel2SplitLaneOverlay(
 
   // Live bridge integrity 3-pip status gauges for North (row 3) and South (row 5) lanes.
   const lanes = [
-    { row: 3, y: vp.offsetY + 3.02 * s, label: 'N' },
-    { row: 5, y: vp.offsetY + 6.02 * s, label: 'S' },
+    { row: 3, y: vp.offsetY + 3.02 * s, name: 'NORTH' },
+    { row: 5, y: vp.offsetY + 6.02 * s, name: 'SOUTH' },
   ];
-  for (const lane of lanes) {
+  let anyCritical = false;
+  const laneCollapsed = [false, false];
+
+  for (let li = 0; li < lanes.length; li++) {
+    const lane = lanes[li];
     const gx = vp.offsetX + 6.5 * s;
+    let soonestTicks: number | null = null;
+
     for (let i = 0; i < 3; i++) {
       const tile = sim.tiles[lane.row]?.[5 + i];
       const intact = tile?.crumbleState === 'intact';
@@ -221,15 +229,126 @@ function drawLevel2SplitLaneOverlay(
         tile?.crumbleState === 'cracking' ||
         tile?.crumbleState === 'fracturing' ||
         tile?.crumbleState === 'critical';
+      if (tile?.crumbleState === 'critical') anyCritical = true;
+      if (tile && !intact && !warning) laneCollapsed[li] = true;
+      if (warning && tile) {
+        const remTicks = CRUMBLE_DURATION_TICKS - tile.crumbleTicks;
+        if (soonestTicks === null || remTicks < soonestTicks) soonestTicks = remTicks;
+      }
+
       ctx.fillStyle = intact
         ? 'rgba(111, 227, 200, 0.85)'
         : warning
-          ? '#e07124'
+          ? tile?.crumbleState === 'critical'
+            ? '#cf3827'
+            : '#e07124'
           : 'rgba(120, 112, 100, 0.45)';
       ctx.beginPath();
       ctx.arc(gx + (i - 1) * 11, lane.y, 3.6, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Floating lane warning timer badge while any bridge tile is actively crumbling.
+    if (soonestTicks !== null) {
+      const remSec = Math.max(0, soonestTicks / 60);
+      const isCrit = remSec <= 0.65;
+      const warnText = isCrit
+        ? `⚠ ${lane.name} CRITICAL · ${remSec.toFixed(1)}s`
+        : `⚠ ${lane.name} · ${remSec.toFixed(1)}s`;
+      ctx.font = '700 9.5px Georgia, serif';
+      const tw = ctx.measureText(warnText).width + 14;
+      const badgeY = lane.row === 3 ? vp.offsetY + 2.66 * s : vp.offsetY + 6.32 * s;
+      ctx.fillStyle = isCrit ? 'rgba(92, 24, 18, 0.92)' : 'rgba(66, 42, 16, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(gx - tw * 0.5, badgeY - 9, tw, 18, 9);
+      ctx.fill();
+      ctx.strokeStyle = isCrit ? '#ff7c68' : '#f2c15c';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#fff3e0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(warnText, gx, badgeY + 0.5);
+    }
+  }
+
+  // Reassuring alternate-lane cue when one bridge is broken while the other is intact.
+  if (laneCollapsed[0] !== laneCollapsed[1]) {
+    const safeIdx = laneCollapsed[0] ? 1 : 0;
+    const safeY = vp.offsetY + (lanes[safeIdx].row + 0.5) * s;
+    const safeLabel = `${lanes[safeIdx].name} OPEN →`;
+    ctx.font = '700 9px Georgia, serif';
+    const tw = ctx.measureText(safeLabel).width + 12;
+    ctx.fillStyle = 'rgba(24, 66, 58, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(vp.offsetX + 6.5 * s - tw * 0.5, safeY - 22, tw, 16, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#6fe3c8';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#c8fff0';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(safeLabel, vp.offsetX + 6.5 * s, safeY - 13.5);
+  }
+
+  // Dotted parabolic toss-arc preview while carrying a water parcel across the chasm.
+  const carried = getCarriedParcel(sim);
+  if (carried && sim.player.fallingTicks === 0) {
+    const dLen = Math.hypot(sim.player.facingX, sim.player.facingY) || 1;
+    const target = clampTossTarget(
+      sim,
+      sim.player.x,
+      sim.player.y,
+      sim.player.x + (sim.player.facingX / dLen) * PARCEL_TOSS_DISTANCE,
+      sim.player.y + (sim.player.facingY / dLen) * PARCEL_TOSS_DISTANCE,
+    );
+    ctx.strokeStyle = 'rgba(124, 226, 239, 0.62)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    for (let step = 0; step <= 10; step++) {
+      const t = step / 10;
+      const ax = vp.offsetX + (sim.player.x + (target.x - sim.player.x) * t) * s;
+      const ay =
+        vp.offsetY +
+        (sim.player.y + (target.y - sim.player.y) * t) * s -
+        Math.sin(t * Math.PI) * s * 0.55;
+      if (step === 0) ctx.moveTo(ax, ay);
+      else ctx.lineTo(ax, ay);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Landing reticle dot.
+    ctx.fillStyle = 'rgba(124, 226, 239, 0.78)';
+    ctx.beginPath();
+    ctx.arc(vp.offsetX + target.x * s, vp.offsetY + target.y * s, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Check flanking unstable spur tiles (4,4) and (8,4) for critical urgency vignette too.
+  if (
+    sim.tiles[4]?.[4]?.crumbleState === 'critical' ||
+    sim.tiles[4]?.[8]?.crumbleState === 'critical'
+  ) {
+    anyCritical = true;
+  }
+
+  // Soft burnt-orange edge urgency vignette during any critical (<0.65s) tile state.
+  if (anyCritical) {
+    const urg = 0.08 + pulse * 0.1;
+    const vig = ctx.createRadialGradient(
+      vp.cssWidth * 0.5,
+      vp.cssHeight * 0.5,
+      Math.min(vp.cssWidth, vp.cssHeight) * 0.34,
+      vp.cssWidth * 0.5,
+      vp.cssHeight * 0.5,
+      Math.max(vp.cssWidth, vp.cssHeight) * 0.72,
+    );
+    vig.addColorStop(0, 'rgba(207, 56, 39, 0)');
+    vig.addColorStop(1, `rgba(207, 56, 39, ${urg})`);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, vp.cssWidth, vp.cssHeight);
   }
 
   // Dual-target highlight rings: Target A (Press) & Target B (Exit Arch).
