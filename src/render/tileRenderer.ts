@@ -164,14 +164,30 @@ function drawBasinWaterTile(
   const inset = 2;
   ctx.fillRect(x + inset, y + inset + (1 - waterFrac) * 6, s - inset * 2, s - inset * 2);
 
-  // Gentle caustic wave lines.
-  ctx.strokeStyle = 'rgba(170, 240, 250, 0.36)';
+  // Gentle multi-harmonic caustic wave lines & sunlit surface glints.
+  ctx.strokeStyle = 'rgba(170, 240, 250, 0.38)';
   ctx.lineWidth = 1.6;
-  const wy = y + s * (0.35 + 0.25 * Math.sin(time * 2.1 + tile.col * 0.9 + tile.row * 0.6));
+  const wy = y + s * (0.35 + 0.2 * Math.sin(time * 2.1 + tile.col * 0.9 + tile.row * 0.6));
   ctx.beginPath();
   ctx.moveTo(x + 8, wy);
-  ctx.quadraticCurveTo(x + s * 0.5, wy - 4, x + s - 8, wy);
+  ctx.quadraticCurveTo(x + s * 0.5, wy - 4.5, x + s - 8, wy);
   ctx.stroke();
+
+  const wy2 = y + s * (0.66 + 0.14 * Math.cos(time * 1.7 + tile.col * 0.7 - tile.row * 0.8));
+  ctx.strokeStyle = 'rgba(220, 252, 255, 0.24)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x + 12, wy2);
+  ctx.quadraticCurveTo(x + s * 0.45, wy2 + 3.5, x + s - 12, wy2);
+  ctx.stroke();
+
+  const glintAlpha = Math.max(0, Math.sin(time * 2.9 + tile.col * 2.1 + tile.row * 1.7));
+  if (glintAlpha > 0.65) {
+    ctx.fillStyle = `rgba(240, 255, 255, ${(glintAlpha - 0.65) * 1.9})`;
+    ctx.beginPath();
+    ctx.arc(x + s * (0.28 + tile.variant * 0.45), wy - 2, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   if (basin && basin.rippleTimer > 0) {
     ctx.strokeStyle = `rgba(220, 255, 255, ${basin.rippleTimer * 0.65})`;

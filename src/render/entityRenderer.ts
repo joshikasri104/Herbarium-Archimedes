@@ -352,7 +352,7 @@ export function drawWaterParcel(
   ctx.fill();
 
   const orbRadius = s * (0.13 + parcel.volume * 0.042);
-  drawWaterOrb(ctx, px, py - parcel.z * s * 0.52, orbRadius, parcel.purity, parcel.volume);
+  drawWaterOrb(ctx, px, py - parcel.z * s * 0.52, orbRadius, parcel.purity, parcel.volume, parcel.sloshPhase);
   ctx.restore();
 }
 
@@ -363,6 +363,7 @@ function drawWaterOrb(
   r: number,
   purity: number,
   volume: number,
+  sloshPhase = 0,
 ): void {
   const color =
     purity >= 0.7 ? PALETTE.waterPure : purity >= 0.4 ? PALETTE.waterCloudy : PALETTE.waterToxic;
@@ -388,6 +389,17 @@ function drawWaterOrb(
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+
+  // Subtle internal sloshing meniscus glint reacting to flask phase.
+  if (r >= 6) {
+    ctx.strokeStyle = 'rgba(235, 255, 255, 0.55)';
+    ctx.lineWidth = 1.2;
+    const waveTilt = Math.sin(sloshPhase) * r * 0.22;
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.62, y - r * 0.12 + waveTilt);
+    ctx.quadraticCurveTo(x, y + r * 0.14 - waveTilt * 0.5, x + r * 0.62, y - r * 0.12 - waveTilt);
+    ctx.stroke();
+  }
 
   // Crisp translucent glass rim + curved specular glint.
   ctx.strokeStyle = 'rgba(232, 252, 255, 0.85)';

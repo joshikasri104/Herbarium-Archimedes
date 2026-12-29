@@ -150,13 +150,26 @@ export function drawSporeSystem(
     ctx.arc(px, py, r, 0, Math.PI * 2);
     ctx.fill();
 
+    // Soft swirling bioluminescent spore halo ring.
+    ctx.strokeStyle = `rgba(185, 227, 72, ${p.intensity * 0.28})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(
+      px,
+      py,
+      r * (0.68 + Math.sin(time * 2.4 + p.seed) * 0.08),
+      time * 0.9 + p.seed,
+      time * 0.9 + p.seed + Math.PI * 1.15,
+    );
+    ctx.stroke();
+
     // Sharp drifting particulate dots so clouds are distinct by shape from sunlit dust!
-    ctx.fillStyle = `rgba(218, 255, 102, ${p.intensity * 0.72})`;
-    for (let k = 0; k < 5; k++) {
-      const ang = time * 1.4 + p.seed + (k * Math.PI * 2) / 5;
-      const dist = r * (0.28 + (k % 2) * 0.24);
+    ctx.fillStyle = `rgba(218, 255, 102, ${p.intensity * 0.78})`;
+    for (let k = 0; k < 6; k++) {
+      const ang = time * 1.45 + p.seed + (k * Math.PI * 2) / 6;
+      const dist = r * (0.24 + (k % 3) * 0.22);
       ctx.beginPath();
-      ctx.arc(px + Math.cos(ang) * dist, py + Math.sin(ang) * dist, 2.3, 0, Math.PI * 2);
+      ctx.arc(px + Math.cos(ang) * dist, py + Math.sin(ang) * dist, 2.0 + (k % 2) * 0.8, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

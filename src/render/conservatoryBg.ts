@@ -76,6 +76,29 @@ export function drawConservatoryBackground(
     ctx.arc(dx, dy, 1.5 + (i % 3) * 0.7, 0, Math.PI * 2);
     ctx.fill();
   }
+  // Soft prismatic skylight glints sliding gently across dome transoms.
+  for (let g = 0; g < 3; g++) {
+    const gx = ((time * 0.018 + g * 0.33) % 1) * w;
+    const gy = h * (0.08 + g * 0.045);
+    const gg = ctx.createRadialGradient(gx, gy, 2, gx, gy, 38);
+    gg.addColorStop(0, 'rgba(255, 252, 232, 0.28)');
+    gg.addColorStop(1, 'rgba(255, 252, 232, 0)');
+    ctx.fillStyle = gg;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 38, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Soft low atmospheric greenhouse mist ribbon behind the chamber deck.
+  ctx.save();
+  const mistY = h * 0.8 + Math.sin(time * 0.35) * 8;
+  const mistGrad = ctx.createLinearGradient(0, mistY - 40, 0, h);
+  mistGrad.addColorStop(0, 'rgba(224, 245, 240, 0)');
+  mistGrad.addColorStop(0.55, 'rgba(224, 245, 240, 0.14)');
+  mistGrad.addColorStop(1, 'rgba(200, 228, 220, 0.22)');
+  ctx.fillStyle = mistGrad;
+  ctx.fillRect(0, mistY - 40, w, h - (mistY - 40));
   ctx.restore();
 
   // Potted botanical silhouettes flanking the gallery + hanging ferns.
