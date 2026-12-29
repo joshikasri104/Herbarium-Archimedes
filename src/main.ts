@@ -38,7 +38,10 @@ function syncUI(force = false): void {
     chamberIndex: currentChamberIdx,
     progress,
     muted: audio.muted,
+    musicEnabled: audio.musicEnabled,
     volume: audio.volume,
+    musicVolume: audio.musicVolume,
+    sfxVolume: audio.sfxVolume,
     force,
   });
 }
@@ -79,9 +82,22 @@ const ui = new UiManager(uiLayer, CHAMBERS, {
     audio.toggleMute();
     syncUI(true);
   },
+  onMusicToggle: () => {
+    audio.unlock();
+    audio.toggleMusic();
+    syncUI(true);
+  },
   onVolumeChange: (vol) => {
     audio.unlock();
     audio.setVolume(vol);
+  },
+  onMusicVolumeChange: (vol) => {
+    audio.unlock();
+    audio.setMusicVolume(vol);
+  },
+  onSfxVolumeChange: (vol) => {
+    audio.unlock();
+    audio.setSfxVolume(vol);
   },
   onSoundTest: () => {
     audio.playPreview();

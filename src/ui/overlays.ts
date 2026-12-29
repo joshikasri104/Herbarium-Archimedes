@@ -14,7 +14,10 @@ export interface OverlayRenderState {
   chamberPills: string;
   progress: ProgressMap;
   muted: boolean;
+  musicEnabled: boolean;
   volume: number;
+  musicVolume: number;
+  sfxVolume: number;
 }
 
 const BOTANICAL_EMBLEM_SVG = `
@@ -29,10 +32,33 @@ const BOTANICAL_EMBLEM_SVG = `
 `;
 
 export function renderOverlay(state: OverlayRenderState): string {
-  const { sim, mode, menuView, chambers, selectedChamberIdx, chamberPills, progress, muted, volume } = state;
+  const {
+    sim,
+    mode,
+    menuView,
+    chambers,
+    selectedChamberIdx,
+    chamberPills,
+    progress,
+    muted,
+    musicEnabled,
+    volume,
+    musicVolume,
+    sfxVolume,
+  } = state;
 
   if (mode === 'title') {
-    return renderMainMenu(menuView, chambers, selectedChamberIdx, progress, muted, volume);
+    return renderMainMenu(
+      menuView,
+      chambers,
+      selectedChamberIdx,
+      progress,
+      muted,
+      musicEnabled,
+      volume,
+      musicVolume,
+      sfxVolume,
+    );
   }
 
   if (mode === 'paused') {
@@ -115,7 +141,10 @@ function renderMainMenu(
   selectedIdx: number,
   progress: ProgressMap,
   muted: boolean,
+  musicEnabled: boolean,
   volume: number,
+  musicVolume: number,
+  sfxVolume: number,
 ): string {
   if (view === 'levels') {
     const coreChambers = chambers.slice(0, 4);
@@ -227,6 +256,8 @@ function renderMainMenu(
 
   if (view === 'sound') {
     const pct = Math.round(volume * 100);
+    const musicPct = Math.round(musicVolume * 100);
+    const sfxPct = Math.round(sfxVolume * 100);
     return `
       <div class="overlay menu-overlay">
         <div class="modal-card menu-transition">
@@ -235,11 +266,20 @@ function renderMainMenu(
           <div class="settings-panel">
             <div class="setting-row">
               <div>
-                <div class="setting-label">Audio Output</div>
-                <div class="setting-desc">Procedural stone ticks, liquid chimes &amp; harp cues</div>
+                <div class="setting-label">Master Audio</div>
+                <div class="setting-desc">Toggle all conservatory music &amp; sound effects</div>
               </div>
               <button class="toggle-btn ${muted ? 'off' : 'on'}" id="btn-sound-toggle">
                 ${muted ? 'MUTED' : 'ENABLED'}
+              </button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Ambient Music</div>
+                <div class="setting-desc">Gentle glass-harp &amp; sunlit conservatory pad</div>
+              </div>
+              <button class="toggle-btn ${!musicEnabled || muted ? 'off' : 'on'}" id="btn-music-toggle">
+                ${musicEnabled ? 'ON' : 'OFF'}
               </button>
             </div>
             <div class="setting-row column">
@@ -256,6 +296,38 @@ function renderMainMenu(
                 step="1"
                 value="${pct}"
                 aria-label="Master Volume"
+              />
+            </div>
+            <div class="setting-row column">
+              <div class="setting-label-row">
+                <span class="setting-label">Music Volume</span>
+                <span class="setting-value" id="music-volume-readout">${musicPct}%</span>
+              </div>
+              <input
+                type="range"
+                id="slider-music-volume"
+                class="brass-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="${musicPct}"
+                aria-label="Music Volume"
+              />
+            </div>
+            <div class="setting-row column">
+              <div class="setting-label-row">
+                <span class="setting-label">SFX Volume</span>
+                <span class="setting-value" id="sfx-volume-readout">${sfxPct}%</span>
+              </div>
+              <input
+                type="range"
+                id="slider-sfx-volume"
+                class="brass-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="${sfxPct}"
+                aria-label="SFX Volume"
               />
             </div>
             <div class="setting-row">

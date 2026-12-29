@@ -16,7 +16,10 @@ export interface UiCallbacks {
   onRestart: () => void;
   onPauseToggle: () => void;
   onMuteToggle: () => void;
+  onMusicToggle: () => void;
   onVolumeChange: (volume: number) => void;
+  onMusicVolumeChange: (volume: number) => void;
+  onSfxVolumeChange: (volume: number) => void;
   onSoundTest: () => void;
   onTitle: () => void;
   onMenuViewChange: (view: MenuView) => void;
@@ -33,7 +36,10 @@ export interface UiRenderParams {
   chamberIndex: number;
   progress: ProgressMap;
   muted: boolean;
+  musicEnabled: boolean;
   volume: number;
+  musicVolume: number;
+  sfxVolume: number;
   force?: boolean;
 }
 
@@ -54,8 +60,31 @@ export class UiManager {
   }
 
   public sync(params: UiRenderParams): void {
-    const { sim, mode, menuView, chamberIndex, progress, muted, volume, force = false } = params;
-    const sig = this.buildSignature(sim, mode, menuView, chamberIndex, progress, muted, volume);
+    const {
+      sim,
+      mode,
+      menuView,
+      chamberIndex,
+      progress,
+      muted,
+      musicEnabled,
+      volume,
+      musicVolume,
+      sfxVolume,
+      force = false,
+    } = params;
+    const sig = this.buildSignature(
+      sim,
+      mode,
+      menuView,
+      chamberIndex,
+      progress,
+      muted,
+      musicEnabled,
+      volume,
+      musicVolume,
+      sfxVolume,
+    );
     if (!force && sig === this.lastKey) return;
     this.lastKey = sig;
 
@@ -73,7 +102,10 @@ export class UiManager {
         chamberPills: pills,
         progress,
         muted,
+        musicEnabled,
         volume,
+        musicVolume,
+        sfxVolume,
       }),
     ].join('');
 
@@ -87,7 +119,10 @@ export class UiManager {
     chamberIndex: number,
     progress: ProgressMap,
     muted: boolean,
+    musicEnabled: boolean,
     volume: number,
+    musicVolume: number,
+    sfxVolume: number,
   ): string {
     const carried = getCarriedParcel(sim);
     const purityPct = carried ? Math.round(carried.purity * 100) : -1;
@@ -120,7 +155,10 @@ export class UiManager {
       Math.floor(sim.stats.elapsedSec),
       sim.archOpen ? 1 : 0,
       muted ? 1 : 0,
+      musicEnabled ? 1 : 0,
       Math.round(volume * 100),
+      Math.round(musicVolume * 100),
+      Math.round(sfxVolume * 100),
       toast,
     ].join('|');
   }
@@ -133,6 +171,7 @@ export class UiManager {
     document.getElementById('btn-pause')?.addEventListener('click', this.callbacks.onPauseToggle);
     document.getElementById('btn-mute')?.addEventListener('click', this.callbacks.onMuteToggle);
     document.getElementById('btn-sound-toggle')?.addEventListener('click', this.callbacks.onMuteToggle);
+    document.getElementById('btn-music-toggle')?.addEventListener('click', this.callbacks.onMusicToggle);
     document.getElementById('btn-sound-test')?.addEventListener('click', this.callbacks.onSoundTest);
     document.getElementById('btn-title')?.addEventListener('click', this.callbacks.onTitle);
     document.getElementById('btn-next')?.addEventListener('click', this.callbacks.onNextChamber);
@@ -169,6 +208,24 @@ export class UiManager {
         const readout = document.getElementById('volume-readout');
         if (readout) readout.textContent = `${slider.value}%`;
         this.callbacks.onVolumeChange(val);
+      });
+    }
+    const musicSlider = document.getElementById('slider-music-volume') as HTMLInputElement | null;
+    if (musicSlider) {
+      musicSlider.addEventListener('input', () => {
+        const val = Number(musicSlider.value) / 100;
+        const readout = document.getElementById('music-volume-readout');
+        if (readout) readout.textContent = `${musicSlider.value}%`;
+        this.callbacks.onMusicVolumeChange(val);
+      });
+    }
+    const sfxSlider = document.getElementById('slider-sfx-volume') as HTMLInputElement | null;
+    if (sfxSlider) {
+      sfxSlider.addEventListener('input', () => {
+        const val = Number(sfxSlider.value) / 100;
+        const readout = document.getElementById('sfx-volume-readout');
+        if (readout) readout.textContent = `${sfxSlider.value}%`;
+        this.callbacks.onSfxVolumeChange(val);
       });
     }
 

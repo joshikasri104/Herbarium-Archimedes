@@ -1,27 +1,48 @@
 import type { SimEvent } from '../sim/types.ts';
 
 /**
- * Procedural Web Audio foley synthesizer tailored for a glass botanical conservatory:
- * ceramic stone ticks, crumbling echoes, liquid parcel chimes, wind gusts, and botanical harp chords.
+ * Procedural Web Audio sound manager for Herbarium Archimedes:
+ *  - Calm ambient glass-harp & warm pad conservatory background music loop
+ *  - Distinct gameplay foley SFX (stone cracks, water parcels, Archimedes helices, spores)
+ *  - Separate Master, Music, and SFX gain buses with working Mute & localStorage persistence
  */
 export class SynthAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private musicTimer: number | null = null;
+  private musicStep = 0;
+
   public muted = false;
+  public musicEnabled = true;
   public volume = 0.75;
+  public musicVolume = 0.42;
+  public sfxVolume = 0.85;
+
+  private readonly chords: number[][] = [
+    [261.63, 329.63, 392.0, 493.88, 587.33], // Cmaj9
+    [220.0, 261.63, 329.63, 392.0, 493.88], // Am9
+    [174.61, 220.0, 261.63, 329.63, 392.0], // Fmaj9
+    [196.0, 246.94, 293.66, 392.0, 440.0], // G6
+  ];
 
   constructor() {
     try {
-      const savedVol = localStorage.getItem('herbarium_volume');
+      const loadNum = (key: string, fallback: number): number => {
+        const raw = localStorage.getItem(key);
+        if (raw === null) return fallback;
+        const parsed = Number(raw);
+        return Number.isNaN(parsed) ? fallback : Math.max(0, Math.min(1, parsed));
+      };
+      this.volume = loadNum('herbarium_volume', 0.75);
+      this.musicVolume = loadNum('herbarium_music_volume', 0.42);
+      this.sfxVolume = loadNum('herbarium_sfx_volume', 0.85);
       const savedMute = localStorage.getItem('herbarium_muted');
-      if (savedVol !== null) {
-        const parsed = Number(savedVol);
-        if (!Number.isNaN(parsed)) this.volume = Math.max(0, Math.min(1, parsed));
-      }
-      if (savedMute !== null) {
-        this.muted = savedMute === '1';
-      }
+      if (savedMute !== null) this.muted = savedMute === '1';
+      const savedMusic = localStorage.getItem('herbarium_music_enabled');
+      if (savedMusic !== null) this.musicEnabled = savedMusic === '1';
     } catch {
       // Ignore storage access errors in restricted browsers.
     }
@@ -29,32 +50,48 @@ export class SynthAudio {
 
   public unlock(): void {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+      this.musicGain = this.ctx.createGain();
+      this.sfxGain = this.ctx.createGain();
+      this.musicGain.connect(this.masterGain);
+      this.sfxGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
+      this.startAmbientLoop();
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
-    this.applyGain();
+    this.applyGains();
   }
 
   public setVolume(value: number): void {
     this.volume = Math.max(0, Math.min(1, value));
-    if (this.volume > 0 && this.muted) {
-      this.muted = false;
-    }
-    this.applyGain();
+    if (this.volume > 0 && this.muted) this.muted = false;
+    this.applyGains();
+    this.persist();
+  }
+
+  public setMusicVolume(value: number): void {
+    this.musicVolume = Math.max(0, Math.min(1, value));
+    this.applyGains();
+    this.persist();
+  }
+
+  public setSfxVolume(value: number): void {
+    this.sfxVolume = Math.max(0, Math.min(1, value));
+    this.applyGains();
     this.persist();
   }
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
-    this.applyGain();
+    this.applyGains();
     this.persist();
   }
 
@@ -63,25 +100,86 @@ export class SynthAudio {
     return this.muted;
   }
 
+  public toggleMusic(): boolean {
+    this.musicEnabled = !this.musicEnabled;
+    this.applyGains();
+    this.persist();
+    return this.musicEnabled;
+  }
+
   public playPreview(): void {
     this.unlock();
     if (this.muted || !this.ctx) return;
     this.playArpeggio([392, 493.88, 587.33, 783.99], 0.08, 0.14);
   }
 
-  private applyGain(): void {
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
+  public dispose(): void {
+    if (this.musicTimer !== null) {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
     }
+  }
+
+  private applyGains(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.masterGain?.gain.setTargetAtTime(this.muted ? 0 : this.volume, now, 0.04);
+    this.musicGain?.gain.setTargetAtTime(this.musicEnabled ? this.musicVolume : 0, now, 0.08);
+    this.sfxGain?.gain.setTargetAtTime(this.sfxVolume, now, 0.03);
   }
 
   private persist(): void {
     try {
       localStorage.setItem('herbarium_volume', String(this.volume));
+      localStorage.setItem('herbarium_music_volume', String(this.musicVolume));
+      localStorage.setItem('herbarium_sfx_volume', String(this.sfxVolume));
       localStorage.setItem('herbarium_muted', this.muted ? '1' : '0');
+      localStorage.setItem('herbarium_music_enabled', this.musicEnabled ? '1' : '0');
     } catch {
       // Ignore storage access errors in restricted browsers.
     }
+  }
+
+  /**
+   * Gentle looping botanical glass-harp ambient conservatory music generator.
+   */
+  private startAmbientLoop(): void {
+    if (this.musicTimer !== null) return;
+    this.musicTimer = window.setInterval(() => {
+      if (!this.ctx || this.ctx.state !== 'running' || this.muted || !this.musicEnabled) return;
+      const chordIdx = Math.floor(this.musicStep / 8) % this.chords.length;
+      const noteIdx = this.musicStep % 8;
+      const chord = this.chords[chordIdx];
+
+      // Warm sustained low pad on beat 0 of every chord bar.
+      if (noteIdx === 0) {
+        this.playMusicNote(chord[0] * 0.5, 4.6, 'sine', 0.055);
+        this.playMusicNote(chord[2] * 0.5, 4.4, 'sine', 0.032);
+      }
+
+      // Delicate sunlit glass-harp pluck drifting upward & back across the chord.
+      const arpMap = [0, 1, 2, 4, 3, 2, 1, 3];
+      const freq = chord[arpMap[noteIdx]] * (noteIdx === 3 ? 2 : 1);
+      this.playMusicNote(freq, 1.85, 'triangle', 0.038);
+      this.musicStep += 1;
+    }, 640);
+  }
+
+  private playMusicNote(freq: number, duration: number, type: OscillatorType, volume: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.musicGain);
+    osc.start(now);
+    osc.stop(now + duration + 0.05);
   }
 
   public handleEvents(events: SimEvent[]): void {
@@ -208,7 +306,7 @@ export class SynthAudio {
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
-    gain.connect(this.masterGain ?? ctx.destination);
+    gain.connect(this.sfxGain ?? this.masterGain ?? ctx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -226,7 +324,7 @@ export class SynthAudio {
       gain.gain.linearRampToValueAtTime(volume, now + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
-      gain.connect(this.masterGain ?? ctx.destination);
+      gain.connect(this.sfxGain ?? this.masterGain ?? ctx.destination);
       osc.start(now);
       osc.stop(now + duration + 0.04);
     });
@@ -244,7 +342,7 @@ export class SynthAudio {
       gain.gain.setValueAtTime(volume, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
       osc.connect(gain);
-      gain.connect(this.masterGain ?? ctx.destination);
+      gain.connect(this.sfxGain ?? this.masterGain ?? ctx.destination);
       osc.start(now);
       osc.stop(now + 0.6);
     });
@@ -265,7 +363,7 @@ export class SynthAudio {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.masterGain ?? ctx.destination);
+    gain.connect(this.sfxGain ?? this.masterGain ?? ctx.destination);
     src.start(now);
     src.stop(now + duration + 0.02);
   }
