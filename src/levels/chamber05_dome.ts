@@ -1,0 +1,107 @@
+import type { ChamberDef } from '../sim/types.ts';
+
+export const CHAMBER_05_DOME: ChamberDef = {
+  index: 4,
+  roman: 'V',
+  title: 'Grand Dome Synthesis',
+  subtitle: 'Flush the spores, guard heavy parcels on riveted tiles, raise the floating bridge, and bloom the Grand Herbarium Press.',
+  cols: 14,
+  rows: 9,
+  layout: [
+    '..............',
+    '.WWWWWWWWWWWW.',
+    '.W#C#OUHBBTTW.',
+    '.WS#VU#OBBPTW.',
+    '.W##HU##BBETW.',
+    '.W###UFOBBTTW.',
+    '.W#C#UH#BBTTW.',
+    '.WWWWWWWWWWWW.',
+    '..............',
+  ],
+  start: [2, 3],
+  exit: [10, 4],
+  cisterns: [
+    { id: 'c1', col: 3, row: 2, volume: 1, maxActive: 2, label: 'Pure (1)' },
+    { id: 'c2', col: 3, row: 6, volume: 2, maxActive: 1, label: 'Heavy (2)' },
+  ],
+  presses: [
+    {
+      id: 'p_grand',
+      col: 10,
+      row: 3,
+      requiredVolume: 2,
+      minPurity: 0.7,
+      label: 'Grand Press',
+      specimen: 'Archimedes Royal Fern',
+    },
+  ],
+  basins: [
+    {
+      id: 'b_dome',
+      basinTiles: [
+        [8, 2], [9, 2],
+        [8, 3], [9, 3],
+        [8, 4], [9, 4],
+        [8, 5], [9, 5],
+        [8, 6], [9, 6],
+      ],
+      raftTiles: [
+        [8, 4],
+        [9, 4],
+      ],
+      intakeTile: [7, 6],
+      area: 3.0,
+      initialVolume: 0.9,
+      maxVolume: 4.0,
+      requiredHeight: 1.0,
+      targetElevation: 1,
+    },
+  ],
+  windSchedule: [
+    { vx: 1.3, vy: 0.35, durationTicks: 270, label: 'SE Draft' },
+    { vx: 0, vy: -1.15, durationTicks: 240, label: 'North Draft' },
+    { vx: -1.3, vy: 0.25, durationTicks: 270, label: 'SW Draft' },
+    { vx: 0, vy: 0, durationTicks: 100, label: 'Calm' },
+  ],
+  emitters: [
+    {
+      id: 'e1',
+      col: 5,
+      row: 2,
+      intervalTicks: 175,
+      offsetTicks: 30,
+      radius: 0.9,
+      linkedValveId: 'v1',
+    },
+    {
+      id: 'e2',
+      col: 5,
+      row: 6,
+      intervalTicks: 195,
+      offsetTicks: 110,
+      radius: 0.9,
+      linkedValveId: 'v1',
+    },
+    {
+      id: 'e3',
+      col: 7,
+      row: 2,
+      intervalTicks: 220,
+      offsetTicks: 70,
+      radius: 0.85,
+    },
+  ],
+  valves: [
+    {
+      id: 'v1',
+      col: 4,
+      row: 3,
+      clearRect: { minCol: 3, maxCol: 7, minRow: 2, maxRow: 6 },
+    },
+  ],
+  hints: [
+    { col: 4, row: 2, text: 'E: Flush Spore Lane' },
+    { col: 7, row: 6, text: 'Pour Here to Lift' },
+  ],
+  parTimeSec: 75,
+};
