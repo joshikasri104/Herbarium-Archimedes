@@ -1,4 +1,8 @@
-import { drawConservatoryBackground } from './conservatoryBg.ts';
+import {
+  drawConservatoryBackground,
+  drawConservatoryStructures,
+  drawForegroundGlassFrame,
+} from './conservatoryBg.ts';
 import {
   drawArchimedesBasinProps,
   drawCistern,
@@ -9,12 +13,14 @@ import {
   drawWaterParcel,
 } from './entityRenderer.ts';
 import { drawSporeSystem } from './sporeRenderer.ts';
-import { drawTile, type RenderViewport } from './tileRenderer.ts';
+import { drawTile } from './tileRenderer.ts';
+import { computeViewport, type RenderViewport } from './viewport.ts';
 import type { SimulationState } from '../sim/types.ts';
 
 /**
- * Full-frame conservatory Canvas 2D renderer with crisp DPR scaling,
- * layered 2.5D tile sorting, diegetic hints, and screen-shake polish.
+ * Full-frame single-screen conservatory Canvas 2D renderer with crisp DPR scaling,
+ * responsive viewport sizing, greenhouse structures, upper cisterns, water channels,
+ * mechanical platforms, layered 2.5D tile sorting, and screen-shake polish.
  */
 export function renderSimulation(
   ctx: CanvasRenderingContext2D,
@@ -25,28 +31,21 @@ export function renderSimulation(
 ): void {
   ctx.save();
 
-  // Compute responsive viewport framing the chamber inside the glass dome.
-  const padX = Math.max(24, cssWidth * 0.05);
-  const padTop = Math.max(82, cssHeight * 0.13);
-  const padBottom = Math.max(76, cssHeight * 0.11);
-  const availW = Math.max(240, cssWidth - padX * 2);
-  const availH = Math.max(180, cssHeight - padTop - padBottom);
-  const tileSize = Math.floor(Math.min(availW / sim.chamber.cols, availH / sim.chamber.rows));
-  const boardW = tileSize * sim.chamber.cols;
-  const boardH = tileSize * sim.chamber.rows;
-  const offsetX = Math.floor((cssWidth - boardW) * 0.5);
-  const offsetY = Math.floor(padTop + (availH - boardH) * 0.5);
+  // Compute guaranteed single-screen responsive viewport framing the chamber.
+  const vp = computeViewport(cssWidth, cssHeight, sim.chamber.cols, sim.chamber.rows);
+  const { tileSize } = vp;
 
-  const vp: RenderViewport = { tileSize, offsetX, offsetY };
-
-  // Backdrop dome + caustics + parallax foliage.
-  drawConservatoryBackground(ctx, cssWidth, cssHeight, time, sim.bloomProgress);
+  // Transparent glass dome backdrop, botanical foliage, caustics, and pollen motes.
+  drawConservatoryBackground(ctx, vp, time, sim.bloomProgress);
 
   // Subtle camera shake on crumbling collapse / fall.
   if (sim.screenShake > 0) {
     const mag = sim.screenShake * 7;
     ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
   }
+
+  // Mechanical brass trusses, water channel aqueducts, and upper cistern tanks/pipes.
+  drawConservatoryStructures(ctx, sim, vp, time);
 
   // Draw tiles row-by-row for clean 2.5D bevel overlap.
   for (let r = 0; r < sim.chamber.rows; r++) {
@@ -137,6 +136,9 @@ export function renderSimulation(
     }
     ctx.restore();
   }
+
+  // Subtle transparent greenhouse glass-corner reflection frame enclosing the atrium.
+  drawForegroundGlassFrame(ctx, vp);
 
   ctx.restore();
 }

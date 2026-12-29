@@ -53,11 +53,36 @@ export function drawArchimedesBasinProps(
   ctx.roundRect(rx + 2, vp.offsetY + minRow * s + 10, rw - 4, rh - 4, 10);
   ctx.fill();
 
+  // Mechanical brass vertical guide rails anchoring the rising raft inside the basin.
+  const railBottom = vp.offsetY + (maxRow + 1) * s - 4;
+  ctx.strokeStyle = 'rgba(201, 162, 82, 0.62)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(rx + 12, ry + rh - 2);
+  ctx.lineTo(rx + 12, railBottom);
+  ctx.moveTo(rx + rw - 12, ry + rh - 2);
+  ctx.lineTo(rx + rw - 12, railBottom);
+  ctx.stroke();
+
   // Cork / pressed-flora underside thickness showing submergence!
   ctx.fillStyle = '#8b6a3b';
   ctx.beginPath();
   ctx.roundRect(rx, ry + rh - 6, rw, 12, 6);
   ctx.fill();
+
+  // Brass mechanical corner rivets along floating platform frame.
+  ctx.fillStyle = PALETTE.brassBright;
+  const corners = [
+    [rx + 9, ry + 9],
+    [rx + rw - 9, ry + 9],
+    [rx + 9, ry + rh - 9],
+    [rx + rw - 9, ry + rh - 9],
+  ];
+  for (const [cx, cy] of corners) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Parchment pressed-flora deck top.
   const deckGrad = ctx.createLinearGradient(rx, ry, rx, ry + rh);

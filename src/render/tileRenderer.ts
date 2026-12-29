@@ -1,13 +1,10 @@
 import { CRUMBLE_DURATION_TICKS, CRUMBLE_REGEN_TICKS } from '../sim/constants.ts';
 import { getTileCrumbleProgress } from '../sim/tiles.ts';
 import { PALETTE } from './palette.ts';
+import type { RenderViewport } from './viewport.ts';
 import type { ArchimedesBasinState, Tile } from '../sim/types.ts';
 
-export interface RenderViewport {
-  tileSize: number;
-  offsetX: number;
-  offsetY: number;
-}
+export type { RenderViewport };
 
 /**
  * Draws a single conservatory tile with angled 2.5D bevel extrusion,
