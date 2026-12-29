@@ -200,6 +200,15 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
       sim.player.respawnFlash = 1.0;
     }
     stepTiles(sim.tiles, sim.pendingEvents);
+    for (let i = sim.tileDebris.length - 1; i >= 0; i--) {
+      const d = sim.tileDebris[i];
+      d.life += FIXED_DT;
+      d.x += d.vx * FIXED_DT;
+      d.y += d.vy * FIXED_DT;
+      d.vy += 4.2 * FIXED_DT;
+      d.rotation += d.rotSpeed * FIXED_DT;
+      if (d.life >= d.maxLife) sim.tileDebris.splice(i, 1);
+    }
     stepParcels(sim, FIXED_DT);
     stepSpores(sim, getCarriedParcel(sim));
     return;
@@ -342,12 +351,25 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
     triggerTileIfUnstable(underTile, updatedCarried?.volume ?? 0, sim.pendingEvents);
   }
 
-  // Step tiles & watch for collapse shake events.
+  // Step debris particles (tumbling limestone shards & conservatory dust clouds).
+  for (let i = sim.tileDebris.length - 1; i >= 0; i--) {
+    const d = sim.tileDebris[i];
+    d.life += FIXED_DT;
+    d.x += d.vx * FIXED_DT;
+    d.y += d.vy * FIXED_DT;
+    d.vy += 4.2 * FIXED_DT; // gentle gravity pull into sunken conservatory abyss
+    d.rotation += d.rotSpeed * FIXED_DT;
+    if (d.life >= d.maxLife) sim.tileDebris.splice(i, 1);
+  }
+
+  // Step tiles & watch for collapse shake + tumbling debris bursts.
   const eventCountBefore = sim.pendingEvents.length;
   stepTiles(sim.tiles, sim.pendingEvents);
   for (let i = eventCountBefore; i < sim.pendingEvents.length; i++) {
-    if (sim.pendingEvents[i].type === 'tile_collapse') {
+    const ev = sim.pendingEvents[i];
+    if (ev.type === 'tile_collapse') {
       sim.screenShake = Math.min(1, sim.screenShake + 0.35);
+      spawnTileCollapseDebris(sim, ev.col, ev.row);
     }
   }
 
@@ -382,6 +404,8 @@ export function stepSimulation(sim: SimulationState, input: InputState): void {
         sim.pendingEvents.push({ type: 'parcel_splash_lost' });
       }
       sim.pendingEvents.push({ type: 'player_fall' });
+      sim.toastText = 'Tile crumbled! Recovering at safe checkpoint…';
+      sim.toastTimer = 1.9;
     }
   }
 
@@ -425,4 +449,29 @@ export function drainEvents(sim: SimulationState) {
   const out = sim.pendingEvents.slice();
   sim.pendingEvents.length = 0;
   return out;
+}
+
+/**
+ * Spawns deterministic tumbling stone shards & lime dust puffs when a 2.0s tile collapses.
+ */
+function spawnTileCollapseDebris(sim: SimulationState, col: number, row: number): void {
+  const cx = col + 0.5;
+  const cy = row + 0.5;
+  const shardColors = ['#d8c7a3', '#a59b87', '#e07124', '#c9a252'];
+  for (let k = 0; k < 8; k++) {
+    const ang = (k / 8) * Math.PI * 2 + (col * 0.37 + row * 0.53);
+    const spd = 0.8 + (k % 3) * 0.55;
+    sim.tileDebris.push({
+      x: cx + Math.cos(ang) * 0.18,
+      y: cy + Math.sin(ang) * 0.18,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd * 0.65 - 1.1,
+      size: 0.08 + (k % 3) * 0.032,
+      rotation: ang,
+      rotSpeed: (k % 2 === 0 ? 1 : -1) * (4 + k * 0.6),
+      life: 0,
+      maxLife: 0.65 + (k % 3) * 0.14,
+      color: shardColors[k % shardColors.length],
+    });
+  }
 }

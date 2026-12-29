@@ -1,13 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  COYOTE_TIME_TICKS,
   CRUMBLE_CRITICAL_TICKS,
   CRUMBLE_DURATION_TICKS,
   CRUMBLE_FRACTURING_TICKS,
   CRUMBLE_REGEN_TICKS,
 } from '../src/sim/constants.ts';
+import { CHAMBER_02_CAUSEWAY } from '../src/levels/chamber02_causeway.ts';
+import { hasFooting } from '../src/sim/collision.ts';
+import { stepSimulation } from '../src/sim/engine.ts';
+import { buildChamberState } from '../src/sim/levelEngine.ts';
 import { stepTiles, triggerTileIfUnstable } from '../src/sim/tiles.ts';
-import type { SimEvent, Tile } from '../src/sim/types.ts';
+import type { InputState, SimEvent, Tile } from '../src/sim/types.ts';
+
+const IDLE: InputState = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  jumpPressed: false,
+  interactPressed: false,
+  tossPressed: false,
+  clickWorldX: null,
+  clickWorldY: null,
+};
 
 function makeTile(kind: 'unstable' | 'unstable_heavy', regenerates = true): Tile {
   return {
@@ -71,4 +88,34 @@ test('brass-riveted heavy tile only triggers under volume >= 2', () => {
 
   assert.equal(triggerTileIfUnstable(tile, 2, events), true);
   assert.equal(tile.crumbleState, 'cracking');
+});
+
+test('standing on unstable tile spawns debris at 2.0s, drops player, and recovers to checkpoint', () => {
+  const sim = buildChamberState(CHAMBER_02_CAUSEWAY, 1, 5);
+  const startX = sim.player.checkpointX;
+  const startY = sim.player.checkpointY;
+
+  // Step onto unstable limestone tile at (4,4).
+  sim.player.x = 4.5;
+  sim.player.y = 4.5;
+  stepSimulation(sim, IDLE);
+  const tile = sim.tiles[4][4];
+  assert.equal(tile.crumbleState, 'cracking');
+
+  // Wait for exact 2.000s collapse.
+  for (let i = 0; i < CRUMBLE_DURATION_TICKS; i++) stepSimulation(sim, IDLE);
+  assert.equal(tile.crumbleState, 'falling');
+  assert.ok(sim.tileDebris.length >= 8, 'expected tumbling limestone debris shards');
+  assert.equal(hasFooting(sim, 4.5, 4.5), false, 'crumbled tile must not support player');
+
+  // Coyote expires -> player falls and recovers cleanly back at checkpoint.
+  for (let i = 0; i < COYOTE_TIME_TICKS + 4; i++) stepSimulation(sim, IDLE);
+  assert.ok(sim.stats.falls >= 1);
+  assert.ok(sim.player.fallingTicks > 0);
+
+  for (let i = 0; i < 36; i++) stepSimulation(sim, IDLE);
+  assert.equal(sim.player.fallingTicks, 0);
+  assert.equal(sim.player.x, startX);
+  assert.equal(sim.player.y, startY);
+  assert.equal(sim.player.isGrounded, true);
 });

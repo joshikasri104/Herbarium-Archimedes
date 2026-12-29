@@ -390,6 +390,19 @@ export interface ChamberStats {
   parTimeSec: number;
 }
 
+export interface TileDebris {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  rotation: number;
+  rotSpeed: number;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
 export interface SimulationState {
   chamber: ChamberDef;
   chamberIndex: number;
@@ -425,5 +438,6 @@ export interface SimulationState {
   activeTarget: InteractableTarget | null;
   hoveredTarget: InteractableTarget | null;
   interactionBursts: InteractionBurst[];
+  tileDebris: TileDebris[];
   pendingEvents: SimEvent[];
 }

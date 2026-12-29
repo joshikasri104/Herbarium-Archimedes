@@ -57,6 +57,25 @@ export function renderSimulation(
     }
   }
 
+  // Draw crumbling limestone shard debris & dust particles falling beneath broken tiles.
+  if (sim.tileDebris.length > 0) {
+    ctx.save();
+    for (const d of sim.tileDebris) {
+      const alpha = Math.max(0, 1 - d.life / d.maxLife);
+      const dx = vp.offsetX + d.x * tileSize;
+      const dy = vp.offsetY + d.y * tileSize;
+      const sz = d.size * tileSize;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(dx, dy);
+      ctx.rotate(d.rotation);
+      ctx.fillStyle = d.color;
+      ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz * 0.85);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   // Draw Archimedes floating pressed-flora rafts & gauges.
   for (const basin of sim.basins) {
     drawArchimedesBasinProps(ctx, basin, vp, time);

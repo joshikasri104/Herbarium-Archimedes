@@ -233,6 +233,7 @@ export function buildChamberState(
     activeTarget: null,
     hoveredTarget: null,
     interactionBursts: [],
+    tileDebris: [],
     pendingEvents: [],
   };
 }
