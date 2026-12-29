@@ -24,6 +24,10 @@ export function drawLevel1TutorialGuide(
     drawLevel3BasinOverlay(ctx, sim, vp, time);
     return;
   }
+  if (sim.chamberIndex === 3) {
+    drawLevel4SporesOverlay(ctx, sim, vp, time);
+    return;
+  }
   if (sim.chamberIndex !== 0) return;
 
   const s = vp.tileSize;
@@ -604,6 +608,118 @@ function drawLevel3BasinOverlay(
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.arc(px, py, s * (0.48 + pulse * 0.08), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Purely visual showcase overlay for Chamber IV (Spore-Draft Crossing):
+ * displays specimen nameplate, dynamic live instruction banner factoring in
+ * Archimedes helix alignment, carried parcel purity, and spore waves.
+ */
+function drawLevel4SporesOverlay(
+  ctx: CanvasRenderingContext2D,
+  sim: SimulationState,
+  vp: RenderViewport,
+  time: number,
+): void {
+  const s = vp.tileSize;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+  const screw = sim.screws[0];
+  const carried = getCarriedParcel(sim);
+  const press = sim.presses[0];
+
+  ctx.save();
+
+  // Archival upper cornice nameplate.
+  const plaqueW = Math.min(312, vp.boardW * 0.54);
+  const plaqueX = vp.offsetX + vp.boardW * 0.5 - plaqueW * 0.5;
+  const plaqueY = vp.offsetY + s * 0.62;
+  ctx.fillStyle = 'rgba(29, 44, 41, 0.86)';
+  ctx.beginPath();
+  ctx.roundRect(plaqueX, plaqueY, plaqueW, 20, 6);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201, 162, 82, 0.7)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.font = '700 10px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SPECIMEN · GLASS BELL ORCHID · SPORE-DRAFT CROSSING', vp.offsetX + vp.boardW * 0.5, plaqueY + 10.5);
+
+  // Live contextual instruction banner.
+  const stepText = sim.archOpen
+    ? 'Arch Unsealed — step onto NEXT to enter the Grand Dome.'
+    : carried && carried.purity < 0.7
+      ? 'Water contaminated! Rinse at the center Filter Basin (7,4) first.'
+      : screw && !screw.aligned
+        ? 'Step 1 — Align Spore Helix (E / Click) to supply the Pure Cistern.'
+        : sim.sporeWavePhase === 'warning' || sim.sporeWavePhase === 'active'
+          ? 'Spore surge! Duck inside Glass Cloches between crossings.'
+          : 'Step 2 — Deliver 3 pure water (≥70%) to Glass Bell Orchid.';
+  ctx.font = '600 10px Georgia, serif';
+  const stw = ctx.measureText(stepText).width + 18;
+  ctx.fillStyle = carried && carried.purity < 0.7
+    ? 'rgba(72, 34, 68, 0.9)'
+    : 'rgba(24, 42, 39, 0.82)';
+  ctx.beginPath();
+  ctx.roundRect(vp.offsetX + vp.boardW * 0.5 - stw * 0.5, plaqueY + 24, stw, 18, 9);
+  ctx.fill();
+  ctx.strokeStyle = carried && carried.purity < 0.7 ? '#b9e348' : 'rgba(139, 224, 223, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#eefaf7';
+  ctx.fillText(stepText, vp.offsetX + vp.boardW * 0.5, plaqueY + 33.5);
+
+  // Dynamic causal beacons for Helix -> Filter (if dirty) -> Pure Press -> Exit Arch.
+  if (sim.archOpen) {
+    const ex = vp.offsetX + (sim.chamber.exit[0] + 0.5) * s;
+    const ey = vp.offsetY + (sim.chamber.exit[1] + 0.5) * s;
+    ctx.strokeStyle = `rgba(242, 216, 141, ${0.62 + pulse * 0.3})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(ex, ey, s * (0.48 + pulse * 0.1), 0, Math.PI * 2);
+    ctx.stroke();
+    if (!sim.chamberComplete) {
+      const label = '✦ ARCH UNSEALED — ENTER';
+      ctx.font = '700 9.5px Georgia, serif';
+      const tw = ctx.measureText(label).width + 14;
+      ctx.fillStyle = 'rgba(42, 34, 18, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(ex - tw * 0.5, ey + s * 0.52, tw, 17, 8);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.brassBright;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.brassBright;
+      ctx.fillText(label, ex, ey + s * 0.52 + 8.5);
+    }
+  } else if (carried && carried.purity < 0.7) {
+    const fx = vp.offsetX + 7.5 * s;
+    const fy = vp.offsetY + 4.5 * s;
+    ctx.strokeStyle = `rgba(111, 227, 200, ${0.58 + pulse * 0.34})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(fx, fy, s * (0.48 + pulse * 0.12), 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (screw && !screw.aligned) {
+    const sx = vp.offsetX + (screw.col + 0.5) * s;
+    const sy = vp.offsetY + (screw.row + 0.5) * s;
+    ctx.strokeStyle = `rgba(242, 216, 141, ${0.52 + pulse * 0.34})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(sx, sy, s * (0.48 + pulse * 0.1), 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (press && !press.complete) {
+    const px = vp.offsetX + (press.col + 0.5) * s;
+    const py = vp.offsetY + (press.row + 0.5) * s;
+    ctx.strokeStyle = `rgba(85, 214, 235, ${0.42 + pulse * 0.28})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(px, py, s * (0.46 + pulse * 0.08), 0, Math.PI * 2);
     ctx.stroke();
   }
 
