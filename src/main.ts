@@ -10,6 +10,7 @@ import { buildChamberState } from './sim/levelEngine.ts';
 import type { SimulationState } from './sim/types.ts';
 import type { ScreenMode } from './ui/hud.ts';
 import type { MenuView } from './ui/overlays.ts';
+import { loadProgress, recordChamberCompletion, type ProgressMap } from './ui/progress.ts';
 import { UiManager } from './ui/uiManager.ts';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -20,6 +21,7 @@ const audio = new SynthAudio();
 let mode: ScreenMode = 'title';
 let menuView: MenuView = 'home';
 let currentChamberIdx = 0;
+let progress: ProgressMap = loadProgress();
 let sim: SimulationState = buildChamberState(CHAMBERS[0], 0, CHAMBERS.length);
 
 let cssWidth = window.innerWidth;
@@ -34,6 +36,7 @@ function syncUI(force = false): void {
     mode,
     menuView,
     chamberIndex: currentChamberIdx,
+    progress,
     muted: audio.muted,
     volume: audio.volume,
     force,
@@ -187,6 +190,13 @@ function frame(now: number): void {
       stepSimulation(sim, input.poll());
       audio.handleEvents(drainEvents(sim));
       if (sim.chamberComplete && mode === 'playing') {
+        progress = recordChamberCompletion(
+          progress,
+          currentChamberIdx,
+          sim.stats.elapsedSec,
+          sim.stats.parTimeSec,
+          sim.stats.falls,
+        );
         mode = 'complete';
         canvas.style.cursor = 'default';
         syncUI(true);

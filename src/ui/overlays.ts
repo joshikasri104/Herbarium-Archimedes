@@ -1,4 +1,5 @@
 import { formatTime, type ScreenMode } from './hud.ts';
+import type { ProgressMap } from './progress.ts';
 import type { ChamberDef, SimulationState } from '../sim/types.ts';
 
 export type MenuView = 'home' | 'levels' | 'instructions' | 'sound' | 'exit';
@@ -10,6 +11,7 @@ export interface OverlayRenderState {
   chambers: ChamberDef[];
   selectedChamberIdx: number;
   chamberPills: string;
+  progress: ProgressMap;
   muted: boolean;
   volume: number;
 }
@@ -34,10 +36,10 @@ const BOTANICAL_EMBLEM_SVG = `
 `;
 
 export function renderOverlay(state: OverlayRenderState): string {
-  const { sim, mode, menuView, chambers, selectedChamberIdx, chamberPills, muted, volume } = state;
+  const { sim, mode, menuView, chambers, selectedChamberIdx, chamberPills, progress, muted, volume } = state;
 
   if (mode === 'title') {
-    return renderMainMenu(menuView, chambers, selectedChamberIdx, muted, volume);
+    return renderMainMenu(menuView, chambers, selectedChamberIdx, progress, muted, volume);
   }
 
   if (mode === 'paused') {
@@ -118,46 +120,71 @@ function renderMainMenu(
   view: MenuView,
   chambers: ChamberDef[],
   selectedIdx: number,
+  progress: ProgressMap,
   muted: boolean,
   volume: number,
 ): string {
   if (view === 'levels') {
-    const cards = chambers
-      .map((c, idx) => {
-        const pips = Array.from(
-          { length: 5 },
-          (_, p) => `<span class="diff-pip ${p <= idx ? 'filled' : ''}"></span>`,
-        ).join('');
-        const tag = CHAMBER_TAGS[idx] ?? 'Chamber';
-        return `
-          <button class="level-card ${idx === selectedIdx ? 'selected' : ''}" data-select-level="${idx}">
-            <div class="level-card-head">
-              <span class="level-roman">Chamber ${c.roman}</span>
-              <span class="level-tag">${tag}</span>
-            </div>
-            <div class="level-name">${c.title}</div>
-            <div class="level-meta">
-              <span class="diff-row" aria-label="Difficulty ${idx + 1} of 5">${pips}</span>
-              <span class="level-par">Par ${formatTime(c.parTimeSec)}</span>
-            </div>
-          </button>
-        `;
-      })
-      .join('');
+    const coreChambers = chambers.slice(0, 4);
+    const finaleChamber = chambers[4];
+    const completedCount = chambers.filter((_, i) => progress[i]?.completed).length;
+    const progressPct = Math.round((completedCount / Math.max(1, chambers.length)) * 100);
 
+    const renderCard = (c: ChamberDef, idx: number, wide = false): string => {
+      const rec = progress[idx];
+      const done = Boolean(rec?.completed);
+      const pips = Array.from(
+        { length: 5 },
+        (_, p) => `<span class="diff-pip ${p <= idx ? 'filled' : ''}"></span>`,
+      ).join('');
+      const tag = CHAMBER_TAGS[idx] ?? 'Chamber';
+      const stars = [
+        done ? '<span class="star on" title="Completed">✓</span>' : '',
+        rec?.madePar ? '<span class="star gold" title="Par Mastered">★</span>' : '',
+        rec?.zeroFalls ? '<span class="star mint" title="Zero Falls">✦</span>' : '',
+      ].join('');
+
+      return `
+        <button class="level-card ${wide ? 'finale-card' : ''} ${idx === selectedIdx ? 'selected' : ''} ${done ? 'completed' : ''}" data-select-level="${idx}">
+          <div class="level-card-head">
+            <span class="level-roman">${wide ? 'Final Wing · Chamber ' : 'Chamber '}${c.roman}</span>
+            <span class="level-status ${done ? 'done' : ''}">${done ? '✓ COMPLETED' : '○ AVAILABLE'}</span>
+          </div>
+          <div class="level-name-row">
+            <span class="level-name">${c.title}</span>
+            <span class="level-tag">${tag}</span>
+          </div>
+          <div class="level-meta">
+            <span class="diff-row" aria-label="Difficulty ${idx + 1} of 5">${pips}</span>
+            <span class="level-stars">${stars}</span>
+            <span class="level-par">${done && rec?.bestTimeSec !== null ? `Best ${formatTime(rec.bestTimeSec)}` : `Par ${formatTime(c.parTimeSec)}`}</span>
+          </div>
+        </button>
+      `;
+    };
+
+    const cards = coreChambers.map((c, idx) => renderCard(c, idx, false)).join('');
+    const finaleHtml = finaleChamber ? renderCard(finaleChamber, 4, true) : '';
     const selected = chambers[selectedIdx] ?? chambers[0];
+
     return `
       <div class="overlay menu-overlay">
         <div class="modal-card wide menu-transition">
-          <div class="modal-eyebrow">Conservatory Wing Index // Select Specimen Chamber</div>
+          <div class="modal-eyebrow">Conservatory Wing Index // Progress ${completedCount}/${chambers.length}</div>
           <h2 class="menu-section-title">Level Selection</h2>
-          <div class="level-grid">
+          <div class="overall-progress">
+            <div class="overall-progress-fill" style="width:${progressPct}%"></div>
+          </div>
+          <div class="level-grid four-grid">
             ${cards}
           </div>
+          ${finaleHtml}
           <p class="level-brief"><strong>Chamber ${selected.roman}:</strong> ${selected.subtitle}</p>
           <div class="btn-row">
             <button class="ghost-btn" id="btn-menu-back">← Back</button>
+            <button class="ghost-btn" id="btn-level-prev" title="Previous Chamber">‹ Prev</button>
             <button class="primary-btn" id="btn-start">Play Chamber ${selected.roman}</button>
+            <button class="ghost-btn" id="btn-level-next" title="Next Chamber">Next ›</button>
           </div>
         </div>
       </div>

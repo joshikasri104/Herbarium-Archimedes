@@ -841,6 +841,69 @@ body {
   border-color: var(--brass-bright);
 }
 
+.level-grid.four-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.overall-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.overall-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #55d6eb, #6fe3c8, #f2d88d);
+  transition: width 260ms ease;
+}
+
+.finale-card {
+  width: 100%;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.level-card.completed {
+  border-color: rgba(111, 227, 200, 0.58);
+}
+
+.level-status {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--parchment-muted);
+}
+
+.level-status.done {
+  color: #8eead3;
+  font-weight: 700;
+}
+
+.level-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.level-name-row .level-name {
+  margin-bottom: 0;
+}
+
+.level-stars {
+  display: flex;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.star.on { color: #6fe3c8; }
+.star.gold { color: #f2d88d; }
+.star.mint { color: #a6f7ff; }
+
 .level-brief {
   font-size: 13px;
   line-height: 1.45;
@@ -1013,7 +1076,8 @@ body {
   .menu-home {
     padding: 22px 18px;
   }
-  .manual-grid {
+  .manual-grid,
+  .level-grid.four-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -7,6 +7,7 @@ import {
   type ScreenMode,
 } from './hud.ts';
 import { renderOverlay, type MenuView } from './overlays.ts';
+import type { ProgressMap } from './progress.ts';
 import type { ChamberDef, SimulationState } from '../sim/types.ts';
 
 export interface UiCallbacks {
@@ -30,6 +31,7 @@ export interface UiRenderParams {
   mode: ScreenMode;
   menuView: MenuView;
   chamberIndex: number;
+  progress: ProgressMap;
   muted: boolean;
   volume: number;
   force?: boolean;
@@ -52,8 +54,8 @@ export class UiManager {
   }
 
   public sync(params: UiRenderParams): void {
-    const { sim, mode, menuView, chamberIndex, muted, volume, force = false } = params;
-    const sig = this.buildSignature(sim, mode, menuView, chamberIndex, muted, volume);
+    const { sim, mode, menuView, chamberIndex, progress, muted, volume, force = false } = params;
+    const sig = this.buildSignature(sim, mode, menuView, chamberIndex, progress, muted, volume);
     if (!force && sig === this.lastKey) return;
     this.lastKey = sig;
 
@@ -69,6 +71,7 @@ export class UiManager {
         chambers: this.chambers,
         selectedChamberIdx: chamberIndex,
         chamberPills: pills,
+        progress,
         muted,
         volume,
       }),
@@ -82,6 +85,7 @@ export class UiManager {
     mode: ScreenMode,
     menuView: MenuView,
     chamberIndex: number,
+    progress: ProgressMap,
     muted: boolean,
     volume: number,
   ): string {
@@ -91,6 +95,9 @@ export class UiManager {
     const required = sim.presses.reduce((a, p) => a + p.requiredVolume, 0);
     const screwKey = sim.screws.map((s) => `${s.id}:${s.aligned ? 1 : 0}`).join(',');
     const basinKey = sim.basins.map((b) => `${b.id}:${b.waterHeight.toFixed(1)}:${b.aligned ? 1 : 0}`).join(',');
+    const progKey = Object.entries(progress)
+      .map(([k, v]) => `${k}:${v.completed ? 1 : 0}:${v.madePar ? 1 : 0}:${v.zeroFalls ? 1 : 0}`)
+      .join(',');
     const toast = sim.toastTimer > 0 ? sim.toastText : '';
 
     return [
@@ -101,6 +108,7 @@ export class UiManager {
       required,
       screwKey,
       basinKey,
+      progKey,
       carried?.volume ?? 0,
       purityPct,
       Math.round(sim.player.contamination),
@@ -144,6 +152,14 @@ export class UiManager {
     });
     document.getElementById('btn-menu-back')?.addEventListener('click', () => {
       this.callbacks.onMenuViewChange('home');
+    });
+    document.getElementById('btn-level-prev')?.addEventListener('click', () => {
+      const idx = (Number(this.container.querySelector('.level-card.selected')?.getAttribute('data-select-level') ?? 0) - 1 + this.chambers.length) % this.chambers.length;
+      this.callbacks.onPreviewChamber(idx);
+    });
+    document.getElementById('btn-level-next')?.addEventListener('click', () => {
+      const idx = (Number(this.container.querySelector('.level-card.selected')?.getAttribute('data-select-level') ?? 0) + 1) % this.chambers.length;
+      this.callbacks.onPreviewChamber(idx);
     });
 
     const slider = document.getElementById('slider-volume') as HTMLInputElement | null;
