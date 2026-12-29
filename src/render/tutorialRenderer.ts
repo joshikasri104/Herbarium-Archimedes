@@ -28,6 +28,10 @@ export function drawLevel1TutorialGuide(
     drawLevel4SporesOverlay(ctx, sim, vp, time);
     return;
   }
+  if (sim.chamberIndex === 4) {
+    drawLevel5GrandDomeOverlay(ctx, sim, vp, time);
+    return;
+  }
   if (sim.chamberIndex !== 0) return;
 
   const s = vp.tileSize;
@@ -674,10 +678,55 @@ function drawLevel4SporesOverlay(
   ctx.fillStyle = '#eefaf7';
   ctx.fillText(stepText, vp.offsetX + vp.boardW * 0.5, plaqueY + 33.5);
 
+  // Subtle pulsing sanctuary glow around Glass Cloches during warning/active spore waves.
+  if (sim.sporeWavePhase === 'warning' || sim.sporeWavePhase === 'active') {
+    for (let r = 0; r < sim.chamber.rows; r++) {
+      for (let c = 0; c < sim.chamber.cols; c++) {
+        if (sim.tiles[r][c].kind !== 'cloche') continue;
+        const cx = vp.offsetX + (c + 0.5) * s;
+        const cy = vp.offsetY + (r + 0.5) * s;
+        ctx.strokeStyle = `rgba(139, 224, 223, ${0.35 + pulse * 0.35})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, s * (0.42 + pulse * 0.06), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Clear purity progress objective pill beside Glass Bell Orchid press.
+  if (press && !press.complete) {
+    const px = vp.offsetX + (press.col + 0.5) * s;
+    const py = vp.offsetY + (press.row + 0.5) * s + s * 0.52;
+    const pText = press.rejectedTimer > 0
+      ? '✕ TOO CONTAMINATED'
+      : `PURE ${press.deliveredVolume}/${press.requiredVolume} (≥70%)`;
+    ctx.font = '700 9px Georgia, serif';
+    const tw = ctx.measureText(pText).width + 12;
+    ctx.fillStyle = press.rejectedTimer > 0 ? 'rgba(96, 28, 34, 0.92)' : 'rgba(20, 56, 62, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(px - tw * 0.5, py - 8, tw, 16, 8);
+    ctx.fill();
+    ctx.strokeStyle = press.rejectedTimer > 0 ? '#ff8b7b' : '#7ce2ef';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#e8fbff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pText, px, py + 0.5);
+  }
+
   // Dynamic causal beacons for Helix -> Filter (if dirty) -> Pure Press -> Exit Arch.
   if (sim.archOpen) {
     const ex = vp.offsetX + (sim.chamber.exit[0] + 0.5) * s;
     const ey = vp.offsetY + (sim.chamber.exit[1] + 0.5) * s;
+    const halo = ctx.createRadialGradient(ex, ey, 4, ex, ey, s * 1.1);
+    halo.addColorStop(0, `rgba(255, 238, 165, ${0.32 + pulse * 0.16})`);
+    halo.addColorStop(1, 'rgba(255, 238, 165, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(ex, ey, s * 1.1, 0, Math.PI * 2);
+    ctx.fill();
     ctx.strokeStyle = `rgba(242, 216, 141, ${0.62 + pulse * 0.3})`;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
@@ -696,6 +745,22 @@ function drawLevel4SporesOverlay(
       ctx.stroke();
       ctx.fillStyle = PALETTE.brassBright;
       ctx.fillText(label, ex, ey + s * 0.52 + 8.5);
+    } else {
+      // Gentle orchid petal drift celebrating Chamber IV completion.
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + time * 0.42;
+        const dist = (0.1 + ((i * 29) % 100) / 100 * 0.34) * Math.min(vp.boardW, vp.boardH);
+        const lx = vp.offsetX + vp.boardW * 0.5 + Math.cos(ang) * dist;
+        const ly = vp.offsetY + vp.boardH * 0.5 + Math.sin(ang) * dist * 0.72;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(ang + time);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(216, 152, 224, 0.74)' : 'rgba(242, 216, 141, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
   } else if (carried && carried.purity < 0.7) {
     const fx = vp.offsetX + 7.5 * s;
@@ -720,6 +785,136 @@ function drawLevel4SporesOverlay(
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(px, py, s * (0.46 + pulse * 0.08), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Purely visual showcase overlay for Chamber V (Grand Dome Synthesis — Final Level):
+ * displays Grand Dome nameplate, dynamic objective banner, raft terrace dock latch,
+ * flush-valve readiness ring during spore waves, and golden finale aura.
+ */
+function drawLevel5GrandDomeOverlay(
+  ctx: CanvasRenderingContext2D,
+  sim: SimulationState,
+  vp: RenderViewport,
+  time: number,
+): void {
+  const s = vp.tileSize;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4.4);
+  const screw = sim.screws[0];
+  const basin = sim.basins[0];
+  const valve = sim.valves[0];
+  const press = sim.presses[0];
+  const carried = getCarriedParcel(sim);
+
+  ctx.save();
+
+  // Grand Dome archival cornice nameplate.
+  const plaqueW = Math.min(318, vp.boardW * 0.55);
+  const plaqueX = vp.offsetX + vp.boardW * 0.5 - plaqueW * 0.5;
+  const plaqueY = vp.offsetY + s * 0.62;
+  ctx.fillStyle = 'rgba(29, 44, 41, 0.88)';
+  ctx.beginPath();
+  ctx.roundRect(plaqueX, plaqueY, plaqueW, 20, 6);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(242, 216, 141, 0.85)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.font = '700 10px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('FINALE · ARCHIMEDES ROYAL FERN · GRAND DOME', vp.offsetX + vp.boardW * 0.5, plaqueY + 10.5);
+
+  // Dynamic synthesis objective prompt adapting live to current player state.
+  const stepText = sim.archOpen
+    ? 'Finale Ready — Enter the unsealed Brass Arch to restore the Herbarium!'
+    : carried && carried.purity < 0.7
+      ? 'Water spoiled! Rinse at Filter Basin (6,5) before crossing.'
+      : carried && carried.volume >= 2
+        ? 'Caution — Heavy (2) parcel cracks brass-riveted (2+) tiles in 2.0s!'
+        : screw && !screw.aligned
+          ? 'Step 1 — Align Dome Helix (2,6) to feed Pure Cistern & floating bridge.'
+          : basin && !basin.aligned
+            ? 'Step 2 — Lift the Grand Dome bridge via Helix or pouring water.'
+            : 'Step 3 — Cross the bridge & bloom Archimedes Royal Fern (≥70% purity).';
+  ctx.font = '600 10px Georgia, serif';
+  const stw = ctx.measureText(stepText).width + 18;
+  ctx.fillStyle = 'rgba(24, 42, 39, 0.84)';
+  ctx.beginPath();
+  ctx.roundRect(vp.offsetX + vp.boardW * 0.5 - stw * 0.5, plaqueY + 24, stw, 18, 9);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(242, 216, 141, 0.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#fff5d8';
+  ctx.fillText(stepText, vp.offsetX + vp.boardW * 0.5, plaqueY + 33.5);
+
+  // Brass elevation dock latch between Grand Dome raft (9,4) and terrace (10,4).
+  if (basin) {
+    const latchX = vp.offsetX + 10.0 * s;
+    const latchY = vp.offsetY + 4.5 * s - basin.raftHeight * s * 0.28;
+    ctx.fillStyle = basin.aligned ? '#6fe3c8' : 'rgba(201, 162, 82, 0.65)';
+    ctx.strokeStyle = PALETTE.floraInk;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(latchX - 5, latchY - 12, 10, 24, 3);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Highlight ready Flush Valve during warning/active spore waves.
+  if (
+    valve &&
+    valve.cooldownTicks <= 0 &&
+    (sim.sporeWavePhase === 'warning' || sim.sporeWavePhase === 'active')
+  ) {
+    const vx = vp.offsetX + (valve.col + 0.5) * s;
+    const vy = vp.offsetY + (valve.row + 0.5) * s;
+    ctx.strokeStyle = `rgba(124, 226, 239, ${0.52 + pulse * 0.35})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(vx, vy, s * (0.48 + pulse * 0.1), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Soft sanctuary pulse on Glass Cloches during surge warning/active.
+  if (sim.sporeWavePhase === 'warning' || sim.sporeWavePhase === 'active') {
+    for (let r = 0; r < sim.chamber.rows; r++) {
+      for (let c = 0; c < sim.chamber.cols; c++) {
+        if (sim.tiles[r][c].kind !== 'cloche') continue;
+        const cx = vp.offsetX + (c + 0.5) * s;
+        const cy = vp.offsetY + (r + 0.5) * s;
+        ctx.strokeStyle = `rgba(139, 224, 223, ${0.32 + pulse * 0.32})`;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.arc(cx, cy, s * (0.42 + pulse * 0.05), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Golden sunburst aura on Grand Arch once unsealed.
+  if (sim.archOpen) {
+    const ex = vp.offsetX + (sim.chamber.exit[0] + 0.5) * s;
+    const ey = vp.offsetY + (sim.chamber.exit[1] + 0.5) * s - s * 0.28;
+    const halo = ctx.createRadialGradient(ex, ey, 6, ex, ey, s * 1.25);
+    halo.addColorStop(0, `rgba(255, 240, 175, ${0.38 + pulse * 0.2})`);
+    halo.addColorStop(1, 'rgba(255, 240, 175, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(ex, ey, s * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (basin?.aligned && press && !press.complete) {
+    const px = vp.offsetX + (press.col + 0.5) * s;
+    const py = vp.offsetY + (press.row + 0.5) * s - s * 0.28;
+    ctx.strokeStyle = `rgba(242, 216, 141, ${0.52 + pulse * 0.3})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(px, py, s * (0.48 + pulse * 0.08), 0, Math.PI * 2);
     ctx.stroke();
   }
 
