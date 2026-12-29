@@ -67,6 +67,75 @@ export function drawLevel1TutorialGuide(
     ctx.stroke();
   }
 
+  // Mid-progress shimmer encouraging final delivery when Press is half hydrated (1/2).
+  const p1 = sim.presses[0];
+  if (p1 && !p1.complete && p1.deliveredVolume > 0) {
+    const px = vp.offsetX + (p1.col + 0.5) * s;
+    const py = vp.offsetY + (p1.row - 0.15) * s;
+    const text = `${p1.deliveredVolume}/${p1.requiredVolume} HYDRATED — ONE MORE`;
+    ctx.font = '700 9.5px Georgia, serif';
+    const tw = ctx.measureText(text).width + 14;
+    ctx.fillStyle = 'rgba(28, 74, 68, 0.9)';
+    ctx.beginPath();
+    ctx.roundRect(px - tw * 0.5, py - 9, tw, 17, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#6fe3c8';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.fillStyle = '#d7fff4';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, px, py);
+  }
+
+  // Celebratory golden halo & clear entry callout once the Brass Exit Arch unseals.
+  if (sim.archOpen) {
+    const ex = vp.offsetX + (sim.chamber.exit[0] + 0.5) * s;
+    const ey = vp.offsetY + (sim.chamber.exit[1] + 0.5) * s;
+    const halo = ctx.createRadialGradient(ex, ey, 4, ex, ey, s * 1.15);
+    halo.addColorStop(0, `rgba(255, 238, 165, ${0.32 + pulse * 0.16})`);
+    halo.addColorStop(1, 'rgba(255, 238, 165, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(ex, ey, s * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (!sim.chamberComplete) {
+      const label = '✦ ARCH UNSEALED — ENTER';
+      ctx.font = '700 10px Georgia, serif';
+      const tw = ctx.measureText(label).width + 14;
+      ctx.fillStyle = 'rgba(42, 34, 18, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(ex - tw * 0.5, ey - s * 0.85, tw, 18, 9);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.brassBright;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.brassBright;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, ex, ey - s * 0.85 + 9.5);
+    }
+  }
+
+  // Gentle botanical petal celebration behind the Chamber I completion card.
+  if (sim.chamberComplete) {
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2 + time * 0.45;
+      const dist = (0.1 + ((i * 29) % 100) / 100 * 0.34) * Math.min(vp.boardW, vp.boardH);
+      const lx = vp.offsetX + vp.boardW * 0.5 + Math.cos(ang) * dist;
+      const ly = vp.offsetY + vp.boardH * 0.5 + Math.sin(ang) * dist * 0.72;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(ang + time);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(242, 216, 141, 0.78)' : 'rgba(137, 159, 98, 0.74)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   // Archival specimen brass nameplate on top conservatory gallery cornice.
   const plaqueW = Math.min(240, vp.boardW * 0.42);
   const plaqueX = vp.offsetX + vp.boardW * 0.5 - plaqueW * 0.5;

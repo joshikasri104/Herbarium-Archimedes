@@ -62,17 +62,29 @@ export function renderOverlay(state: OverlayRenderState): string {
 
   if (mode === 'complete') {
     const isFinal = sim.gameComplete;
+    const isTutorial = sim.chamberIndex === 0;
     const madePar = sim.stats.elapsedSec <= sim.stats.parTimeSec;
+    const badges = [
+      madePar ? `<span class="level-tag">★ Par Mastered</span>` : '',
+      sim.stats.falls === 0 ? `<span class="level-tag">✦ Zero Falls</span>` : '',
+      sim.stats.parcelsPure > 0 ? `<span class="level-tag">◆ Pure Hydration</span>` : '',
+    ]
+      .filter(Boolean)
+      .join('');
+
     return `
       <div class="overlay">
         <div class="modal-card menu-transition">
-          <div class="modal-eyebrow">${isFinal ? 'Protocol Complete // Grand Dome Bloomed' : `Chamber ${sim.chamber.roman} Complete`}</div>
+          <div class="modal-eyebrow">${isFinal ? 'Protocol Complete // Grand Dome Bloomed' : isTutorial ? 'Tutorial Complete // Specimen Preserved' : `Chamber ${sim.chamber.roman} Complete`}</div>
           <h2 class="modal-title">${isFinal ? 'Herbarium Restored' : sim.chamber.title}</h2>
           <p class="modal-subtitle">
             ${isFinal
               ? 'Every pressed specimen across all five conservatory wings flourishes under sunlit glass.'
-              : `${sim.presses[0]?.specimen ?? 'Specimen'} hydrated and preserved. ${madePar ? 'Completed within Par Time!' : 'Advance to the next conservatory wing.'}`}
+              : isTutorial
+                ? `${sim.presses[0]?.specimen ?? 'Fern Frond No. 4'} is fully hydrated and archived under glass. You mastered water drawing, parcel delivery, and unsealing the Brass Arch!`
+                : `${sim.presses[0]?.specimen ?? 'Specimen'} hydrated and preserved. ${madePar ? 'Completed within Par Time!' : 'Advance to the next conservatory wing.'}`}
           </p>
+          ${badges ? `<div class="btn-row" style="margin: -8px 0 16px;">${badges}</div>` : ''}
           <div class="stats-grid">
             <div class="stat-box">
               <div class="stat-value">${formatTime(sim.stats.elapsedSec)}</div>
