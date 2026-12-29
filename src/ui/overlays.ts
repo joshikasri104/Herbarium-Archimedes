@@ -71,6 +71,7 @@ export function renderOverlay(state: OverlayRenderState): string {
           <div class="menu-stack compact">
             <button class="primary-btn menu-btn" id="btn-resume">Resume Experiment</button>
             <button class="ghost-btn menu-btn" id="btn-restart-modal">Restart Chamber</button>
+            <button class="ghost-btn menu-btn" id="btn-menu-levels">Level Selection</button>
             <button class="ghost-btn menu-btn" id="btn-title">Main Menu</button>
           </div>
           <div class="chamber-select-row">
@@ -125,6 +126,7 @@ export function renderOverlay(state: OverlayRenderState): string {
               ? `<button class="primary-btn" id="btn-replay">Play Again</button>`
               : `<button class="primary-btn" id="btn-next">Next Chamber →</button>`}
             <button class="ghost-btn" id="btn-restart-modal">Replay Chamber</button>
+            <button class="ghost-btn" id="btn-menu-levels">Level Selection</button>
             <button class="ghost-btn" id="btn-title">Main Menu</button>
           </div>
         </div>

@@ -46,15 +46,29 @@ function syncUI(force = false): void {
   });
 }
 
+function setMode(nextMode: ScreenMode, nextMenuView?: MenuView): void {
+  mode = nextMode;
+  if (nextMenuView !== undefined) {
+    menuView = nextMenuView;
+  }
+  if (nextMode !== 'playing') {
+    sim.hoveredTarget = null;
+    canvas.style.cursor = 'default';
+  }
+  if (nextMode === 'playing') {
+    // Prevent delta-time spike immediately after resuming from pause/tab switch.
+    lastTime = performance.now();
+    accumulator = 0;
+  }
+  syncUI(true);
+}
+
 function loadChamber(idx: number, nextMode: ScreenMode): void {
   currentChamberIdx = Math.max(0, Math.min(CHAMBERS.length - 1, idx));
   sim = buildChamberState(CHAMBERS[currentChamberIdx], currentChamberIdx, CHAMBERS.length);
-  mode = nextMode;
-  if (nextMode === 'playing') {
-    menuView = 'home';
-  }
   accumulator = 0;
-  syncUI(true);
+  lastTime = performance.now();
+  setMode(nextMode, nextMode === 'playing' ? 'home' : menuView);
 }
 
 const ui = new UiManager(uiLayer, CHAMBERS, {
@@ -64,18 +78,15 @@ const ui = new UiManager(uiLayer, CHAMBERS, {
   },
   onResume: () => {
     audio.unlock();
-    mode = 'playing';
-    syncUI(true);
+    setMode('playing');
   },
   onRestart: () => {
     audio.unlock();
     loadChamber(currentChamberIdx, 'playing');
   },
   onPauseToggle: () => {
-    if (mode === 'playing' || mode === 'paused') {
-      mode = mode === 'paused' ? 'playing' : 'paused';
-      syncUI(true);
-    }
+    if (mode === 'playing') setMode('paused');
+    else if (mode === 'paused') setMode('playing');
   },
   onMuteToggle: () => {
     audio.unlock();
@@ -103,21 +114,17 @@ const ui = new UiManager(uiLayer, CHAMBERS, {
     audio.playPreview();
   },
   onTitle: () => {
-    mode = 'title';
-    menuView = 'home';
-    syncUI(true);
+    setMode('title', 'home');
   },
   onMenuViewChange: (view) => {
     audio.unlock();
-    menuView = view;
-    syncUI(true);
+    setMode('title', view);
   },
   onPreviewChamber: (idx) => {
     audio.unlock();
     // Previews the chosen chamber on the live conservatory canvas while staying in menu.
     loadChamber(idx, 'title');
-    menuView = 'levels';
-    syncUI(true);
+    setMode('title', 'levels');
   },
   onNextChamber: () => {
     audio.unlock();
@@ -152,14 +159,11 @@ const input = new InputController({
   },
   onPause: () => {
     if (mode === 'title' && menuView !== 'home') {
-      menuView = 'home';
-      syncUI(true);
+      setMode('title', 'home');
       return;
     }
-    if (mode === 'playing' || mode === 'paused') {
-      mode = mode === 'playing' ? 'paused' : 'playing';
-      syncUI(true);
-    }
+    if (mode === 'playing') setMode('paused');
+    else if (mode === 'paused') setMode('playing');
   },
   onMute: () => {
     audio.toggleMute();
@@ -187,6 +191,16 @@ function resize(): void {
 }
 
 window.addEventListener('resize', resize);
+// Auto-pause cleanly when player switches tabs so crumbling tiles/spores never punish away time.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && mode === 'playing') {
+    setMode('paused');
+  }
+});
+window.addEventListener('beforeunload', () => {
+  audio.dispose();
+  input.dispose();
+});
 resize();
 
 function frame(now: number): void {
