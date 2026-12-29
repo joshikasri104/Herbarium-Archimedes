@@ -433,10 +433,105 @@ function drawLevel3BasinOverlay(
   ctx.textBaseline = 'middle';
   ctx.fillText('SPECIMEN · LOTUS LAMINA · ARCHIMEDES BASIN', vp.offsetX + vp.boardW * 0.5, plaqueY + 10.5);
 
+  // Dynamic concise instruction banner adapting to exact Chamber III step.
+  const stepText = sim.archOpen
+    ? 'Step 4 — Brass Arch unsealed! Step onto NEXT to finish.'
+    : screw && !screw.aligned
+      ? 'Step 1 — Rotate the Archimedes Helix (E / Click) to lift water.'
+      : basin && !basin.aligned
+        ? 'Step 2 — Watch the Helix raise the raft (or pour water to speed up).'
+        : 'Step 3 — Cross the floating raft & hydrate Lotus Lamina.';
+  ctx.font = '600 10px Georgia, serif';
+  const stw = ctx.measureText(stepText).width + 18;
+  ctx.fillStyle = 'rgba(24, 42, 39, 0.82)';
+  ctx.beginPath();
+  ctx.roundRect(vp.offsetX + vp.boardW * 0.5 - stw * 0.5, plaqueY + 24, stw, 18, 9);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(124, 226, 239, 0.42)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#e7f8f5';
+  ctx.fillText(stepText, vp.offsetX + vp.boardW * 0.5, plaqueY + 33.5);
+
+  // Ambient floating pressed-lotus blossoms gently bobbing inside basin corners.
+  const lotusSpots = [
+    { x: vp.offsetX + 5.45 * s, y: vp.offsetY + 2.55 * s, phase: 0.4 },
+    { x: vp.offsetX + 7.45 * s, y: vp.offsetY + 6.35 * s, phase: 2.1 },
+  ];
+  for (const ls of lotusSpots) {
+    const bob = Math.sin(time * 1.8 + ls.phase) * 2.5;
+    const waterLift = (basin?.waterHeight ?? 0.3) * s * 0.1;
+    ctx.save();
+    ctx.translate(ls.x, ls.y + bob - waterLift);
+    // Soft lily pad base.
+    ctx.fillStyle = 'rgba(76, 122, 98, 0.78)';
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.18, 0.25, Math.PI * 2 - 0.25);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Delicate pressed-lotus bloom petals.
+    ctx.fillStyle = 'rgba(247, 212, 218, 0.9)';
+    for (let p = 0; p < 5; p++) {
+      ctx.save();
+      ctx.rotate((p * Math.PI * 2) / 5 + time * 0.14);
+      ctx.beginPath();
+      ctx.ellipse(0, -s * 0.065, s * 0.032, s * 0.068, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = PALETTE.brassBright;
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.032, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Animated water-lift caustic ripples & upper cistern discharge droplets when aligned.
+  if (screw?.aligned) {
+    const dischargeX = vp.offsetX + 3.5 * s;
+    const dischargeY = vp.offsetY + 3.5 * s;
+    for (let d = 0; d < 3; d++) {
+      const f = (time * 1.8 + d / 3) % 1;
+      const rr = s * (0.12 + f * 0.28);
+      ctx.strokeStyle = `rgba(175, 248, 255, ${(1 - f) * 0.6})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(dischargeX, dischargeY, rr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
   // Brass elevation dock latch between floating raft (7,4) and elevated terrace (8,4).
   if (basin) {
     const latchX = vp.offsetX + 8.0 * s;
     const latchY = vp.offsetY + 4.5 * s - basin.raftHeight * s * 0.28;
+
+    // Animated water-wake shimmer lines flanking the floating pressed-flora raft deck.
+    const wakePhase = (time * 1.4) % 1;
+    ctx.strokeStyle = `rgba(210, 252, 255, ${(1 - wakePhase) * 0.45})`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(
+      vp.offsetX + 5.0 * s - wakePhase * 8,
+      vp.offsetY + 4.0 * s - wakePhase * 6,
+      3.0 * s + wakePhase * 16,
+      1.0 * s + wakePhase * 12,
+      12,
+    );
+    ctx.stroke();
+
+    // Glowing lock-aligned sparkle halo right at the brass latch when raft meets terrace.
+    if (basin.aligned) {
+      const lockGlow = ctx.createRadialGradient(latchX, latchY, 2, latchX, latchY, 24);
+      lockGlow.addColorStop(0, `rgba(111, 227, 200, ${0.42 + pulse * 0.25})`);
+      lockGlow.addColorStop(1, 'rgba(111, 227, 200, 0)');
+      ctx.fillStyle = lockGlow;
+      ctx.beginPath();
+      ctx.arc(latchX, latchY, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.fillStyle = basin.aligned ? '#6fe3c8' : 'rgba(201, 162, 82, 0.65)';
     ctx.strokeStyle = PALETTE.floraInk;
     ctx.lineWidth = 1.2;
